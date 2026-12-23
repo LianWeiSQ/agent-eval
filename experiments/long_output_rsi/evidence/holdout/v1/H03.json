@@ -1,0 +1,77 @@
+{
+  "id": "H03",
+  "started": "2026-12-16T17:07:32.939029+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2873
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "deed"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "47714b4492ef124ec636c706d37baacaafce712c5e8ce8784782a19f1fab2635",
+            "bytes": 35285,
+            "lines": 569
+          },
+          "output": "L0001 id=deed-3514 retained_cents=143487 | page=01 entry=0001\nL0002 id=deed-688.prev retained_cents=143514 | page=01 entry=0002\nL0003 id=deed-688 retained_cents=143511 | page=01 entry=0003\nL0004 id=deed-6940 retained_cents=143482 | page=01 entry=0004\nL0005 id=deed-8813 retained_cents=143539 | page=01 entry=0005\nL0006 id=deed-1591 retained_cents=143565 | page=01 entry=0006\n[... 557 tool-output lines omitted from model context ...]\nL0564 id=deed-8227 retained_cents=143476 | page=29 entry=0564\nL0565 id=deed-4115 retained_cents=143470 | page=29 entry=0565\nL0566 id=deed-1903 retained_cents=143497 | page=29 entry=0566\nL0567 id=deed-9498 retained_cents=143541 | page=29 entry=0567\nL0568 id=deed-688.prev retained_cents=143509 | page=29 entry=0568\nL0569 id=deed-3967 retained_cents=143520 | page=29 entry=0569"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "receipt"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "2c661f8f717cf4e161a05bc2d9f78d2c7a2ddcde3cd15675ddd34db0f314539b",
+            "bytes": 35719,
+            "lines": 576
+          },
+          "output": "L0001 id=rcpt-5223 retained_cents=142504 | page=01 entry=0001\nL0002 id=rcpt-987.prev retained_cents=142514 | page=01 entry=0002\nL0003 id=rcpt-7524 retained_cents=142494 | page=01 entry=0003\nL0004 id=rcpt-2512 retained_cents=142558 | page=01 entry=0004\nL0005 id=rcpt-2728 retained_cents=142493 | page=01 entry=0005\nL0006 id=rcpt-1778 retained_cents=142473 | page=01 entry=0006\n[... 564 tool-output lines omitted from model context ...]\nL0571 id=rcpt-9426 retained_cents=142494 | page=29 entry=0571\nL0572 id=rcpt-987 retained_cents=142511 | page=29 entry=0572\nL0573 id=rcpt-1001 retained_cents=142530 | page=29 entry=0573\nL0574 id=rcpt-1136 retained_cents=142525 | page=29 entry=0574\nL0575 id=rcpt-987.prev retained_cents=142509 | page=29 entry=0575\nL0576 id=rcpt-4129 retained_cents=142559 | page=29 entry=0576"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "ad81cee01cc2c76da13e8ef17a64a9f1b2b3e0b103a3cdb8f864160487174444",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"deed\"},{\"tool\":\"open_output\",\"name\":\"receipt\"}]}",
+      "finish": "stop",
+      "input_tokens": 240,
+      "output_tokens": 40
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2547
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "137e2146c7009ffc2de2a21fd3ad72fdf1c499772706528c161dd17aff95cfce",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0003\",\"value\":143511},\"B\":{\"line\":\"L0572\",\"value\":142511},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 936,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5435,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

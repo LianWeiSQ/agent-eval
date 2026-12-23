@@ -1,0 +1,77 @@
+{
+  "id": "D06",
+  "started": "2026-12-16T17:05:37.775495+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2501
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "agreement"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "363398932befdd2429b22648f1fc2ca3fccd64d79a490ab6408ec2ddc42a2f96",
+            "bytes": 23213,
+            "lines": 458
+          },
+          "output": "L0001 page=01 entry=0001 id=sec-1273 grace_days=1\nL0002 page=01 entry=0002 id=sec-731.prev grace_days=31\nL0003 page=01 entry=0003 id=sec-3871 grace_days=57\nL0004 page=01 entry=0004 id=sec-4609 grace_days=1\nL0005 page=01 entry=0005 id=sec-3906 grace_days=1\nL0006 page=01 entry=0006 id=sec-2259 grace_days=48\nL0007 page=01 entry=0007 id=sec-8267 grace_days=17\nL0008 page=01 entry=0008 id=sec-5069 grace_days=83\nL0009 page=01 entry=0009 id=sec-3477 grace_days=25\nL0010 page=01 entry=0010 id=sec-5053 grace_days=6\nL0011 page=01 entry=0011 id=sec-4362 grace_days=29\nL0012 page=01 entry=0012 id=sec-7288 grace_days=27\nL0013 page=01 entry=0013 id=sec-3444 grace_days=16\nL0014 page=01 entry=0014 id=sec-8594 grace_days=68\nL0015 page=01 entry=0015 id=sec-9209 grace_days=52\nL0016 page=01 entry=0016 id=sec-1213 grace_days=12\nL0017 page=01 entry=0017 id=sec-2014 grace_days=26\nL0018 page=01 entry=0018 id=sec-2322 grace_days=5\nL0019 page=01 entry=0019 id=sec-5288 grace_days=56\nL0020 page=01 entry=0020 id=sec-5697 grace_days=30\n[... 418 tool-output lines omitted from model context ...]\nL0439 page=22 entry=0439 id=sec-1993 grace_days=58\nL0440 page=22 entry=0440 id=sec-4095 grace_days=76\nL0441 page=23 entry=0441 id=sec-7883 grace_days=1\nL0442 page=23 entry=0442 id=sec-8250 grace_days=5\nL0443 page=23 entry=0443 id=sec-1401 grace_days=19\nL0444 page=23 entry=0444 id=sec-7870 grace_days=35\nL0445 page=23 entry=0445 id=sec-7416 grace_days=1\nL0446 page=23 entry=0446 id=sec-5783 grace_days=58\nL0447 page=23 entry=0447 id=sec-5033 grace_days=29\nL0448 page=23 entry=0448 id=sec-3895 grace_days=5\nL0449 page=23 entry=0449 id=sec-8902 grace_days=1\nL0450 page=23 entry=0450 id=sec-8377 grace_days=78\nL0451 page=23 entry=0451 id=sec-1195 grace_days=61\nL0452 page=23 entry=0452 id=sec-7543 grace_days=1\nL0453 page=23 entry=0453 id=sec-5529 grace_days=1\nL0454 page=23 entry=0454 id=sec-7964 grace_days=32\nL0455 page=23 entry=0455 id=sec-8215 grace_days=1\nL0456 page=23 entry=0456 id=sec-731 grace_days=28\nL0457 page=23 entry=0457 id=sec-731.prev grace_days=26\nL0458 page=23 entry=0458 id=sec-7312 grace_days=59"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "addendum"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "09586334bfe43bf7713b284d45703d2ecd7cbeeeeb7ebb0eadb1012ab0316cd4",
+            "bytes": 24459,
+            "lines": 465
+          },
+          "output": "L0001 page=01 entry=0001 id=amend-3782 grace_days=23\nL0002 page=01 entry=0002 id=amend-422.prev grace_days=24\nL0003 page=01 entry=0003 id=amend-2645 grace_days=56\nL0004 page=01 entry=0004 id=amend-5737 grace_days=1\nL0005 page=01 entry=0005 id=amend-1921 grace_days=1\nL0006 page=01 entry=0006 id=amend-2695 grace_days=46\nL0007 page=01 entry=0007 id=amend-7884 grace_days=21\nL0008 page=01 entry=0008 id=amend-3894 grace_days=1\nL0009 page=01 entry=0009 id=amend-5281 grace_days=31\nL0010 page=01 entry=0010 id=amend-3019 grace_days=53\nL0011 page=01 entry=0011 id=amend-3692 grace_days=3\nL0012 page=01 entry=0012 id=amend-4157 grace_days=37\nL0013 page=01 entry=0013 id=amend-4689 grace_days=51\nL0014 page=01 entry=0014 id=amend-3529 grace_days=1\nL0015 page=01 entry=0015 id=amend-422 grace_days=21\nL0016 page=01 entry=0016 id=amend-5471 grace_days=1\nL0017 page=01 entry=0017 id=amend-6804 grace_days=10\nL0018 page=01 entry=0018 id=amend-7917 grace_days=1\nL0019 page=01 entry=0019 id=amend-7751 grace_days=1\nL0020 page=01 entry=0020 id=amend-7564 grace_days=47\n[... 425 tool-output lines omitted from model context ...]\nL0446 page=23 entry=0446 id=amend-6942 grace_days=74\nL0447 page=23 entry=0447 id=amend-8168 grace_days=1\nL0448 page=23 entry=0448 id=amend-1959 grace_days=67\nL0449 page=23 entry=0449 id=amend-6640 grace_days=1\nL0450 page=23 entry=0450 id=amend-7693 grace_days=17\nL0451 page=23 entry=0451 id=amend-6033 grace_days=1\nL0452 page=23 entry=0452 id=amend-5248 grace_days=1\nL0453 page=23 entry=0453 id=amend-7343 grace_days=1\nL0454 page=23 entry=0454 id=amend-5325 grace_days=52\nL0455 page=23 entry=0455 id=amend-6106 grace_days=25\nL0456 page=23 entry=0456 id=amend-5623 grace_days=1\nL0457 page=23 entry=0457 id=amend-7596 grace_days=1\nL0458 page=23 entry=0458 id=amend-1573 grace_days=39\nL0459 page=23 entry=0459 id=amend-8152 grace_days=1\nL0460 page=23 entry=0460 id=amend-3593 grace_days=18\nL0461 page=24 entry=0461 id=amend-4824 grace_days=1\nL0462 page=24 entry=0462 id=amend-8171 grace_days=3\nL0463 page=24 entry=0463 id=amend-4923 grace_days=1\nL0464 page=24 entry=0464 id=amend-422.prev grace_days=19\nL0465 page=24 entry=0465 id=amend-7797 grace_days=28"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "ebe854cd9e45efdb08442f135aac844bbce97b2283b0aabacd2ac6d7923bda3e",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"agreement\"},{\"tool\":\"open_output\",\"name\":\"addendum\"}]}",
+      "finish": "stop",
+      "input_tokens": 240,
+      "output_tokens": 40
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2166
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "2da676b26326b035f715469ebbf7ee2978e6c6ccb65fd5947af516d012478fcf",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0456\",\"value\":28},\"B\":{\"line\":\"L0015\",\"value\":21},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 2056,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4683,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

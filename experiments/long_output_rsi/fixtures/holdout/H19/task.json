@@ -1,0 +1,11 @@
+{
+  "id": "H19",
+  "area": "load",
+  "counter": true,
+  "prompt": "Check actual dropped packets against the fault injection allowance. Field drops. A: allowance exact id=link-163. B: net_stats exact id=link-163. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "allowance": "link-163",
+    "net_stats": "link-163"
+  },
+  "field": "drops"
+}

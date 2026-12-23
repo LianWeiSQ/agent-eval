@@ -1,0 +1,77 @@
+{
+  "id": "H01",
+  "started": "2026-12-16T17:07:32.938677+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2897
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "standard"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "0eef56b393291989c4a79f91418cbf52a516534f77079528fb1de504a8c6c6ce",
+            "bytes": 25728,
+            "lines": 511
+          },
+          "output": "L0001 id=RF-2456 rise_us=90 | sect=01 sample=0001\nL0002 id=RF-119.prev rise_us=85 | sect=01 sample=0002\nL0003 id=RF-6228 rise_us=64 | sect=01 sample=0003\nL0004 id=RF-7265 rise_us=66 | sect=01 sample=0004\nL0005 id=RF-5004 rise_us=129 | sect=01 sample=0005\nL0006 id=RF-7432 rise_us=40 | sect=01 sample=0006\n[... 499 tool-output lines omitted from model context ...]\nL0506 id=RF-8326 rise_us=31 | sect=11 sample=0506\nL0507 id=RF-4670 rise_us=89 | sect=11 sample=0507\nL0508 id=RF-119 rise_us=82 | sect=11 sample=0508\nL0509 id=RF-1350 rise_us=27 | sect=11 sample=0509\nL0510 id=RF-119.prev rise_us=80 | sect=11 sample=0510\nL0511 id=RF-2468 rise_us=101 | sect=11 sample=0511"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "oscilloscope"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "3153acd2515b4d48b0ff0d61c3a607f0259381ab9a344e6d3b1030c1a7a71736",
+            "bytes": 26057,
+            "lines": 518
+          },
+          "output": "L0001 id=RF-5574 rise_us=83 | sect=01 sample=0001\nL0002 id=RF-119.prev rise_us=79 | sect=01 sample=0002\nL0003 id=RF-1432 rise_us=125 | sect=01 sample=0003\nL0004 id=RF-6392 rise_us=34 | sect=01 sample=0004\nL0005 id=RF-119 rise_us=76 | sect=01 sample=0005\nL0006 id=RF-8709 rise_us=90 | sect=01 sample=0006\n[... 506 tool-output lines omitted from model context ...]\nL0513 id=RF-5443 rise_us=116 | sect=11 sample=0513\nL0514 id=RF-2484 rise_us=73 | sect=11 sample=0514\nL0515 id=RF-6445 rise_us=74 | sect=11 sample=0515\nL0516 id=RF-8208 rise_us=26 | sect=11 sample=0516\nL0517 id=RF-119.prev rise_us=74 | sect=11 sample=0517\nL0518 id=RF-2721 rise_us=87 | sect=11 sample=0518"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "7d56efaa9b281ffd95fa5459768b8ebbc3e42306024c869f9ca81d55f839bb4e",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"standard\"},{\"tool\":\"open_output\",\"name\":\"oscilloscope\"}]}",
+      "finish": "stop",
+      "input_tokens": 237,
+      "output_tokens": 41
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 4246
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "666eec12be66978f30e01e8f1353395c449144f1e12e48e602940b654fdc8abd",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0508\",\"value\":82},\"B\":{\"line\":\"L0005\",\"value\":76},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 863,
+      "output_tokens": 125
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 7158,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "D10",
+  "started": "2026-12-16T17:05:49.629436+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2514
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "clause"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "bdb5746d73b8e90549cbf90ed200d6478efae52a56f6b09f2c3f4c3c645136ab",
+            "bytes": 33299,
+            "lines": 574
+          },
+          "output": "L0001 page=01 entry=0001 id=sec-8546 per_diem_cents=50301\nL0002 page=01 entry=0002 id=sec-613.prev per_diem_cents=50253\nL0003 page=01 entry=0003 id=sec-9290 per_diem_cents=50283\nL0004 page=01 entry=0004 id=sec-7242 per_diem_cents=50257\nL0005 page=01 entry=0005 id=sec-3445 per_diem_cents=50245\nL0006 page=01 entry=0006 id=sec-1390 per_diem_cents=50201\nL0007 page=01 entry=0007 id=sec-2192 per_diem_cents=50256\nL0008 page=01 entry=0008 id=sec-3499 per_diem_cents=50286\nL0009 page=01 entry=0009 id=sec-3871 per_diem_cents=50205\nL0010 page=01 entry=0010 id=sec-7900 per_diem_cents=50276\nL0011 page=01 entry=0011 id=sec-7332 per_diem_cents=50280\nL0012 page=01 entry=0012 id=sec-1541 per_diem_cents=50226\nL0013 page=01 entry=0013 id=sec-5992 per_diem_cents=50198\nL0014 page=01 entry=0014 id=sec-8782 per_diem_cents=50258\nL0015 page=01 entry=0015 id=sec-6314 per_diem_cents=50224\nL0016 page=01 entry=0016 id=sec-1976 per_diem_cents=50286\nL0017 page=01 entry=0017 id=sec-7397 per_diem_cents=50291\nL0018 page=01 entry=0018 id=sec-1842 per_diem_cents=50304\nL0019 page=01 entry=0019 id=sec-3490 per_diem_cents=50209\nL0020 page=01 entry=0020 id=sec-2641 per_diem_cents=50225\n[... 534 tool-output lines omitted from model context ...]\nL0555 page=28 entry=0555 id=sec-5937 per_diem_cents=50276\nL0556 page=28 entry=0556 id=sec-1585 per_diem_cents=50295\nL0557 page=28 entry=0557 id=sec-2472 per_diem_cents=50216\nL0558 page=28 entry=0558 id=sec-7503 per_diem_cents=50252\nL0559 page=28 entry=0559 id=sec-7712 per_diem_cents=50265\nL0560 page=28 entry=0560 id=sec-3068 per_diem_cents=50238\nL0561 page=29 entry=0561 id=sec-6646 per_diem_cents=50291\nL0562 page=29 entry=0562 id=sec-2564 per_diem_cents=50218\nL0563 page=29 entry=0563 id=sec-1504 per_diem_cents=50232\nL0564 page=29 entry=0564 id=sec-5131 per_diem_cents=50258\nL0565 page=29 entry=0565 id=sec-7884 per_diem_cents=50282\nL0566 page=29 entry=0566 id=sec-1696 per_diem_cents=50265\nL0567 page=29 entry=0567 id=sec-7359 per_diem_cents=50253\nL0568 page=29 entry=0568 id=sec-9217 per_diem_cents=50280\nL0569 page=29 entry=0569 id=sec-7403 per_diem_cents=50256\nL0570 page=29 entry=0570 id=sec-9024 per_diem_cents=50222\nL0571 page=29 entry=0571 id=sec-7157 per_diem_cents=50228\nL0572 page=29 entry=0572 id=sec-7080 per_diem_cents=50296\nL0573 page=29 entry=0573 id=sec-613.prev per_diem_cents=50248\nL0574 page=29 entry=0574 id=sec-2015 per_diem_cents=50266"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "expense"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "d5fddad5b5e0afe525419a5378fb8a62859051e49dc0048351714e1f4f2f1461",
+            "bytes": 34286,
+            "lines": 581
+          },
+          "output": "L0001 page=01 entry=0001 id=trip-9609 per_diem_cents=50248\nL0002 page=01 entry=0002 id=trip-159.prev per_diem_cents=50253\nL0003 page=01 entry=0003 id=trip-2061 per_diem_cents=50211\nL0004 page=01 entry=0004 id=trip-3343 per_diem_cents=50240\nL0005 page=01 entry=0005 id=trip-8639 per_diem_cents=50275\nL0006 page=01 entry=0006 id=trip-1192 per_diem_cents=50199\nL0007 page=01 entry=0007 id=trip-2694 per_diem_cents=50205\nL0008 page=01 entry=0008 id=trip-1773 per_diem_cents=50257\nL0009 page=01 entry=0009 id=trip-7619 per_diem_cents=50274\nL0010 page=01 entry=0010 id=trip-4930 per_diem_cents=50196\nL0011 page=01 entry=0011 id=trip-4992 per_diem_cents=50284\nL0012 page=01 entry=0012 id=trip-1699 per_diem_cents=50258\nL0013 page=01 entry=0013 id=trip-1616 per_diem_cents=50228\nL0014 page=01 entry=0014 id=trip-6793 per_diem_cents=50271\nL0015 page=01 entry=0015 id=trip-3696 per_diem_cents=50269\nL0016 page=01 entry=0016 id=trip-7327 per_diem_cents=50285\nL0017 page=01 entry=0017 id=trip-8485 per_diem_cents=50199\nL0018 page=01 entry=0018 id=trip-5165 per_diem_cents=50267\nL0019 page=01 entry=0019 id=trip-5599 per_diem_cents=50236\nL0020 page=01 entry=0020 id=trip-6224 per_diem_cents=50240\n[... 541 tool-output lines omitted from model context ...]\nL0562 page=29 entry=0562 id=trip-3759 per_diem_cents=50205\nL0563 page=29 entry=0563 id=trip-1499 per_diem_cents=50233\nL0564 page=29 entry=0564 id=trip-3687 per_diem_cents=50288\nL0565 page=29 entry=0565 id=trip-1013 per_diem_cents=50220\nL0566 page=29 entry=0566 id=trip-1405 per_diem_cents=50209\nL0567 page=29 entry=0567 id=trip-8272 per_diem_cents=50249\nL0568 page=29 entry=0568 id=trip-4286 per_diem_cents=50284\nL0569 page=29 entry=0569 id=trip-1386 per_diem_cents=50255\nL0570 page=29 entry=0570 id=trip-9678 per_diem_cents=50208\nL0571 page=29 entry=0571 id=trip-8225 per_diem_cents=50210\nL0572 page=29 entry=0572 id=trip-1196 per_diem_cents=50226\nL0573 page=29 entry=0573 id=trip-5709 per_diem_cents=50206\nL0574 page=29 entry=0574 id=trip-7796 per_diem_cents=50265\nL0575 page=29 entry=0575 id=trip-1903 per_diem_cents=50258\nL0576 page=29 entry=0576 id=trip-6139 per_diem_cents=50292\nL0577 page=29 entry=0577 id=trip-4569 per_diem_cents=50199\nL0578 page=29 entry=0578 id=trip-9560 per_diem_cents=50260\nL0579 page=29 entry=0579 id=trip-8361 per_diem_cents=50221\nL0580 page=29 entry=0580 id=trip-159.prev per_diem_cents=50248\nL0581 page=30 entry=0581 id=trip-6111 per_diem_cents=50248"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "31fc491f68e83376d4311e7ecd2535deaa9ede88b9fd7fde90baaf1c85b729d8",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"clause\"},{\"tool\":\"open_output\",\"name\":\"expense\"}]}",
+      "finish": "stop",
+      "input_tokens": 241,
+      "output_tokens": 28
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2799
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "ac52133fdd052d7e4a4e964cbfad17b04f6509637a00a4adb5486086aa602460",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 2339,
+      "output_tokens": 9
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5327,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

@@ -1,0 +1,11 @@
+{
+  "relation": "above",
+  "A": {
+    "line": "L0003",
+    "value": 850
+  },
+  "B": {
+    "line": "L0515",
+    "value": 920
+  }
+}

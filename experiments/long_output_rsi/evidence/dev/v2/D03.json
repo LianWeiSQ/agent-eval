@@ -1,0 +1,77 @@
+{
+  "id": "D03",
+  "started": "2026-12-16T17:06:17.970081+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2860
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "slo"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "65a1633410a702a8d61fa027b04f048ecdde8aa4c2a491c9c29eee4611f21d10",
+            "bytes": 27319,
+            "lines": 569
+          },
+          "output": "ref_id=65a1633410a7 lines=569 bytes=27319 block starts: L0001 id=job-3018; L0161 id=job-7289; L0321 id=job-8507; L0481 id=job-7213\nL0001 t=00002s worker=17 id=job-3018 p99_ms=279\nL0002 t=00004s worker=21 id=job-184.prev p99_ms=283\nL0003 t=00006s worker=11 id=job-4284 p99_ms=310\nL0004 t=00008s worker=24 id=job-184 p99_ms=280\nL0005 t=00010s worker=27 id=job-6850 p99_ms=252\nL0006 t=00012s worker=35 id=job-8150 p99_ms=297\n[... 557 tool-output lines omitted from model context ...]\nL0564 t=01128s worker=26 id=job-4339 p99_ms=325\nL0565 t=01130s worker=08 id=job-8162 p99_ms=307\nL0566 t=01132s worker=13 id=job-7246 p99_ms=275\nL0567 t=01134s worker=11 id=job-3592 p99_ms=273\nL0568 t=01136s worker=12 id=job-184.prev p99_ms=278\nL0569 t=01138s worker=27 id=job-8843 p99_ms=326"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "warmup"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "6709b5ef0553dc1bd4ef0b629e05b9d02a3399715d2b54e6573ea0300b605a7b",
+            "bytes": 27655,
+            "lines": 576
+          },
+          "output": "ref_id=6709b5ef0553 lines=576 bytes=27655 block starts: L0001 id=job-9404; L0161 id=job-1187; L0321 id=job-2569; L0481 id=job-4410\nL0001 t=00002s worker=10 id=job-9404 p99_ms=301\nL0002 t=00004s worker=20 id=job-184.prev p99_ms=275\nL0003 t=00006s worker=01 id=job-184 p99_ms=272\nL0004 t=00008s worker=21 id=job-7270 p99_ms=238\nL0005 t=00010s worker=28 id=job-8951 p99_ms=245\nL0006 t=00012s worker=31 id=job-9732 p99_ms=248\n[... 564 tool-output lines omitted from model context ...]\nL0571 t=01142s worker=02 id=job-3258 p99_ms=219\nL0572 t=01144s worker=09 id=job-5512 p99_ms=263\nL0573 t=01146s worker=05 id=job-2346 p99_ms=222\nL0574 t=01148s worker=09 id=job-1109 p99_ms=263\nL0575 t=01150s worker=18 id=job-184.prev p99_ms=270\nL0576 t=01152s worker=30 id=job-6049 p99_ms=321"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5b7433e411b6d59607fac44cf8caa506eb7904a55fb39a0172baec83121a3521",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"slo\"},{\"tool\":\"open_output\",\"name\":\"warmup\"}]}",
+      "finish": "stop",
+      "input_tokens": 332,
+      "output_tokens": 43
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2439
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "1fcdcc38e278d1a1dfad33b81a38b0cf9eda402681d6668343263bde85d4bd89",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0004\",\"value\":280},\"B\":{\"line\":\"L0003\",\"value\":272},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 1102,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5314,
+  "split": "dev",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

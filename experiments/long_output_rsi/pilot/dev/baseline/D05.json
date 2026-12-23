@@ -1,0 +1,30 @@
+{
+  "id": "D05",
+  "started": "2026-12-16T17:04:32.139286+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3536
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "ba67adbb67eea75ccb61ae6117a5b151436cd4ec0560e9b76847a16b7850a3ac",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"migrations\"},{\"tool\":\"open_output\",\"name\":\"db_status\"}]}{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 199,
+      "output_tokens": 84
+    }
+  ],
+  "exit": "invalid_json",
+  "latency_ms": 3540,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "sha_after": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "frozen_sha": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "D07",
+  "started": "2026-12-16T17:04:35.997847+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2963
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "1af1be9d1b9202cf987845813a67730963de77c82905fd2f21e97ba753d3629f",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"pressure_plan\"},{\"tool\":\"open_output\",\"name\":\"worker_log\"}]}{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 208,
+      "output_tokens": 74
+    }
+  ],
+  "exit": "invalid_json",
+  "latency_ms": 2968,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "sha_after": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "frozen_sha": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb"
+}

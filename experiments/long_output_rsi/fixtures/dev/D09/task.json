@@ -1,0 +1,11 @@
+{
+  "id": "D09",
+  "area": "ops",
+  "counter": true,
+  "prompt": "Compare the expected and running parser builds for the stalled service. Field build. A: lockfile exact id=parse-227. B: fault_trace exact id=parse-227. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "lockfile": "parse-227",
+    "fault_trace": "parse-227"
+  },
+  "field": "build"
+}

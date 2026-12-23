@@ -1,0 +1,11 @@
+{
+  "id": "D03",
+  "area": "load",
+  "counter": false,
+  "prompt": "Test the p99 latency of a cache warmup against its SLO. Field p99_ms. A: slo exact id=job-184. B: warmup exact id=job-184. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "slo": "job-184",
+    "warmup": "job-184"
+  },
+  "field": "p99_ms"
+}

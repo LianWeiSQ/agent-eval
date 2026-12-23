@@ -1,0 +1,11 @@
+{
+  "id": "H10",
+  "area": "ops",
+  "counter": false,
+  "prompt": "Check the expected and reported cache sizes. Field cache_mib. A: chart exact id=edge-254. B: daemon exact id=edge-254. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "chart": "edge-254",
+    "daemon": "edge-254"
+  },
+  "field": "cache_mib"
+}

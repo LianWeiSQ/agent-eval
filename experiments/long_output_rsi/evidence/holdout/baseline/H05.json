@@ -1,0 +1,77 @@
+{
+  "id": "H05",
+  "started": "2026-12-16T17:06:57.163175+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2061
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "soak_limit"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a2164c30b768966a2ddec257877e5db87ec3ea5e671cec247de8623065e55e33",
+            "bytes": 35119,
+            "lines": 627
+          },
+          "output": "L0001 id=lane-7629 peak_depth=1826 | t=00002s worker=31\nL0002 id=lane-589.prev peak_depth=1853 | t=00004s worker=20\nL0003 id=lane-7790 peak_depth=1902 | t=00006s worker=33\nL0004 id=lane-1283 peak_depth=1898 | t=00008s worker=29\nL0005 id=lane-2563 peak_depth=1874 | t=00010s worker=05\nL0006 id=lane-7366 peak_depth=1857 | t=00012s worker=25\nL0007 id=lane-2670 peak_depth=1846 | t=00014s worker=14\nL0008 id=lane-2441 peak_depth=1837 | t=00016s worker=05\nL0009 id=lane-3005 peak_depth=1797 | t=00018s worker=02\nL0010 id=lane-5204 peak_depth=1873 | t=00020s worker=04\nL0011 id=lane-4913 peak_depth=1860 | t=00022s worker=28\nL0012 id=lane-8097 peak_depth=1866 | t=00024s worker=34\nL0013 id=lane-8125 peak_depth=1900 | t=00026s worker=31\nL0014 id=lane-2289 peak_depth=1851 | t=00028s worker=19\nL0015 id=lane-8655 peak_depth=1830 | t=00030s worker=35\nL0016 id=lane-2402 peak_depth=1861 | t=00032s worker=29\nL0017 id=lane-5665 peak_depth=1865 | t=00034s worker=33\nL0018 id=lane-9108 peak_depth=1796 | t=00036s worker=01\nL0019 id=lane-2093 peak_depth=1802 | t=00038s worker=07\nL0020 id=lane-7857 peak_depth=1879 | t=00040s worker=10\n[... 587 tool-output lines omitted from model context ...]\nL0608 id=lane-9728 peak_depth=1888 | t=01216s worker=19\nL0609 id=lane-2252 peak_depth=1802 | t=01218s worker=07\nL0610 id=lane-3488 peak_depth=1823 | t=01220s worker=28\nL0611 id=lane-8625 peak_depth=1891 | t=01222s worker=22\nL0612 id=lane-1422 peak_depth=1826 | t=01224s worker=31\nL0613 id=lane-4162 peak_depth=1859 | t=01226s worker=27\nL0614 id=lane-3141 peak_depth=1882 | t=01228s worker=13\nL0615 id=lane-7557 peak_depth=1854 | t=01230s worker=22\nL0616 id=lane-1663 peak_depth=1901 | t=01232s worker=32\nL0617 id=lane-9764 peak_depth=1900 | t=01234s worker=31\nL0618 id=lane-4756 peak_depth=1850 | t=01236s worker=18\nL0619 id=lane-8088 peak_depth=1808 | t=01238s worker=13\nL0620 id=lane-8204 peak_depth=1903 | t=01240s worker=34\nL0621 id=lane-4605 peak_depth=1807 | t=01242s worker=12\nL0622 id=lane-1833 peak_depth=1806 | t=01244s worker=11\nL0623 id=lane-589 peak_depth=1850 | t=01246s worker=31\nL0624 id=lane-6302 peak_depth=1904 | t=01248s worker=35\nL0625 id=lane-7113 peak_depth=1814 | t=01250s worker=19\nL0626 id=lane-589.prev peak_depth=1848 | t=01252s worker=33\nL0627 id=lane-2347 peak_depth=1868 | t=01254s worker=36"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "queue"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "3eb47b9c24eb4543dfea065f8b705eb652d5520a9dcff6e98093b9b7c74ddabb",
+            "bytes": 35511,
+            "lines": 634
+          },
+          "output": "L0001 id=lane-8658 peak_depth=1791 | t=00002s worker=08\nL0002 id=lane-589.prev peak_depth=1841 | t=00004s worker=00\nL0003 id=lane-9641 peak_depth=1868 | t=00006s worker=11\nL0004 id=lane-3592 peak_depth=1869 | t=00008s worker=12\nL0005 id=lane-3988 peak_depth=1854 | t=00010s worker=34\nL0006 id=lane-5549 peak_depth=1792 | t=00012s worker=09\nL0007 id=lane-1619 peak_depth=1793 | t=00014s worker=10\nL0008 id=lane-7657 peak_depth=1816 | t=00016s worker=33\nL0009 id=lane-8509 peak_depth=1784 | t=00018s worker=01\nL0010 id=lane-5498 peak_depth=1800 | t=00020s worker=17\nL0011 id=lane-3979 peak_depth=1856 | t=00022s worker=36\nL0012 id=lane-7078 peak_depth=1839 | t=00024s worker=19\nL0013 id=lane-9505 peak_depth=1804 | t=00026s worker=21\nL0014 id=lane-7517 peak_depth=1834 | t=00028s worker=14\nL0015 id=lane-6704 peak_depth=1816 | t=00030s worker=33\nL0016 id=lane-4279 peak_depth=1874 | t=00032s worker=17\nL0017 id=lane-8423 peak_depth=1825 | t=00034s worker=05\nL0018 id=lane-6012 peak_depth=1824 | t=00036s worker=04\nL0019 id=lane-9397 peak_depth=1820 | t=00038s worker=00\nL0020 id=lane-1950 peak_depth=1791 | t=00040s worker=08\n[... 594 tool-output lines omitted from model context ...]\nL0615 id=lane-8229 peak_depth=1870 | t=01230s worker=13\nL0616 id=lane-3478 peak_depth=1790 | t=01232s worker=07\nL0617 id=lane-9070 peak_depth=1869 | t=01234s worker=12\nL0618 id=lane-4943 peak_depth=1848 | t=01236s worker=28\nL0619 id=lane-2148 peak_depth=1835 | t=01238s worker=15\nL0620 id=lane-6482 peak_depth=1812 | t=01240s worker=29\nL0621 id=lane-9020 peak_depth=1886 | t=01242s worker=29\nL0622 id=lane-7933 peak_depth=1853 | t=01244s worker=33\nL0623 id=lane-2608 peak_depth=1820 | t=01246s worker=00\nL0624 id=lane-6989 peak_depth=1826 | t=01248s worker=06\nL0625 id=lane-7155 peak_depth=1788 | t=01250s worker=05\nL0626 id=lane-1463 peak_depth=1871 | t=01252s worker=14\nL0627 id=lane-3321 peak_depth=1861 | t=01254s worker=04\nL0628 id=lane-4766 peak_depth=1808 | t=01256s worker=25\nL0629 id=lane-3174 peak_depth=1792 | t=01258s worker=09\nL0630 id=lane-2321 peak_depth=1807 | t=01260s worker=24\nL0631 id=lane-9522 peak_depth=1882 | t=01262s worker=25\nL0632 id=lane-589 peak_depth=1838 | t=01264s worker=26\nL0633 id=lane-589.prev peak_depth=1836 | t=01266s worker=24\nL0634 id=lane-4552 peak_depth=1877 | t=01268s worker=20"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "91226e757c3c35a161985672fb97fb04d9f8c485136e7a7c627b2efe2a2c1dac",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"soak_limit\"},{\"tool\":\"open_output\",\"name\":\"queue\"}]}",
+      "finish": "stop",
+      "input_tokens": 236,
+      "output_tokens": 29
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2664
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "63a38f4285debacdb0b9e02a974c2e471f65f698ca1384556209f9be5b820f8f",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0623\",\"value\":1850},\"B\":{\"line\":\"L0632\",\"value\":1838},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 2254,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4741,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

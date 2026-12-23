@@ -1,0 +1,11 @@
+{
+  "id": "D04",
+  "area": "spec",
+  "counter": false,
+  "prompt": "Compare the measured drift of a crystal against the lab limit. Field drift_ppm. A: protocol exact id=XT-473. B: bench exact id=run-194. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "protocol": "XT-473",
+    "bench": "run-194"
+  },
+  "field": "drift_ppm"
+}

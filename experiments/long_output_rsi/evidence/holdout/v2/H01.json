@@ -1,0 +1,118 @@
+{
+  "id": "H01",
+  "started": "2026-12-16T17:08:19.663105+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2872
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "standard"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "0eef56b393291989c4a79f91418cbf52a516534f77079528fb1de504a8c6c6ce",
+            "bytes": 25728,
+            "lines": 511
+          },
+          "output": "ref_id=0eef56b39329 lines=511 bytes=25728 block starts: L0001 id=RF-2456; L0161 id=RF-5587; L0321 id=RF-4805; L0481 id=RF-2237\nL0001 id=RF-2456 rise_us=90 | sect=01 sample=0001\nL0002 id=RF-119.prev rise_us=85 | sect=01 sample=0002\nL0003 id=RF-6228 rise_us=64 | sect=01 sample=0003\nL0004 id=RF-7265 rise_us=66 | sect=01 sample=0004\nL0005 id=RF-5004 rise_us=129 | sect=01 sample=0005\nL0006 id=RF-7432 rise_us=40 | sect=01 sample=0006\n[... 499 tool-output lines omitted from model context ...]\nL0506 id=RF-8326 rise_us=31 | sect=11 sample=0506\nL0507 id=RF-4670 rise_us=89 | sect=11 sample=0507\nL0508 id=RF-119 rise_us=82 | sect=11 sample=0508\nL0509 id=RF-1350 rise_us=27 | sect=11 sample=0509\nL0510 id=RF-119.prev rise_us=80 | sect=11 sample=0510\nL0511 id=RF-2468 rise_us=101 | sect=11 sample=0511"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "oscilloscope"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "3153acd2515b4d48b0ff0d61c3a607f0259381ab9a344e6d3b1030c1a7a71736",
+            "bytes": 26057,
+            "lines": 518
+          },
+          "output": "ref_id=3153acd2515b lines=518 bytes=26057 block starts: L0001 id=RF-5574; L0161 id=RF-4115; L0321 id=RF-6623; L0481 id=RF-8573\nL0001 id=RF-5574 rise_us=83 | sect=01 sample=0001\nL0002 id=RF-119.prev rise_us=79 | sect=01 sample=0002\nL0003 id=RF-1432 rise_us=125 | sect=01 sample=0003\nL0004 id=RF-6392 rise_us=34 | sect=01 sample=0004\nL0005 id=RF-119 rise_us=76 | sect=01 sample=0005\nL0006 id=RF-8709 rise_us=90 | sect=01 sample=0006\n[... 506 tool-output lines omitted from model context ...]\nL0513 id=RF-5443 rise_us=116 | sect=11 sample=0513\nL0514 id=RF-2484 rise_us=73 | sect=11 sample=0514\nL0515 id=RF-6445 rise_us=74 | sect=11 sample=0515\nL0516 id=RF-8208 rise_us=26 | sect=11 sample=0516\nL0517 id=RF-119.prev rise_us=74 | sect=11 sample=0517\nL0518 id=RF-2721 rise_us=87 | sect=11 sample=0518"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "cdd57fc9e94339c82201a0f159df524aaefb5f483cb23352b01e50a2d3d0a0fb",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"standard\"},{\"tool\":\"open_output\",\"name\":\"oscilloscope\"}]}",
+      "finish": "stop",
+      "input_tokens": 326,
+      "output_tokens": 43
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3897
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "0eef56b39329",
+            "pattern": "id=RF-119 "
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "standard",
+          "output": "L0508 id=RF-119 rise_us=82 | sect=11 sample=0508"
+        },
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "3153acd2515b",
+            "pattern": "id=RF-119 "
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "oscilloscope",
+          "output": "L0005 id=RF-119 rise_us=76 | sect=01 sample=0005"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "99b52813abecf1b353430f89fe310d5d5fbd0315058d55a383de11ac6cea8ae5",
+      "reply": "{\"calls\":[{\"tool\":\"search_output\",\"ref_id\":\"0eef56b39329\",\"pattern\":\"id=RF-119 \"},{\"tool\":\"search_output\",\"ref_id\":\"3153acd2515b\",\"pattern\":\"id=RF-119 \"}]}",
+      "finish": "stop",
+      "input_tokens": 1070,
+      "output_tokens": 119
+    },
+    {
+      "step_id": 3,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2234
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5ffa70929f234f9b2e45af6859f17fe97c086734683783d2d29eae54564027fa",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0508\",\"value\":82},\"B\":{\"line\":\"L0005\",\"value\":76},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 1236,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 9024,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "H14",
+  "started": "2026-12-16T17:07:15.834955+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2720
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "annex"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "6131fcde7c1d22882f103ecf95bc8a4f487c06daaf87db250489dfc7320a2308",
+            "bytes": 28543,
+            "lines": 492
+          },
+          "output": "L0001 id=ann-2915 credit_cents=87133 | page=01 entry=0001\nL0002 id=ann-649.prev credit_cents=87126 | page=01 entry=0002\nL0003 id=ann-9318 credit_cents=87140 | page=01 entry=0003\nL0004 id=ann-3125 credit_cents=87113 | page=01 entry=0004\nL0005 id=ann-3685 credit_cents=87071 | page=01 entry=0005\nL0006 id=ann-8231 credit_cents=87123 | page=01 entry=0006\nL0007 id=ann-1761 credit_cents=87119 | page=01 entry=0007\nL0008 id=ann-9015 credit_cents=87138 | page=01 entry=0008\nL0009 id=ann-7773 credit_cents=87090 | page=01 entry=0009\nL0010 id=ann-4557 credit_cents=87166 | page=01 entry=0010\nL0011 id=ann-7966 credit_cents=87123 | page=01 entry=0011\nL0012 id=ann-9562 credit_cents=87167 | page=01 entry=0012\nL0013 id=ann-8655 credit_cents=87093 | page=01 entry=0013\nL0014 id=ann-6879 credit_cents=87081 | page=01 entry=0014\nL0015 id=ann-3543 credit_cents=87097 | page=01 entry=0015\nL0016 id=ann-7895 credit_cents=87135 | page=01 entry=0016\nL0017 id=ann-6857 credit_cents=87113 | page=01 entry=0017\nL0018 id=ann-3878 credit_cents=87139 | page=01 entry=0018\nL0019 id=ann-1379 credit_cents=87150 | page=01 entry=0019\nL0020 id=ann-5368 credit_cents=87144 | page=01 entry=0020\n[... 452 tool-output lines omitted from model context ...]\nL0473 id=ann-3908 credit_cents=87150 | page=24 entry=0473\nL0474 id=ann-1656 credit_cents=87119 | page=24 entry=0474\nL0475 id=ann-8860 credit_cents=87171 | page=24 entry=0475\nL0476 id=ann-4313 credit_cents=87107 | page=24 entry=0476\nL0477 id=ann-6862 credit_cents=87165 | page=24 entry=0477\nL0478 id=ann-4702 credit_cents=87116 | page=24 entry=0478\nL0479 id=ann-4954 credit_cents=87076 | page=24 entry=0479\nL0480 id=ann-1080 credit_cents=87130 | page=24 entry=0480\nL0481 id=ann-5013 credit_cents=87135 | page=25 entry=0481\nL0482 id=ann-7336 credit_cents=87123 | page=25 entry=0482\nL0483 id=ann-5029 credit_cents=87090 | page=25 entry=0483\nL0484 id=ann-3522 credit_cents=87146 | page=25 entry=0484\nL0485 id=ann-5163 credit_cents=87085 | page=25 entry=0485\nL0486 id=ann-7192 credit_cents=87169 | page=25 entry=0486\nL0487 id=ann-4445 credit_cents=87106 | page=25 entry=0487\nL0488 id=ann-9676 credit_cents=87113 | page=25 entry=0488\nL0489 id=ann-5084 credit_cents=87088 | page=25 entry=0489\nL0490 id=ann-8026 credit_cents=87168 | page=25 entry=0490\nL0491 id=ann-649.prev credit_cents=87121 | page=25 entry=0491\nL0492 id=ann-3179 credit_cents=87117 | page=25 entry=0492"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "accruals"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "f45298381497cd895ae12711fa12acbc33a08798833d369a06c078dc0c2caecd",
+            "bytes": 29448,
+            "lines": 499
+          },
+          "output": "L0001 id=acct-2670 credit_cents=87142 | page=01 entry=0001\nL0002 id=acct-671.prev credit_cents=87126 | page=01 entry=0002\nL0003 id=acct-8389 credit_cents=87136 | page=01 entry=0003\nL0004 id=acct-8184 credit_cents=87150 | page=01 entry=0004\nL0005 id=acct-6325 credit_cents=87108 | page=01 entry=0005\nL0006 id=acct-6704 credit_cents=87122 | page=01 entry=0006\nL0007 id=acct-6193 credit_cents=87153 | page=01 entry=0007\nL0008 id=acct-6017 credit_cents=87084 | page=01 entry=0008\nL0009 id=acct-6907 credit_cents=87109 | page=01 entry=0009\nL0010 id=acct-9374 credit_cents=87094 | page=01 entry=0010\nL0011 id=acct-2323 credit_cents=87105 | page=01 entry=0011\nL0012 id=acct-7237 credit_cents=87144 | page=01 entry=0012\nL0013 id=acct-1249 credit_cents=87133 | page=01 entry=0013\nL0014 id=acct-2303 credit_cents=87095 | page=01 entry=0014\nL0015 id=acct-8170 credit_cents=87100 | page=01 entry=0015\nL0016 id=acct-7278 credit_cents=87133 | page=01 entry=0016\nL0017 id=acct-5608 credit_cents=87082 | page=01 entry=0017\nL0018 id=acct-5225 credit_cents=87162 | page=01 entry=0018\nL0019 id=acct-5035 credit_cents=87150 | page=01 entry=0019\nL0020 id=acct-1520 credit_cents=87140 | page=01 entry=0020\n[... 459 tool-output lines omitted from model context ...]\nL0480 id=acct-1988 credit_cents=87160 | page=24 entry=0480\nL0481 id=acct-1174 credit_cents=87150 | page=25 entry=0481\nL0482 id=acct-1577 credit_cents=87155 | page=25 entry=0482\nL0483 id=acct-5185 credit_cents=87109 | page=25 entry=0483\nL0484 id=acct-7531 credit_cents=87101 | page=25 entry=0484\nL0485 id=acct-4012 credit_cents=87177 | page=25 entry=0485\nL0486 id=acct-4822 credit_cents=87127 | page=25 entry=0486\nL0487 id=acct-7571 credit_cents=87094 | page=25 entry=0487\nL0488 id=acct-8676 credit_cents=87126 | page=25 entry=0488\nL0489 id=acct-2275 credit_cents=87081 | page=25 entry=0489\nL0490 id=acct-6665 credit_cents=87168 | page=25 entry=0490\nL0491 id=acct-6363 credit_cents=87152 | page=25 entry=0491\nL0492 id=acct-3758 credit_cents=87101 | page=25 entry=0492\nL0493 id=acct-5234 credit_cents=87172 | page=25 entry=0493\nL0494 id=acct-1952 credit_cents=87161 | page=25 entry=0494\nL0495 id=acct-671 credit_cents=87123 | page=25 entry=0495\nL0496 id=acct-1445 credit_cents=87137 | page=25 entry=0496\nL0497 id=acct-8928 credit_cents=87108 | page=25 entry=0497\nL0498 id=acct-671.prev credit_cents=87121 | page=25 entry=0498\nL0499 id=acct-3055 credit_cents=87158 | page=25 entry=0499"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "63ec77c8e936221fdc8d0fb4f32423975fb1d4f8fa228eff7685e68d1001a1e0",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"annex\"},{\"tool\":\"open_output\",\"name\":\"accruals\"}]}",
+      "finish": "stop",
+      "input_tokens": 244,
+      "output_tokens": 31
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3570
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "d981b70835ace3dcbad2583b1ce76c8ad5808ed63644d329b7107325ed465eec",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 2267,
+      "output_tokens": 30
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 6305,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

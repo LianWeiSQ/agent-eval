@@ -1,0 +1,11 @@
+{
+  "id": "H15",
+  "area": "spec",
+  "counter": true,
+  "prompt": "Check residual pressure recorded in a vacuum test against the standard. Field pressure_pa. A: iso_table exact id=ref-364. B: vacuum exact id=test-616. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "iso_table": "ref-364",
+    "vacuum": "test-616"
+  },
+  "field": "pressure_pa"
+}

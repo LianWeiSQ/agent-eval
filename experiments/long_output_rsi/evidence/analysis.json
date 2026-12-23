@@ -1,0 +1,1777 @@
+{
+  "summary_sha256": "0fb63581e247a48dba643df37cc23d3dcbcd15f864ea72a20aaec5390914b398",
+  "splits": {
+    "dev": {
+      "baseline": {
+        "pass@1": 0.6,
+        "counter_pass@1": 0.0,
+        "cost_per_solved_task": 3946.833333,
+        "mean_ms": 5317.7,
+        "median_ms": 5388.0,
+        "mean_api_ms_per_assigned_task_by_step": {
+          "1": 2544.2,
+          "2": 2759.4
+        },
+        "mean_non_api_ms": 14.1,
+        "tool_calls_by_type": {
+          "open_output": 20
+        },
+        "ignored_trailing_blocks": 0,
+        "pareto_frontier": true,
+        "dominated_by": [],
+        "paired": {
+          "v1": {
+            "gained": [
+              "D05",
+              "D06"
+            ],
+            "lost": []
+          },
+          "v2": {
+            "gained": [],
+            "lost": [
+              "D07",
+              "D08",
+              "D09",
+              "D10"
+            ]
+          }
+        },
+        "failure_taxonomy": {
+          "Infra Error": 0,
+          "Context Truncation Loss": 4,
+          "Redundant Tool Loop": 0,
+          "Hallucinated Citation": 0,
+          "Other": 0
+        },
+        "tasks": [
+          {
+            "id": "D01",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D02",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D03",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D04",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D05",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D06",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D07",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "worker_log",
+                "line": "L0328",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D08",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "reference",
+                "line": "L0234",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D09",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "lockfile",
+                "line": "L0281",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "fault_trace",
+                "line": "L0396",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D10",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "clause",
+                "line": "L0351",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "expense",
+                "line": "L0302",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          }
+        ]
+      },
+      "v1": {
+        "pass@1": 0.4,
+        "counter_pass@1": 0.0,
+        "cost_per_solved_task": 2896.5,
+        "mean_ms": 5138.1,
+        "median_ms": 4944.0,
+        "mean_api_ms_per_assigned_task_by_step": {
+          "1": 2522.3,
+          "2": 2601.4
+        },
+        "mean_non_api_ms": 14.4,
+        "tool_calls_by_type": {
+          "open_output": 20
+        },
+        "ignored_trailing_blocks": 0,
+        "pareto_frontier": true,
+        "dominated_by": [],
+        "paired": {
+          "baseline": {
+            "gained": [],
+            "lost": [
+              "D05",
+              "D06"
+            ]
+          },
+          "v2": {
+            "gained": [],
+            "lost": [
+              "D05",
+              "D06",
+              "D07",
+              "D08",
+              "D09",
+              "D10"
+            ]
+          }
+        },
+        "failure_taxonomy": {
+          "Infra Error": 0,
+          "Context Truncation Loss": 6,
+          "Redundant Tool Loop": 0,
+          "Hallucinated Citation": 0,
+          "Other": 0
+        },
+        "tasks": [
+          {
+            "id": "D01",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D02",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D03",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D04",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D05",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "migrations",
+                "line": "L0013",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D06",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "addendum",
+                "line": "L0015",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D07",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "worker_log",
+                "line": "L0328",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D08",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "reference",
+                "line": "L0234",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D09",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "lockfile",
+                "line": "L0281",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "fault_trace",
+                "line": "L0396",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D10",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "clause",
+                "line": "L0351",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "expense",
+                "line": "L0302",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          }
+        ]
+      },
+      "v2": {
+        "pass@1": 1.0,
+        "counter_pass@1": 1.0,
+        "cost_per_solved_task": 2246.2,
+        "mean_ms": 7165.0,
+        "median_ms": 7790.0,
+        "mean_api_ms_per_assigned_task_by_step": {
+          "1": 2804.8,
+          "2": 2799.7,
+          "3": 1539.1
+        },
+        "mean_non_api_ms": 21.4,
+        "tool_calls_by_type": {
+          "open_output": 20,
+          "search_output": 8
+        },
+        "ignored_trailing_blocks": 0,
+        "pareto_frontier": true,
+        "dominated_by": [],
+        "paired": {
+          "baseline": {
+            "gained": [
+              "D07",
+              "D08",
+              "D09",
+              "D10"
+            ],
+            "lost": []
+          },
+          "v1": {
+            "gained": [
+              "D05",
+              "D06",
+              "D07",
+              "D08",
+              "D09",
+              "D10"
+            ],
+            "lost": []
+          }
+        },
+        "failure_taxonomy": {
+          "Infra Error": 0,
+          "Context Truncation Loss": 0,
+          "Redundant Tool Loop": 0,
+          "Hallucinated Citation": 0,
+          "Other": 0
+        },
+        "tasks": [
+          {
+            "id": "D01",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D02",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D03",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D04",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D05",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "migrations",
+                "line": "L0013",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D06",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "B",
+                "name": "addendum",
+                "line": "L0015",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D07",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "B",
+                "name": "worker_log",
+                "line": "L0328",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D08",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "reference",
+                "line": "L0234",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D09",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "lockfile",
+                "line": "L0281",
+                "step_id": 1,
+                "recovered_step_id": 2
+              },
+              {
+                "side": "B",
+                "name": "fault_trace",
+                "line": "L0396",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "D10",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "clause",
+                "line": "L0351",
+                "step_id": 1,
+                "recovered_step_id": 2
+              },
+              {
+                "side": "B",
+                "name": "expense",
+                "line": "L0302",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          }
+        ]
+      }
+    },
+    "holdout": {
+      "baseline": {
+        "pass@1": 0.6,
+        "counter_pass@1": 0.0,
+        "cost_per_solved_task": 4070.083333,
+        "mean_ms": 5359.1,
+        "median_ms": 5126.0,
+        "mean_api_ms_per_assigned_task_by_step": {
+          "1": 2656.55,
+          "2": 2688.3
+        },
+        "mean_non_api_ms": 14.25,
+        "tool_calls_by_type": {
+          "open_output": 40
+        },
+        "ignored_trailing_blocks": 0,
+        "pareto_frontier": true,
+        "dominated_by": [],
+        "paired": {
+          "v1": {
+            "gained": [
+              "H09",
+              "H10",
+              "H11",
+              "H12"
+            ],
+            "lost": []
+          },
+          "v2": {
+            "gained": [],
+            "lost": [
+              "H13",
+              "H14",
+              "H15",
+              "H16",
+              "H17",
+              "H18",
+              "H19",
+              "H20"
+            ]
+          }
+        },
+        "failure_taxonomy": {
+          "Infra Error": 0,
+          "Context Truncation Loss": 8,
+          "Redundant Tool Loop": 0,
+          "Hallucinated Citation": 0,
+          "Other": 0
+        },
+        "tasks": [
+          {
+            "id": "H01",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H02",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H03",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H04",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H05",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H06",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H07",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H08",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H09",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H10",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H11",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H12",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H13",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "node_log",
+                "line": "L0372",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H14",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "annex",
+                "line": "L0361",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H15",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "vacuum",
+                "line": "L0418",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H16",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "budget",
+                "line": "L0314",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H17",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "compat",
+                "line": "L0278",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "stack",
+                "line": "L0392",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H18",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "rider",
+                "line": "L0299",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "claims",
+                "line": "L0329",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H19",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "allowance",
+                "line": "L0387",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "net_stats",
+                "line": "L0302",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H20",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "appendix",
+                "line": "L0414",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "replication",
+                "line": "L0399",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          }
+        ]
+      },
+      "v1": {
+        "pass@1": 0.4,
+        "counter_pass@1": 0.0,
+        "cost_per_solved_task": 2952.875,
+        "mean_ms": 5731.85,
+        "median_ms": 5394.5,
+        "mean_api_ms_per_assigned_task_by_step": {
+          "1": 2987.1,
+          "2": 2730.1
+        },
+        "mean_non_api_ms": 14.65,
+        "tool_calls_by_type": {
+          "open_output": 40
+        },
+        "ignored_trailing_blocks": 0,
+        "pareto_frontier": true,
+        "dominated_by": [],
+        "paired": {
+          "baseline": {
+            "gained": [],
+            "lost": [
+              "H09",
+              "H10",
+              "H11",
+              "H12"
+            ]
+          },
+          "v2": {
+            "gained": [],
+            "lost": [
+              "H09",
+              "H10",
+              "H11",
+              "H12",
+              "H13",
+              "H14",
+              "H15",
+              "H16",
+              "H17",
+              "H18",
+              "H19",
+              "H20"
+            ]
+          }
+        },
+        "failure_taxonomy": {
+          "Infra Error": 0,
+          "Context Truncation Loss": 12,
+          "Redundant Tool Loop": 0,
+          "Hallucinated Citation": 0,
+          "Other": 0
+        },
+        "tasks": [
+          {
+            "id": "H01",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H02",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H03",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H04",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H05",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H06",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H07",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H08",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H09",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "conditions",
+                "line": "L0014",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H10",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "chart",
+                "line": "L0561",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H11",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "erratum",
+                "line": "L0017",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H12",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "replay",
+                "line": "L0628",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H13",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "node_log",
+                "line": "L0372",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H14",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "annex",
+                "line": "L0361",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H15",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "B",
+                "name": "vacuum",
+                "line": "L0418",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H16",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "budget",
+                "line": "L0314",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H17",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "compat",
+                "line": "L0278",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "stack",
+                "line": "L0392",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H18",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "rider",
+                "line": "L0299",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "claims",
+                "line": "L0329",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H19",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "allowance",
+                "line": "L0387",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "net_stats",
+                "line": "L0302",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H20",
+            "failure": "Context Truncation Loss",
+            "failure_step_id": 1,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [
+              {
+                "side": "A",
+                "name": "appendix",
+                "line": "L0414",
+                "step_id": 1
+              },
+              {
+                "side": "B",
+                "name": "replication",
+                "line": "L0399",
+                "step_id": 1
+              }
+            ],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          }
+        ]
+      },
+      "v2": {
+        "pass@1": 1.0,
+        "counter_pass@1": 1.0,
+        "cost_per_solved_task": 2330.45,
+        "mean_ms": 7576.1,
+        "median_ms": 8125.5,
+        "mean_api_ms_per_assigned_task_by_step": {
+          "1": 2908.9,
+          "2": 3004.3,
+          "3": 1641.85
+        },
+        "mean_non_api_ms": 21.05,
+        "tool_calls_by_type": {
+          "open_output": 40,
+          "search_output": 18
+        },
+        "ignored_trailing_blocks": 1,
+        "pareto_frontier": true,
+        "dominated_by": [],
+        "paired": {
+          "baseline": {
+            "gained": [
+              "H13",
+              "H14",
+              "H15",
+              "H16",
+              "H17",
+              "H18",
+              "H19",
+              "H20"
+            ],
+            "lost": []
+          },
+          "v1": {
+            "gained": [
+              "H09",
+              "H10",
+              "H11",
+              "H12",
+              "H13",
+              "H14",
+              "H15",
+              "H16",
+              "H17",
+              "H18",
+              "H19",
+              "H20"
+            ],
+            "lost": []
+          }
+        },
+        "failure_taxonomy": {
+          "Infra Error": 0,
+          "Context Truncation Loss": 0,
+          "Redundant Tool Loop": 0,
+          "Hallucinated Citation": 0,
+          "Other": 0
+        },
+        "tasks": [
+          {
+            "id": "H01",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H02",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H03",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H04",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H05",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H06",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H07",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H08",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 2,
+            "omitted_unrecovered": [],
+            "recovered": [],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H09",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "conditions",
+                "line": "L0014",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H10",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "chart",
+                "line": "L0561",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H11",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "B",
+                "name": "erratum",
+                "line": "L0017",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H12",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "B",
+                "name": "replay",
+                "line": "L0628",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H13",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "B",
+                "name": "node_log",
+                "line": "L0372",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H14",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "annex",
+                "line": "L0361",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H15",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "B",
+                "name": "vacuum",
+                "line": "L0418",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H16",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "budget",
+                "line": "L0314",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H17",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "compat",
+                "line": "L0278",
+                "step_id": 1,
+                "recovered_step_id": 2
+              },
+              {
+                "side": "B",
+                "name": "stack",
+                "line": "L0392",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H18",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "rider",
+                "line": "L0299",
+                "step_id": 1,
+                "recovered_step_id": 2
+              },
+              {
+                "side": "B",
+                "name": "claims",
+                "line": "L0329",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H19",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "allowance",
+                "line": "L0387",
+                "step_id": 1,
+                "recovered_step_id": 2
+              },
+              {
+                "side": "B",
+                "name": "net_stats",
+                "line": "L0302",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          },
+          {
+            "id": "H20",
+            "failure": null,
+            "failure_step_id": null,
+            "terminal_step_id": 3,
+            "omitted_unrecovered": [],
+            "recovered": [
+              {
+                "side": "A",
+                "name": "appendix",
+                "line": "L0414",
+                "step_id": 1,
+                "recovered_step_id": 2
+              },
+              {
+                "side": "B",
+                "name": "replication",
+                "line": "L0399",
+                "step_id": 1,
+                "recovered_step_id": 2
+              }
+            ],
+            "invalid_citation_sides": [],
+            "repeated_steps": [],
+            "transport_error_steps": []
+          }
+        ]
+      }
+    }
+  }
+}

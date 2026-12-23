@@ -1,0 +1,11 @@
+{
+  "id": "H06",
+  "area": "audit",
+  "counter": false,
+  "prompt": "Compare the discount rate in the quote with the booked rate. Field discount_bp. A: quote exact id=offer-583. B: orders exact id=sale-295. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "quote": "offer-583",
+    "orders": "sale-295"
+  },
+  "field": "discount_bp"
+}

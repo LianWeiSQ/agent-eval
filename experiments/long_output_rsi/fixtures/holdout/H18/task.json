@@ -1,0 +1,11 @@
+{
+  "id": "H18",
+  "area": "audit",
+  "counter": true,
+  "prompt": "Check reported deductible against the rider for a claim. Field deductible_cents. A: rider exact id=cl-781. B: claims exact id=case-463. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "rider": "cl-781",
+    "claims": "case-463"
+  },
+  "field": "deductible_cents"
+}

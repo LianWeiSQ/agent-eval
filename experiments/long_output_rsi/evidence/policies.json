@@ -1,0 +1,18 @@
+{
+  "frozen_at": "2026-12-16T17:06:50.511568+08:00",
+  "policies": {
+    "baseline": {
+      "edge": 20,
+      "recover": false
+    },
+    "v1": {
+      "edge": 6,
+      "recover": false
+    },
+    "v2": {
+      "edge": 6,
+      "recover": true
+    }
+  },
+  "sha256": "bc3c1ef3f49cf906fb6c6d744bce110213526d8ef6ab4d3dd58b1445833bd8e7"
+}

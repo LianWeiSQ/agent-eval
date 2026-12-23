@@ -1,0 +1,77 @@
+{
+  "id": "H11",
+  "started": "2026-12-16T17:07:55.336063+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2726
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "paper"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "34ec07701119854281d4c2758791c595b863fc132575da54f9e869cd5aa64f36",
+            "bytes": 33172,
+            "lines": 603
+          },
+          "output": "L0001 id=fig-8591 cutoff_hz=1331 | sect=01 sample=0001\nL0002 id=fig-814.prev cutoff_hz=1323 | sect=01 sample=0002\nL0003 id=fig-7521 cutoff_hz=1266 | sect=01 sample=0003\nL0004 id=fig-7729 cutoff_hz=1333 | sect=01 sample=0004\nL0005 id=fig-814 cutoff_hz=1320 | sect=01 sample=0005\nL0006 id=fig-2482 cutoff_hz=1296 | sect=01 sample=0006\n[... 591 tool-output lines omitted from model context ...]\nL0598 id=fig-7360 cutoff_hz=1306 | sect=12 sample=0598\nL0599 id=fig-7662 cutoff_hz=1270 | sect=12 sample=0599\nL0600 id=fig-8967 cutoff_hz=1328 | sect=12 sample=0600\nL0601 id=fig-8102 cutoff_hz=1270 | sect=13 sample=0601\nL0602 id=fig-814.prev cutoff_hz=1318 | sect=13 sample=0602\nL0603 id=fig-5066 cutoff_hz=1343 | sect=13 sample=0603"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "erratum"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "8333018fe05d2312f90ae08609491a26a63ec3744e24738d8a0334626576ebbc",
+            "bytes": 34167,
+            "lines": 610
+          },
+          "output": "L0001 id=note-3660 cutoff_hz=1351 | sect=01 sample=0001\nL0002 id=note-641.prev cutoff_hz=1353 | sect=01 sample=0002\nL0003 id=note-4362 cutoff_hz=1317 | sect=01 sample=0003\nL0004 id=note-7387 cutoff_hz=1352 | sect=01 sample=0004\nL0005 id=note-5389 cutoff_hz=1334 | sect=01 sample=0005\nL0006 id=note-2302 cutoff_hz=1364 | sect=01 sample=0006\n[... 598 tool-output lines omitted from model context ...]\nL0605 id=note-3754 cutoff_hz=1402 | sect=13 sample=0605\nL0606 id=note-6919 cutoff_hz=1344 | sect=13 sample=0606\nL0607 id=note-5664 cutoff_hz=1333 | sect=13 sample=0607\nL0608 id=note-2805 cutoff_hz=1372 | sect=13 sample=0608\nL0609 id=note-641.prev cutoff_hz=1348 | sect=13 sample=0609\nL0610 id=note-6126 cutoff_hz=1387 | sect=13 sample=0610"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "e1234290ec7eb1e0acb28724bc60abf2cb9cfa74fabdda8517daa38a848f7dee",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"paper\"},{\"tool\":\"open_output\",\"name\":\"erratum\"}]}",
+      "finish": "stop",
+      "input_tokens": 240,
+      "output_tokens": 40
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2398
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "3ce5baa9b261d3db216630425a770a2018887037097f4c15250241d9299546ae",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 913,
+      "output_tokens": 36
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5140,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

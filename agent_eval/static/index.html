@@ -1,107 +1,635 @@
-<!doctype html>
-<html lang="zh-CN">
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Agent Eval 评测</title>
-  <style>
-    :root{--bg:#f4f6f8;--panel:#fff;--ink:#172033;--muted:#657087;--line:#e3e7ee;--brand:#3457d5;--brand2:#273ea8;--good:#177a52;--bad:#b94343;--warn:#a2660a;--shadow:0 12px 30px rgba(25,40,80,.08)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,"Segoe UI","Microsoft YaHei",sans-serif}.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-    aside{background:#111a31;color:#eef2ff;padding:24px 16px;position:sticky;top:0;height:100vh}.logo{font-size:18px;font-weight:750;padding:4px 10px 28px}.logo small{display:block;color:#91a0c8;font-size:11px;letter-spacing:.12em;margin-top:4px}.nav{display:grid;gap:5px}.nav button{all:unset;cursor:pointer;padding:11px 12px;border-radius:9px;color:#b7c0da}.nav button:hover,.nav button.active{background:#243252;color:white}.tenant{position:absolute;bottom:20px;left:18px;right:18px;padding:12px;border:1px solid #2d3b5c;border-radius:10px;color:#aab5d1;font-size:12px}
-    main{padding:28px 34px;min-width:0}.top{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:24px}.top h1{font-size:25px;margin:0}.top p{margin:4px 0 0;color:var(--muted)}button,.button{border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:650;background:var(--brand);color:white}button:hover{background:var(--brand2)}button.secondary{background:#edf0f6;color:#303b53}button.danger{background:#fff0f0;color:var(--bad)}button.small{padding:6px 9px;font-size:12px}
-    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:0 1px 2px rgba(20,30,60,.03)}.metric b{display:block;font-size:27px;margin-top:7px}.metric span,.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:18px;overflow:hidden}.panel-head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}.panel-head h2{font-size:16px;margin:0}.panel-body{padding:18px}
-    table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--muted);background:#fafbfc}tr:last-child td{border-bottom:0}tbody tr:hover{background:#fafbff}.status{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:3px 8px;background:#edf1f7;color:#526078;font-size:12px}.status.pass,.status.completed,.status.published,.status.verified{background:#e7f5ef;color:var(--good)}.status.blocked,.status.failed,.status.hard_fail,.status.platform_check_failed,.status.conformance_failed,.status.general_below_gate,.status.domain_below_gate,.status.regression_blocked,.status.violation{background:#faeaea;color:var(--bad)}.status.running,.status.queued,.status.grading{background:#e9efff;color:var(--brand)}.status.review_pending,.status.review_required{background:#fff2d9;color:var(--warn)}
-    .view{display:none}.view.active{display:block}.empty{text-align:center;color:var(--muted);padding:36px}.actions{display:flex;gap:6px;flex-wrap:wrap}.progress{width:100px;height:6px;border-radius:8px;background:#e8ecf3;overflow:hidden;margin-top:5px}.progress i{display:block;height:100%;background:var(--brand)}
-    .trace-toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.trace-modes{display:flex;gap:4px}#traceDialog{width:min(1060px,calc(100vw - 30px))}.trace-meta{color:var(--muted);font-size:12px}.trace-journey{display:grid;gap:12px}.trace-task{display:block;width:100%;text-align:left;border:1px solid #ccd8f5;border-radius:12px;padding:15px 17px;background:#f7f9ff;color:var(--ink)}.trace-task:hover{background:#eef3ff}.trace-task h3{margin:0 0 4px;font-size:16px}.trace-task p{margin:0;color:var(--muted)}.trace-step{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px}.trace-step:not(:last-child):before{content:"";position:absolute;left:18px;top:39px;bottom:-14px;width:2px;background:#dbe2ed}.trace-index{z-index:1;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#e9eef7;color:#516079;font-weight:750}.trace-index.pass{background:#dff4e9;color:var(--good)}.trace-index.fail{background:#fde7e7;color:var(--bad)}.trace-index.review{background:#fff0d3;color:var(--warn)}.trace-lane{display:grid;gap:9px;padding-bottom:5px}.trace-attempt{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.trace-attempt.fail{border-color:#efcaca}.trace-attempt.pass{border-color:#bde2cf}.trace-attempt-head{display:flex;justify-content:space-between;gap:12px;align-items:start;padding:13px 15px;border-bottom:1px solid var(--line)}.trace-attempt-title{display:flex;gap:9px;align-items:center;font-weight:750}.trace-attempt-meta{font-size:12px;color:var(--muted);margin-top:3px}.trace-events{display:grid;gap:0;padding:5px 15px 11px}.trace-event{display:grid;grid-template-columns:24px minmax(0,1fr);gap:9px;padding:9px 0;border-bottom:1px solid #edf0f4;text-align:left;background:transparent;color:inherit}.trace-event:last-child{border-bottom:0}.trace-event:hover{color:var(--brand)}.trace-event-icon{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:#edf1f7;color:#59677e;font-size:12px}.trace-event.verified .trace-event-icon{background:#e7f5ef;color:var(--good)}.trace-event.violation{background:#fff5f5}.trace-event.violation .trace-event-icon{background:#fae3e3;color:var(--bad)}.trace-event strong{display:block;font-size:13px}.trace-event span{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:2px}.trace-violation{color:var(--bad)!important;font-weight:650}.trace-score{display:flex;align-items:center;justify-content:space-between;gap:10px;width:calc(100% - 30px);margin:2px 15px 14px;padding:10px 12px;border-radius:8px;background:#f6f7f9;color:var(--ink);text-align:left}.trace-score.fail{background:#fff0f0}.trace-score.pass{background:#ecf8f1}.trace-score b{font-size:13px}.trace-review{width:100%;border:1px dashed #e2c07c;border-radius:10px;background:#fffaf0;padding:12px 14px;color:var(--ink);text-align:left}.trace-review h4{margin:0 0 4px;font-size:14px}.trace-review p{margin:0;color:#6d5a34;font-size:12px}.trace-review.approved{border-color:#9ccfb3;background:#f1fbf5}.trace-review.approved p{color:#356c4c}.trace-raw{display:grid;gap:8px}.trace-raw button{width:100%;text-align:left}.trace-raw .trace-node{border:1px solid var(--line);border-left:4px solid #8792aa;border-radius:8px;background:var(--panel);color:var(--ink);padding:11px 13px;font-weight:400}.trace-raw .trace-node.violation{border-left-color:var(--bad);background:#fff5f5}.trace-raw .trace-node.verified{border-left-color:var(--good)}.trace-raw .trace-node.pass,.trace-raw .trace-node.passed,.trace-raw .trace-node.completed{border-left-color:var(--good)}.trace-raw .trace-node.fail,.trace-raw .trace-node.failed,.trace-raw .trace-node.hard_fail,.trace-raw .trace-node.unresolved{border-left-color:var(--bad)}.trace-raw .trace-node.pending_review,.trace-raw .trace-node.uncertain{border-left-color:var(--warn)}.trace-raw .trace-node strong{display:block;font-weight:650}.trace-raw .trace-node span{display:block;color:var(--muted);font-size:12px;margin-top:3px;overflow-wrap:anywhere}
-    dialog{border:0;border-radius:14px;box-shadow:var(--shadow);padding:0;width:min(650px,calc(100vw - 30px));color:var(--ink)}dialog::backdrop{background:rgba(15,23,42,.45)}.dialog-head{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--line)}.dialog-head h2{margin:0;font-size:18px}.dialog-body{padding:20px 22px}.dialog-actions{padding:14px 22px;background:#f8f9fb;display:flex;justify-content:flex-end;gap:8px}.close{background:transparent;color:var(--muted);font-size:20px;padding:2px 8px}.form{display:grid;grid-template-columns:1fr 1fr;gap:15px}.form .wide{grid-column:1/-1}label{display:grid;gap:6px;color:#3c465a;font-weight:600}input,select,textarea{width:100%;border:1px solid #cfd5df;border-radius:8px;padding:9px 10px;font:inherit;color:var(--ink);background:white}textarea{min-height:86px;resize:vertical}.hint{font-size:12px;color:var(--muted);font-weight:400}.toast{position:fixed;right:24px;bottom:24px;background:#172033;color:white;padding:12px 16px;border-radius:9px;box-shadow:var(--shadow);display:none;z-index:20}.toast.error{background:#9f3434}.code{white-space:pre-wrap;word-break:break-word;background:#f4f6f8;border-radius:8px;padding:12px;max-height:360px;overflow:auto;font:12px/1.55 Consolas,monospace}.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}.bar{height:9px;background:#e9edf4;border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}a{color:var(--brand);text-decoration:none}
-    @media(max-width:980px){.shell{grid-template-columns:76px 1fr}.logo{font-size:0}.logo small,.nav button span,.tenant{display:none}.nav button{text-align:center;font-size:19px}.grid{grid-template-columns:1fr 1fr}main{padding:22px}.split{grid-template-columns:1fr}}
-    @media(max-width:620px){.shell{display:block}aside{position:static;height:auto;padding:10px}.logo,.tenant{display:none}.nav{display:flex;overflow:auto}.nav button{font-size:13px;white-space:nowrap}.nav button span{display:inline}.grid,.form{grid-template-columns:1fr}.form .wide{grid-column:auto}main{padding:16px}.top{align-items:flex-start}.panel{overflow:auto}.trace-attempt-head{display:block}.trace-attempt-head>.status{margin-top:8px}}
-
-    [hidden]{display:none!important}.sidebar-foot{margin-top:32px;border-top:1px solid #2d3b5c;padding-top:16px}.sidebar-foot button{background:transparent;color:#b7c0da;width:100%;text-align:left;font-weight:400}.sidebar-foot small{display:block;color:#91a0c8;padding:10px 14px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.toolbar input[type=search]{max-width:300px}.fold{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-top:18px;overflow:hidden}.fold>summary{cursor:pointer;padding:14px 18px;font-weight:600;color:#44516a}.fold>.panel-body{border-top:1px solid var(--line)}.form .fold{margin:0}.check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400}.check input{width:auto}.subtle{font-weight:400;font-size:12px;color:var(--muted)}.notice{padding:12px 15px;border-radius:8px;background:#f0f4ff;color:#405780;margin:14px 0}.table-wrap{overflow:auto}.task-name{max-width:370px}.task-name small{display:block;color:var(--muted);margin-top:4px}.tabs{display:flex;gap:8px;padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:18px}.tabs button[aria-selected=false]{background:#edf0f6;color:#303b53}.review-card{padding:18px}.review-card+.review-card{border-top:1px solid var(--line)}.review-card h3{font-size:15px;margin:0 0 8px}.review-card p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.review-card details{margin:12px 0}.muted-id{font:11px Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}.metric button{background:none;padding:0;color:var(--brand);text-align:left}.button.secondary{background:#edf0f6;color:#303b53}.status.passed{background:#e7f5ef;color:var(--good)}.status.fail,.status.unresolved{background:#faeaea;color:var(--bad)}.status.pending_review,.status.uncertain{background:#fff2d9;color:var(--warn)}button:disabled{opacity:.5;cursor:not-allowed}.inline-count{font-size:12px;color:var(--muted);font-weight:400}.form-error{color:var(--bad);padding:10px 0}.review-context{grid-column:1/-1;background:#f4f6f8;padding:12px;border-radius:8px;font-weight:400;white-space:pre-wrap;max-height:260px;overflow:auto}dialog{max-height:90vh;overflow:auto}#jobDetailDialog,#settingsDialog{width:min(1080px,calc(100vw - 30px))}.trace-modes{flex-wrap:wrap}.trace-event span span{max-height:180px;overflow:auto}.trace-task p{max-height:180px;overflow:auto}.top .actions{flex-shrink:0}summary:hover{color:var(--brand)}
-    .form>*{min-width:0}
-    .review-supervisor-picker{display:flex;flex-direction:column;gap:5px;max-width:460px;margin:10px 0 16px;font-weight:600}.review-supervisor-picker select{max-width:100%}
-    @media(max-width:980px){.sidebar-foot button{padding:10px 0;text-align:center;font-size:12px}.sidebar-foot small{display:none}}
-    @media(max-width:620px){.sidebar-foot{margin:4px 0 0;padding:0;border:0}.sidebar-foot button{width:auto;padding:5px 8px}.top{flex-wrap:wrap}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:12px}.metric b{font-size:22px}.dialog-body{padding:16px}.panel-head{gap:10px;flex-wrap:wrap}}
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent-Eval 2.0 · 评测准入与自循环平台</title>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-<div class="shell">
-  <aside>
-    <div class="logo">Agent Evaluation<small>AGENT QUALITY LAB</small></div>
-    <nav class="nav" aria-label="主导航">
-      <button data-view="jobs" class="active">▤ <span>评测任务</span></button>
-      <button data-view="benchmarks">◇ <span>Benchmark</span></button>
-      <button data-view="agents">◎ <span>Agent 配置</span></button>
-      <button data-view="reviews">✓ <span>纠错审核</span></button>
+  <!-- 顶部导航 -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">AE</span>
+      <span>Agent-Eval 2.0</span>
+      <span class="brand-sub">多模型×多引擎评测准入与 Pi 自循环调优</span>
+    </div>
+
+    <nav class="main-nav" role="tablist">
+      <button class="nav-btn active" data-view="matrix" onclick="switchView('matrix')">横评矩阵台</button>
+      <button class="nav-btn" data-view="evolution" onclick="switchView('evolution')">自循环进化台</button>
+      <button class="nav-btn" data-view="microscope" onclick="switchView('microscope')">轨迹与补丁显微镜</button>
+      <button class="nav-btn" data-view="benchmarks" onclick="switchView('benchmarks')">题库与坏例导入</button>
     </nav>
-    <div class="sidebar-foot"><button onclick="openSettings()">⚙ 高级设置</button><small>本地评测工作区</small></div>
-  </aside>
-  <main>
-    <section id="jobs" class="view active">
-      <header class="top"><div><h1>评测任务</h1><p>运行任务，查看结果，再对失败样本进行监督与纠错。</p></div><div class="actions"><button class="secondary" onclick="refreshAll()">刷新</button><button class="secondary" onclick="openHarborDialog()">Agent / Harbor 评测</button><button onclick="openJobDialog()">新建评测</button></div></header>
-      <div id="connectionError" class="notice" hidden></div><div id="metrics" class="grid"></div>
-      <div class="panel"><div class="panel-head toolbar"><h2>全部任务 <span id="jobCount" class="inline-count"></span></h2><input id="jobSearch" type="search" aria-label="搜索评测任务" placeholder="搜索名称、Benchmark 或任务编号" oninput="renderJobs()"></div><div id="jobsTable" class="table-wrap"></div></div>
+
+    <div class="topbar-right">
+      <div id="topStatusCluster" class="status-cluster"></div>
+      <button class="btn btn-sm" id="themeToggleBtn" onclick="toggleTheme()" title="切换浅色/深色外观">深色模式</button>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- ==================== 1. 横评矩阵台 ==================== -->
+    <section id="view-matrix" class="view-section active">
+      <div class="page-header">
+        <div>
+          <h1>横评矩阵台</h1>
+          <p>对比多模型 × 多引擎（含配置快照版本）在真实代码仓库上的解决率 pass@1、稳定性 pass^k、单题解决成本与五类失败归因。</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn" onclick="refreshAll()">刷新数据</button>
+          <button class="btn" onclick="openHarnessExportModal('champion')">导出模型准入与路由配置包</button>
+          <button class="btn btn-primary" onclick="openLaunchDrawer()">+ 发起新横评</button>
+        </div>
+      </div>
+
+      <div id="matrixKpiStrip" class="kpi-strip"></div>
+      <div id="liveRunsContainer" class="live-runs-panel"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">多模型 × 多引擎准入对比表</h2>
+          <div class="filter-bar">
+            <select id="matrixSuiteFilter" onchange="loadMatrix()">
+              <option value="">全部题库</option>
+              <option value="swebench-lite">SWE-bench Lite</option>
+              <option value="custom-git">自定义 Git 仓库任务</option>
+              <option value="terminal-bench-2">Terminal-Bench 2</option>
+            </select>
+            <select id="matrixSplitFilter" onchange="loadMatrix()">
+              <option value="all">全部题集划分</option>
+              <option value="dev">Dev 开发集</option>
+              <option value="hard_holdout">Hard-Holdout 高难盲测集</option>
+              <option value="holdout">Holdout 盲测集</option>
+              <option value="custom">自定义 / 回归集</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>横评批次 / 题集</th>
+                <th>引擎与配置快照</th>
+                <th>模型 ID</th>
+                <th>解决率 pass@1</th>
+                <th>稳定性 pass^k</th>
+                <th>单题解决 Token</th>
+                <th>平均耗时 / 轮次</th>
+                <th>老测试误伤数</th>
+                <th>五类死因分布</th>
+                <th>模型准入定档</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="matrixTableBody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
-    <section id="benchmarks" class="view">
-      <header class="top"><div><h1>Benchmark</h1><p>当前使用 MMLU 与 Terminal-Bench，其他数据集保留在历史记录中。</p></div><button class="secondary" onclick="openDialog('benchmarkDialog')">导入 Benchmark</button></header>
-      <div class="panel"><div id="benchmarkTable" class="table-wrap"></div></div>
-      <details class="fold"><summary>历史版本与其他 Benchmark <span id="benchmarkHistoryCount" class="inline-count"></span></summary><div id="benchmarkHistory" class="table-wrap"></div></details>
+
+    <!-- ==================== 2. 自循环进化台 ==================== -->
+    <section id="view-evolution" class="view-section">
+      <div class="page-header">
+        <div>
+          <h1>自循环进化台</h1>
+          <p>固定内层模型，基于 Dev 失败死因自动挂载与生成 Pi 原生 <code class="mono">.ts</code> 插件，经三重安全/冒烟门禁与 Dev → 留出集双阶门禁决定晋级或自动回滚。</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn" onclick="refreshAll()">刷新实验</button>
+          <button class="btn" onclick="openPiSyncModal('champion')">同步到本机 Pi (~/.pi)</button>
+          <button class="btn" onclick="openHarnessExportModal('champion')">导出 Harness Profile Bundle (.zip)</button>
+          <button class="btn btn-primary" onclick="openEvoLaunchDrawer()">+ 启动自循环调优实验</button>
+        </div>
+      </div>
+
+      <!-- 冠军快照一键落地生产出口横幅 -->
+      <div id="evoChampionExportBanner"></div>
+
+      <!-- 实验切换与运行状态条 -->
+      <div class="evo-toolbar-card">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <label style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">当前自循环实验账本：</label>
+          <select id="evoExperimentSelect" onchange="onEvoExperimentChanged()" style="min-width:240px;max-width:100%;font-weight:600;"></select>
+          <span id="evoExpMetaBadges" style="display:inline-flex;gap:6px;flex-wrap:wrap;"></span>
+        </div>
+        <div id="evoToolbarActions" style="display:flex;align-items:center;gap:8px;"></div>
+      </div>
+
+      <!-- 在线自循环实时进度与人工审批提示横幅 -->
+      <div id="evoLiveProgressBanner"></div>
+
+      <!-- 代际晋级/回滚时间轴（含人工审批按钮与一键跳转显微镜 A/B Diff） -->
+      <div id="evoGenerationsChain" class="evo-chain"></div>
+
+      <!-- 选中代际：死因归因证据 / 插件变更 Diff 与 五类死因转移矩阵 -->
+      <div class="ab-grid" style="margin-bottom:16px;">
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 class="card-title" id="evoDiffTitle">代际死因归因、插件配置与提示词 Diff</h2>
+            <span id="evoDiffBadge"></span>
+          </div>
+          <div class="card-body" id="evoDiffBody"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 class="card-title">五类失败归因转移矩阵</h2>
+            <select id="evoMatrixPairSelect" onchange="renderEvoTransitionMatrix()"></select>
+          </div>
+          <div class="card-body" id="evoTransitionBody"></div>
+        </div>
+      </div>
+
+      <!-- Pi 原生 .ts 插件库与代码 / Diff 审阅器 -->
+      <div class="card" id="piExtensionsLibraryCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Pi 原生 <code class="mono">.ts</code> 插件库与代码 / Diff 审阅器</h2>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">
+              通过 <code class="mono">pi --no-extensions -e &lt;plugin.ts&gt;</code> 零侵入挂载；所有候选插件进入评测前必须通过「TS 语法 → 静态安全扫描 → sandbox-exec 真机挂载冒烟」三重门禁。
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="subtabs">
+              <button class="subtab-btn active" id="extTabSource" onclick="switchExtViewerTab('source')">.ts 源码与可调参数</button>
+              <button class="subtab-btn" id="extTabDiff" onclick="switchExtViewerTab('diff')">跨插件 / 版本 Diff 对比</button>
+            </div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="ext-library-layout">
+            <div id="extLibraryList" class="ext-list-pane"></div>
+            <div id="extLibraryDetail"></div>
+          </div>
+        </div>
+      </div>
     </section>
-    <section id="agents" class="view">
-      <header class="top"><div><h1>Agent 配置</h1><p>查看当前执行与监督配置；每次评测都保留使用的版本。</p></div></header>
-      <div class="panel"><div id="snapshotTable" class="table-wrap"></div></div>
-      <details class="fold"><summary>历史版本与其他 Agent <span id="snapshotHistoryCount" class="inline-count"></span></summary><div id="snapshotHistory" class="table-wrap"></div></details>
-      <details class="fold"><summary>高级配置</summary><div class="panel-body"><p class="muted">模型、工具或运行方式变化时，可以创建新的配置版本。</p><button class="secondary" onclick="openDialog('snapshotDialog')">创建配置版本</button></div></details>
+
+    <!-- ==================== 3. 轨迹与补丁显微镜 ==================== -->
+    <section id="view-microscope" class="view-section">
+      <div class="page-header">
+        <div>
+          <h1>轨迹与补丁显微镜</h1>
+          <p>透视单题逐轮工具调用参数、终端输出、<code class="mono">git diff</code> 补丁及外层 <code class="mono">FAIL_TO_PASS / PASS_TO_PASS</code> 验收明细，支持同题跨版本并排对比。</p>
+        </div>
+        <div class="subtabs">
+          <button class="subtab-btn active" id="microTabSingle" onclick="switchMicroMode('single')">单题轨迹透视</button>
+          <button class="subtab-btn" id="microTabAb" onclick="switchMicroMode('ab')">同题跨版本并排对比 (A/B Diff)</button>
+        </div>
+      </div>
+
+      <!-- 模式 A：单题轨迹透视 -->
+      <div id="microSinglePane">
+        <div class="card">
+          <div class="card-header">
+            <div class="filter-bar">
+              <select id="trialRunFilter" onchange="loadTrialsList()"><option value="">全部横评批次</option></select>
+              <select id="trialEngineFilter" onchange="loadTrialsList()">
+                <option value="">全部引擎</option>
+                <option value="pi">Pi</option>
+                <option value="codex">Codex</option>
+                <option value="dsh">DSH</option>
+              </select>
+              <select id="trialSnapshotFilter" onchange="loadTrialsList()"><option value="">全部快照版本</option></select>
+              <select id="trialOutcomeFilter" onchange="loadTrialsList()">
+                <option value="">全部结果</option>
+                <option value="true">仅已解决 (PASS)</option>
+                <option value="false">仅未通过 (FAIL)</option>
+              </select>
+              <select id="trialFailureFilter" onchange="loadTrialsList()">
+                <option value="">全部五类死因</option>
+                <option value="empty_or_invalid_patch">空/坏补丁</option>
+                <option value="localization_miss">定位偏差</option>
+                <option value="premature_stop_unverified">未验交卷</option>
+                <option value="pass_to_pass_regression">误伤老测</option>
+                <option value="context_bloat_or_loop">循环超限</option>
+              </select>
+              <input type="text" id="trialSearchInput" placeholder="搜索题目 ID / 仓库 / 模型..." oninput="debouncedLoadTrials()" style="width:210px;" />
+            </div>
+            <span id="trialCountLabel" class="badge badge-neutral">0 条记录</span>
+          </div>
+        </div>
+
+        <div class="microscope-layout">
+          <div id="trialListContainer" class="trial-list-pane"></div>
+          <div id="trialDetailContainer" class="detail-pane">
+            <div style="color:var(--text-muted);padding:24px;text-align:center;">请从左侧列表点选任意单题运行记录查看完整轨迹与补丁</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 模式 B：同题跨版本并排对比 (A/B Diff) -->
+      <div id="microAbPane" style="display:none;">
+        <div class="card">
+          <div class="card-body">
+            <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">高频典型修复对比快捷入口：</div>
+            <div id="abPresetPills" class="ab-presets"></div>
+            <div class="filter-bar" style="padding-top:8px;border-top:1px solid var(--border);">
+              <label style="font-size:12.5px;font-weight:600;">选择对比题目：</label>
+              <select id="abTaskSelect" onchange="onAbTaskChanged()" style="min-width:240px;"></select>
+              <label style="font-size:12.5px;font-weight:600;">左侧版本 (A)：</label>
+              <select id="abLeftSelect" onchange="loadAbComparison()"></select>
+              <label style="font-size:12.5px;font-weight:600;">右侧版本 (B)：</label>
+              <select id="abRightSelect" onchange="loadAbComparison()"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="abDeltaBanner"></div>
+        <div id="abComparisonGrid" class="ab-grid"></div>
+      </div>
     </section>
-    <section id="reviews" class="view">
-      <header class="top"><div><h1>纠错审核</h1><p>检查监督建议，批准后由执行 Agent 在新一轮尝试中修改。</p></div><button class="secondary" onclick="refreshAll()">刷新</button></header>
-      <div class="panel"><div class="panel-head"><h2>待审核建议 <span id="correctionCount" class="inline-count"></span></h2></div><div id="correctionQueue"></div></div>
-      <details class="fold"><summary>监督历史 <span id="supervisionHistoryCount" class="inline-count"></span></summary><div id="supervisionHistory"></div></details>
-      <details class="fold"><summary>原有人工打分与历史评审 <span id="legacyReviewCount" class="inline-count"></span></summary><div class="panel-body hint">这类评审与纠错批准分别记录。待处理项目仍可提交，历史结果继续保留。</div><div id="reviewTable" class="table-wrap"></div></details>
+
+    <!-- ==================== 4. 题库与坏例导入 ==================== -->
+    <section id="view-benchmarks" class="view-section">
+      <div class="page-header">
+        <div>
+          <h1>题库与坏例导入</h1>
+          <p>统一管理 SWE-bench_Lite 真实开源任务、Terminal-Bench 2 官方终端运维题集，以及从本地 Git 仓库一键导入的业务坏例。</p>
+        </div>
+        <div class="header-actions">
+          <span id="benchDockerBadge"></span>
+          <button class="btn btn-primary" onclick="openCustomGitModal()">+ 导入真实 Git 仓库 Bug</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div class="subtabs">
+          <button class="subtab-btn active" data-benchentab="swebench-lite" onclick="switchBenchTab('swebench-lite')">SWE-bench Lite</button>
+          <button class="subtab-btn" data-benchentab="terminal-bench-2" onclick="switchBenchTab('terminal-bench-2')">Terminal-Bench 2 (89 题)</button>
+          <button class="subtab-btn" data-benchentab="custom-git" onclick="switchBenchTab('custom-git')">自定义 Git 仓库任务</button>
+        </div>
+        <div class="filter-bar">
+          <select id="benchSplitFilter" onchange="loadBenchmarkTasks()">
+            <option value="all">全部分组</option>
+            <option value="dev">Dev 开发集</option>
+            <option value="hard_holdout">Hard-Holdout 高难盲测集 (12 题)</option>
+            <option value="holdout">Holdout 盲测集 (12 题)</option>
+            <option value="regression">回归集</option>
+            <option value="official">官方标准集</option>
+          </select>
+          <input type="text" id="benchSearchInput" placeholder="搜索题目 ID / 仓库 / 描述..." oninput="debouncedLoadBenchTasks()" style="width:230px;" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title" id="benchTableTitle">已入库评测题目</h2>
+          <span id="benchCountBadge" class="badge badge-neutral">0 题</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>题目 ID</th>
+                <th>所属仓库 / 分类</th>
+                <th>基线提交 / 版本</th>
+                <th>分组</th>
+                <th>问题摘要</th>
+                <th>验收指标</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="benchTasksTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SWE-bench_Lite 专属：本地 HuggingFace Parquet 300 题可视化挑选导入器 -->
+      <div id="hfParquetImporterCard" class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">从本机 HuggingFace Parquet 挑选导入更多 SWE-bench_Lite 官方真题</h2>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">直接读取本地缓存的 300 道官方实例，按开源仓库筛选并一键入库。</div>
+          </div>
+          <div class="filter-bar">
+            <select id="hfRepoSelect" onchange="loadHfCatalog()"><option value="all">全部开源仓库</option></select>
+            <input type="text" id="hfSearchInput" placeholder="检索官方 instance_id / 标题..." oninput="loadHfCatalog()" style="width:200px;" />
+            <select id="hfTargetSplit">
+              <option value="regression">导入为：回归集</option>
+              <option value="dev">导入为：Dev 开发集</option>
+              <option value="hard_holdout">导入为：Hard-Holdout 高难盲测集</option>
+              <option value="holdout">导入为：Holdout 盲测集</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="submitHfSelectedImport()">导入勾选真题</button>
+          </div>
+        </div>
+        <div class="card-body" id="hfCatalogBody" style="max-height:320px;overflow-y:auto;"></div>
+      </div>
     </section>
   </main>
-</div>
 
-<dialog id="jobDialog"><div class="dialog-head"><h2>新建评测</h2><button class="close" aria-label="关闭新建评测" onclick="closeDialog('jobDialog')">×</button></div>
-  <form id="jobForm"><div class="dialog-body form">
-    <label class="wide">任务名称<input name="name" required value="Agent 基线评测"></label>
-    <label>Benchmark<select name="benchmark_id" id="jobBenchmark" required></select></label>
-    <label>执行 Agent<select name="snapshot_ids" id="jobSnapshots" required></select><span id="multiHint" class="hint" hidden>按 Ctrl/Cmd 可选择多个配置进行比较。</span></label>
-    <label>监督 Agent<select name="supervisor_snapshot_id" id="jobSupervisor"></select><span class="hint">选择后仍需在任务详情中手动运行监督。</span></label>
-    <label>每题重复次数<input name="repetitions" type="number" min="1" max="10" value="1"></label>
-    <details class="fold wide"><summary>高级设置</summary><div class="panel-body form">
-      <label>并发数<input name="max_concurrency" type="number" min="1" max="20" value="4"></label>
-      <label>批次通过门槛<input name="min_pass_rate" type="number" min="0" max="1" step="0.05" value="0.8"><span class="hint">达到门槛不表示每道题都通过。</span></label>
-      <label>人工打分抽样率<input name="human_sample_rate" type="number" min="0" max="1" step="0.05" value="0"><span class="hint">与监督建议的人工审核分别处理。</span></label>
-      <label class="check"><input id="multiAgent" type="checkbox">同批比较多个执行 Agent</label>
-      <label class="check wide"><input id="includeHistory" type="checkbox">显示历史版本与其他 Benchmark、Agent</label>
-    </div></details>
-    <div class="wide"><div id="jobCompatibility" class="hint" role="status">请选择 Benchmark 和执行 Agent。</div><button type="button" class="small secondary" style="margin-top:8px" onclick="updateJobCompatibility()">重新检查环境</button></div>
-  </div><div class="dialog-actions"><button type="button" class="secondary" onclick="closeDialog('jobDialog')">取消</button><button id="jobSubmit" type="submit" disabled>创建并启动</button></div></form>
-</dialog>
+  <!-- ==================== 抽屉：+ 发起新横评 ==================== -->
+  <div id="launchDrawerBackdrop" class="backdrop drawer-backdrop" onclick="if(event.target===this)closeLaunchDrawer()">
+    <div class="drawer">
+      <div class="overlay-head">
+        <h3>+ 发起新横评</h3>
+        <button class="btn btn-sm" onclick="closeLaunchDrawer()">关闭</button>
+      </div>
+      <div class="overlay-body">
+        <div class="form-group">
+          <label>横评批次名称（留空自动生成）</label>
+          <input type="text" id="launchRunName" placeholder="例如：OpenAI-Compatible 多模型代码修复准入横评" />
+        </div>
 
-<dialog id="harborDialog"><div class="dialog-head"><h2>Agent · Harbor 评测</h2><button class="close" aria-label="关闭 Harbor 评测" onclick="closeDialog('harborDialog')">×</button></div>
-  <form id="harborForm"><div class="dialog-body form">
-    <div id="harborStatus" class="notice wide">正在检查 Harbor 环境…</div>
-    <label>执行模型<select id="harborModel" name="model_profile" onchange="updateHarborReasoning()"><option value="codex-gpt-5.6-sol">GPT-5.6 Sol（默认）</option></select><span class="hint">每种模型与推理强度会保存为独立 Agent 快照。</span></label>
-    <label>推理强度<select id="harborReasoning" name="reasoning_effort"><option value="xhigh">xhigh</option></select></label>
-    <label class="wide">Terminal-Bench 任务名<input name="task_names" value="openssl-selfsigned-cert"><span class="hint">多个任务用逗号分隔；后台会自动准备固定任务集并注册所选模型快照。</span></label>
-    <label>重复次数<input name="repetitions" type="number" min="1" max="10" value="1"></label>
-    <label>并发数<input name="max_concurrency" type="number" min="1" max="20" value="1"></label>
-    <label class="check wide"><input name="all_tasks" type="checkbox">运行完整 89 题（会产生大量真实模型调用）</label>
-    <p class="notice wide">每道题会启动一个临时 Docker Linux 容器。Codex 可使用只读 <code>auth.json</code> 或 <code>OPENAI_API_KEY</code>；DSH 模型使用 <code>DEEPSEEK_API_KEY</code>。</p>
-  </div><div class="dialog-actions"><button id="harborPrepare" type="button" class="secondary" onclick="prepareHarbor()">仅准备环境</button><button type="button" class="secondary" onclick="closeDialog('harborDialog')">取消</button><button id="harborSubmit" type="submit">准备并启动</button></div></form>
-</dialog>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>评测引擎</label>
+            <select id="launchEngineSelect" onchange="onLaunchEngineChanged()">
+              <option value="pi">Pi 可进化引擎（主力推荐）</option>
+              <option value="codex">Codex CLI 标杆引擎</option>
+              <option value="dsh">DeepSeek Harness (DSH)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>基线策略 / 快照版本</label>
+            <select id="launchBaseSnapshotSelect"></select>
+          </div>
+        </div>
 
-<dialog id="jobDetailDialog"><div class="dialog-head"><div><h2 id="jobDetailTitle">任务详情</h2><div id="jobDetailSubtitle" class="subtle"></div></div><button class="close" aria-label="关闭任务详情" onclick="closeDialog('jobDetailDialog')">×</button></div><div class="dialog-body"><div class="tabs" role="tablist"><button id="resultsTab" role="tab" aria-selected="true" onclick="switchJobTab('results')">逐题结果与纠错</button><button id="reportTab" role="tab" aria-selected="false" onclick="switchJobTab('report')">报告与对比</button></div><div id="jobResults" role="tabpanel"></div><div id="reportContent" role="tabpanel" hidden></div></div></dialog>
-<dialog id="settingsDialog"><div class="dialog-head"><h2>高级设置</h2><button class="close" aria-label="关闭高级设置" onclick="closeDialog('settingsDialog')">×</button></div><div class="dialog-body"><p class="muted">查看连接状态和操作记录。</p><details class="fold"><summary>Agent 连接检查</summary><div id="adapterStatus"></div></details><details class="fold" ontoggle="if(this.open)loadAudit()"><summary>审计记录</summary><div id="auditTable" class="table-wrap"></div></details></div></dialog>
-<dialog id="benchmarkDialog"><div class="dialog-head"><h2>导入 Benchmark</h2><button class="close" onclick="closeDialog('benchmarkDialog')">×</button></div><form id="benchmarkForm"><div class="dialog-body form"><label class="wide">服务目录内路径<input name="path" required value="benchmarks/terminal-bench-2.1-dev"><span class="hint">支持目录包、JSON、JSONL、YAML；路径相对于评测服务目录。</span></label><label><input name="publish" type="checkbox" checked style="width:auto"> 导入后直接发布</label></div><div class="dialog-actions"><button type="button" class="secondary" onclick="closeDialog('benchmarkDialog')">取消</button><button type="submit">校验并导入</button></div></form></dialog>
-<dialog id="snapshotDialog"><div class="dialog-head"><h2>创建 Agent 配置版本</h2><button class="close" onclick="closeDialog('snapshotDialog')">×</button></div><form id="snapshotForm"><div class="dialog-body form"><label>名称<input name="name" required></label><label>版本<input name="version" required value="1.0.0"></label><label>Adapter<select name="adapter_type"><option value="terminal-bench-harbor">Agent · Terminal-Bench / Harbor</option><option value="echo">Echo</option><option value="runtime-http">Runtime HTTP</option><option value="llm-supervisor">LLM Supervisor</option><option value="dsh-headless">DSH Headless</option></select></label><label class="wide">配置 JSON<textarea name="config">{}</textarea><span class="hint">密钥只填写环境变量引用，不要填写明文。</span></label></div><div class="dialog-actions"><button type="button" class="secondary" onclick="closeDialog('snapshotDialog')">取消</button><button type="submit">创建配置版本</button></div></form></dialog>
-<dialog id="detailDialog"><div class="dialog-head"><h2 id="detailTitle">详情</h2><button class="close" onclick="closeDialog('detailDialog')">×</button></div><div class="dialog-body" id="detailBody"></div><div class="dialog-actions"><button class="secondary" onclick="closeDialog('detailDialog')">关闭</button></div></dialog>
-<dialog id="reviewDialog"><div class="dialog-head"><h2>提交人工评审</h2><button class="close" onclick="closeDialog('reviewDialog')">×</button></div><form id="reviewForm"><input type="hidden" name="review_id"><div class="dialog-body form"><label>评分（0-100）<input type="number" name="score" min="0" max="100" required></label><label>结论<select name="verdict"><option value="pass">通过</option><option value="unresolved">未通过</option><option value="hard_fail">硬失败</option></select></label><label class="wide">理由<textarea name="reason" required></textarea></label><label class="wide">问题类型（逗号分隔）<input name="issue_types"></label><label class="wide">证据引用（逗号分隔）<input name="evidence_refs"></label></div><div class="dialog-actions"><button type="button" class="secondary" onclick="closeDialog('reviewDialog')">取消</button><button type="submit">提交评审</button></div></form></dialog>
-<dialog id="traceDialog"><div class="dialog-head"><div><h2 id="traceTitle">执行轨迹</h2><div id="traceSubtitle" class="trace-meta"></div></div><button class="close" onclick="closeDialog('traceDialog')">×</button></div><div class="dialog-body" id="traceBody"></div><div class="dialog-actions"><button class="secondary" onclick="closeDialog('traceDialog')">关闭</button></div></dialog>
-<dialog id="correctionDialog"><div class="dialog-head"><h2>人工纠错审核</h2><button class="close" onclick="closeDialog('correctionDialog')">×</button></div><form id="correctionForm"><input type="hidden" name="supervision_id"><div class="dialog-body form"><div id="correctionContext" class="review-context"></div><label>决定<select name="decision"><option value="approve_retry">批准修改并重试</option><option value="reject_feedback">拒绝监督建议</option><option value="accept_final">接受当前结果</option><option value="terminate">终止任务</option></select></label><label class="wide">审核理由<textarea name="reason" required placeholder="说明为什么批准或拒绝"></textarea></label><label class="wide">批准反馈<textarea name="approved_feedback" placeholder="只有批准重试时会发送给执行 Agent"></textarea><span class="hint">请指出检查方向，不要直接填写标准答案。</span></label></div><div class="dialog-actions"><button type="button" class="secondary" onclick="closeDialog('correctionDialog')">取消</button><button type="submit">提交决定</button></div></form></dialog>
-<div id="toast" class="toast" role="status"></div>
-<script src="/app.js"></script>
+        <div class="form-group">
+          <label>勾选参评模型（自动扫描 ~/.pi/agent/models.json，绝不读取密钥明文；支持多选同时对比）</label>
+          <div id="launchModelsGrid" class="checkbox-grid"></div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>选择题库</label>
+            <select id="launchSuiteSelect" onchange="onLaunchSuiteChanged()">
+              <option value="swebench-lite">SWE-bench Lite</option>
+              <option value="custom-git">自定义 Git 仓库任务</option>
+              <option value="terminal-bench-2">Terminal-Bench 2</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>题集划分筛选</label>
+            <select id="launchSplitSelect" onchange="loadLaunchTasksPreview()">
+              <option value="dev">Dev 开发集</option>
+              <option value="hard_holdout">Hard-Holdout 高难盲测集</option>
+              <option value="holdout">Holdout 盲测集</option>
+              <option value="regression">回归集</option>
+              <option value="all">全部已导入题目</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+            <label style="margin:0;">勾选具体题目（不勾选则默认运行当前筛选下的全部题目）</label>
+            <div>
+              <button type="button" class="btn btn-sm" onclick="toggleAllLaunchTasks(true)">全选</button>
+              <button type="button" class="btn btn-sm" onclick="toggleAllLaunchTasks(false)">清空</button>
+            </div>
+          </div>
+          <div id="launchTasksGrid" class="checkbox-grid"></div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>同题重复次数 k（统计 pass@1 与 pass^k）</label>
+            <input type="number" id="launchRepK" value="1" min="1" max="10" />
+          </div>
+          <div class="form-group">
+            <label>最大并发题目数</label>
+            <input type="number" id="launchConcurrency" value="2" min="1" max="6" />
+          </div>
+        </div>
+
+        <details style="margin-top:6px;">
+          <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-secondary);">高级配置（可选挂载 Pi .ts 插件或追加系统提示词）</summary>
+          <div style="margin-top:10px;">
+            <div class="form-group">
+              <label>挂载 Pi <code class="mono">.ts</code> 插件路径（每行一个路径，传给 <code class="mono">pi -e</code>）</label>
+              <textarea id="launchPiExtensions" rows="2" class="mono" placeholder="例如：/path/to/extension.ts"></textarea>
+            </div>
+            <div class="form-group">
+              <label>覆盖追加系统提示词（留空则沿用所选基线快照提示词）</label>
+              <textarea id="launchPromptOverride" rows="3" placeholder="留空默认继承基线快照配置..."></textarea>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="overlay-foot">
+        <button class="btn" onclick="closeLaunchDrawer()">取消</button>
+        <button class="btn btn-primary" id="launchSubmitBtn" onclick="submitLaunchEvalRun()">后台异步启动横评</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：+ 导入真实 Git 仓库 Bug ==================== -->
+  <div id="customGitModalBackdrop" class="backdrop" onclick="if(event.target===this)closeCustomGitModal()">
+    <div class="modal-box">
+      <div class="overlay-head">
+        <h3>+ 导入真实 Git 仓库 Bug</h3>
+        <button class="btn btn-sm" onclick="closeCustomGitModal()">关闭</button>
+      </div>
+      <div class="overlay-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>本地 Git 仓库路径 *</label>
+            <input type="text" id="cgRepoPath" class="mono" placeholder="/path/to/local/git-repo" />
+          </div>
+          <div class="form-group">
+            <label>base_commit（提交哈希 / HEAD / Tag）*</label>
+            <input type="text" id="cgBaseCommit" class="mono" placeholder="例如：HEAD 或 a1b2c3d4" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>任务标题（可选）</label>
+            <input type="text" id="cgTitle" placeholder="简短概括该 Bug 现象" />
+          </div>
+          <div class="form-group">
+            <label>题集分组 *</label>
+            <select id="cgSplit">
+              <option value="dev">Dev 开发集</option>
+              <option value="regression">回归集</option>
+              <option value="holdout">Holdout 盲测集</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Bug / 任务描述 *</label>
+          <textarea id="cgProblem" rows="5" placeholder="详细描述复现现象、报错信息或期望行为（将作为被测 Agent 的唯一任务输入）"></textarea>
+        </div>
+        <div class="form-group">
+          <label>外层验收测试命令 *</label>
+          <input type="text" id="cgTestCommand" class="mono" placeholder="例如：pytest -q tests/test_bug.py" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+          <input type="checkbox" id="cgProtectTests" checked />
+          <span>零作弊保护：外层判分时强制从 <code class="mono">base_commit</code> 恢复 <code class="mono">tests/</code> 与 <code class="mono">test_*.py</code>，防止被测 Agent 修改测试断言</span>
+        </label>
+      </div>
+      <div class="overlay-foot">
+        <button class="btn" onclick="closeCustomGitModal()">取消</button>
+        <button class="btn btn-primary" onclick="submitCustomGitImport()">校验仓库并入库</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 抽屉：+ 启动自循环调优实验 ==================== -->
+  <div id="evoLaunchDrawerBackdrop" class="backdrop drawer-backdrop" onclick="if(event.target===this)closeEvoLaunchDrawer()">
+    <div class="drawer">
+      <div class="overlay-head">
+        <h3>+ 启动自循环调优实验</h3>
+        <button class="btn btn-sm" onclick="closeEvoLaunchDrawer()">关闭</button>
+      </div>
+      <div class="overlay-body">
+        <div class="form-group">
+          <label>实验名称（留空自动生成）</label>
+          <input type="text" id="evoLaunchName" placeholder="例如：Pi 原生 .ts 插件双级自循环盲测" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>被测与执行模型 (固定内层模型)</label>
+            <select id="evoLaunchModelSelect"></select>
+          </div>
+          <div class="form-group">
+            <label>起始基线快照</label>
+            <select id="evoLaunchBaseSnapshotSelect"></select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>自循环进化深度</label>
+            <select id="evoLaunchLevelSelect" onchange="onEvoLevelChanged()">
+              <option value="level1">Level 1：内置四大 .ts 插件组合 + 阈值调优</option>
+              <option value="level2" selected>Level 1 + Level 2：含自动生成新候选 .ts 插件</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>门禁控制模式</label>
+            <select id="evoLaunchControlModeSelect">
+              <option value="auto" selected>全自动双阶门禁晋级 / 回滚</option>
+              <option value="human_review">人工审阅批准模式 (awaiting_review)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" id="evoOptimizerModelGroup">
+          <label>Level 2 插件生成优化器模型（读取 Dev 死因摘要合成 <code class="mono">extensions/generated/*.ts</code>）</label>
+          <select id="evoLaunchOptimizerSelect"></select>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>开发集 (Dev 归因与第一道门禁)</label>
+            <input type="text" value="SWE-bench Lite · Dev 开发集 (8 题)" disabled />
+          </div>
+          <div class="form-group">
+            <label>隔离留出集 (盲测第二道门禁，归因器严禁读取)</label>
+            <select id="evoLaunchHoldoutSplitSelect">
+              <option value="hard_holdout" selected>Hard-Holdout 高难未见盲测集 (12 题)</option>
+              <option value="holdout">Holdout 标准留出集 (12 题)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-3" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label>最大迭代轮数 N</label>
+            <input type="number" id="evoLaunchMaxIters" value="2" min="1" max="5" />
+          </div>
+          <div class="form-group">
+            <label>Token 预算上限 (0=不限)</label>
+            <input type="number" id="evoLaunchTokenBudget" value="0" min="0" step="500000" />
+          </div>
+          <div class="form-group">
+            <label>沙盒并发题数</label>
+            <input type="number" id="evoLaunchConcurrency" value="3" min="1" max="4" />
+          </div>
+        </div>
+
+        <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--text-secondary);line-height:1.55;">
+          <div><strong>强制执行的三重安全门禁与双阶晋级规则：</strong></div>
+          <div>1. 候选 <code class="mono">.ts</code> 插件必须依次通过：① TS 语法解析 → ② 静态安全扫描（禁读凭据/禁外网/禁看测试补丁）→ ③ <code class="mono">sandbox-exec</code> 真机 <code class="mono">pi -e</code> 挂载冒烟；任一失败直接标红拒收。</div>
+          <div>2. Dev 门禁：<code class="mono">pass@1</code> 净提升（或持平且单题解决 Token 下降 ≥15%），且 <code class="mono">PASS_TO_PASS</code> 零新增误伤。</div>
+          <div>3. 留出集盲测门禁：解决率不退化、老测试零误伤，通过则正式晋级为新基线，否则自动回滚。</div>
+        </div>
+      </div>
+      <div class="overlay-foot">
+        <button class="btn" onclick="closeEvoLaunchDrawer()">取消</button>
+        <button class="btn btn-primary" id="evoLaunchSubmitBtn" onclick="submitStartEvolution()">后台启动自循环实验</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：同步胜出快照到本机 ~/.pi/agent/（预览 / 备份 / 一键回滚） ==================== -->
+  <div id="piSyncModalBackdrop" class="backdrop" onclick="if(event.target===this)closePiSyncModal()">
+    <div class="modal-box" style="width:min(860px,95vw);">
+      <div class="overlay-head">
+        <h3>同步胜出快照到本机 Pi (<code class="mono">~/.pi/agent/extensions/</code>)</h3>
+        <button class="btn btn-sm" onclick="closePiSyncModal()">关闭</button>
+      </div>
+      <div class="overlay-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label style="font-size:12.5px;font-weight:700;">选择待同步快照：</label>
+            <select id="piSyncSnapshotSelect" onchange="reloadPiSyncPreview()" style="min-width:260px;font-weight:600;"></select>
+          </div>
+          <div id="piSyncCurrentActiveBadge"></div>
+        </div>
+        <div id="piSyncPreviewBody">
+          <div style="padding:20px;text-align:center;color:var(--text-muted);">正在加载本机目录干跑变更预览...</div>
+        </div>
+      </div>
+      <div class="overlay-foot" style="justify-content:space-between;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-danger" id="piSyncQuickRollbackBtn" onclick="submitRollbackPiSync('')" style="display:none;">一键回滚至最近备份</button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" onclick="closePiSyncModal()">关闭</button>
+          <button class="btn btn-primary" id="piSyncApplyBtn" onclick="submitApplyPiSync()">自动备份原状态并同步到 ~/.pi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：导出 Harness Profile Bundle 标准插件与模型定档配置包 (.zip) ==================== -->
+  <div id="harnessExportModalBackdrop" class="backdrop" onclick="if(event.target===this)closeHarnessExportModal()">
+    <div class="modal-box" style="width:min(880px,95vw);">
+      <div class="overlay-head">
+        <h3>导出 <code class="mono">Harness Profile Bundle</code> 标准插件与模型定档配置包 (<code class="mono">.zip</code>)</h3>
+        <button class="btn btn-sm" onclick="closeHarnessExportModal()">关闭</button>
+      </div>
+      <div class="overlay-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label style="font-size:12.5px;font-weight:700;">选择导出快照：</label>
+            <select id="harnessExportSnapshotSelect" onchange="reloadHarnessExportPreview()" style="min-width:260px;font-weight:600;"></select>
+          </div>
+          <span class="badge badge-success">全文件零密钥扫描保护</span>
+        </div>
+        <div id="harnessExportPreviewBody">
+          <div style="padding:20px;text-align:center;color:var(--text-muted);">正在汇总实测准入账单与配置包清单...</div>
+        </div>
+      </div>
+      <div class="overlay-foot">
+        <button class="btn" onclick="closeHarnessExportModal()">关闭</button>
+        <button class="btn btn-primary" id="harnessExportDownloadBtn" onclick="triggerHarnessZipDownload()">生成并下载 .zip 配置包</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：题目详情预览 -->
+  <div id="taskPreviewBackdrop" class="backdrop" onclick="if(event.target===this)closeTaskPreview()">
+    <div class="modal-box">
+      <div class="overlay-head">
+        <h3 id="taskPreviewTitle">题目详情</h3>
+        <button class="btn btn-sm" onclick="closeTaskPreview()">关闭</button>
+      </div>
+      <div class="overlay-body" id="taskPreviewBody"></div>
+      <div class="overlay-foot" id="taskPreviewFoot">
+        <button class="btn" onclick="closeTaskPreview()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBox" class="toast-box"></div>
+  <script src="/app.js"></script>
 </body>
 </html>

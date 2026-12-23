@@ -1,0 +1,77 @@
+{
+  "id": "H13",
+  "started": "2026-12-16T17:07:15.834618+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2232
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "support_matrix"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "221752f1c5aac1f29b266601c75551bb7220370924b60188fa08be396a4f0931",
+            "bytes": 22401,
+            "lines": 463
+          },
+          "output": "L0001 id=jvm-4075 patch=60 | node=25 event=load\nL0002 id=jvm-773.prev patch=38 | node=44 event=load\nL0003 id=jvm-4782 patch=14 | node=32 event=check\nL0004 id=jvm-773 patch=35 | node=05 event=apply\nL0005 id=jvm-5678 patch=1 | node=28 event=load\nL0006 id=jvm-5661 patch=64 | node=11 event=apply\nL0007 id=jvm-1982 patch=23 | node=32 event=check\nL0008 id=jvm-1434 patch=1 | node=34 event=check\nL0009 id=jvm-3916 patch=11 | node=16 event=check\nL0010 id=jvm-8816 patch=45 | node=16 event=load\nL0011 id=jvm-1895 patch=6 | node=45 event=load\nL0012 id=jvm-3521 patch=45 | node=21 event=load\nL0013 id=jvm-5921 patch=5 | node=21 event=check\nL0014 id=jvm-9263 patch=5 | node=13 event=check\nL0015 id=jvm-9303 patch=1 | node=03 event=load\nL0016 id=jvm-8062 patch=70 | node=12 event=apply\nL0017 id=jvm-8359 patch=47 | node=09 event=check\nL0018 id=jvm-3476 patch=41 | node=26 event=check\nL0019 id=jvm-1415 patch=88 | node=15 event=apply\nL0020 id=jvm-5224 patch=76 | node=24 event=apply\n[... 423 tool-output lines omitted from model context ...]\nL0444 id=jvm-3021 patch=3 | node=21 event=load\nL0445 id=jvm-8540 patch=66 | node=40 event=load\nL0446 id=jvm-7080 patch=10 | node=30 event=apply\nL0447 id=jvm-4364 patch=90 | node=14 event=load\nL0448 id=jvm-8963 patch=18 | node=13 event=load\nL0449 id=jvm-7318 patch=1 | node=18 event=check\nL0450 id=jvm-4527 patch=50 | node=27 event=check\nL0451 id=jvm-5230 patch=69 | node=30 event=load\nL0452 id=jvm-2970 patch=1 | node=20 event=load\nL0453 id=jvm-8946 patch=52 | node=46 event=apply\nL0454 id=jvm-8850 patch=21 | node=00 event=load\nL0455 id=jvm-3721 patch=12 | node=21 event=load\nL0456 id=jvm-1482 patch=1 | node=32 event=apply\nL0457 id=jvm-2853 patch=36 | node=03 event=load\nL0458 id=jvm-4516 patch=14 | node=16 event=check\nL0459 id=jvm-3089 patch=1 | node=39 event=apply\nL0460 id=jvm-7492 patch=48 | node=42 event=load\nL0461 id=jvm-9639 patch=26 | node=39 event=check\nL0462 id=jvm-773.prev patch=33 | node=09 event=check\nL0463 id=jvm-5060 patch=60 | node=10 event=load"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "node_log"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "b476cb372766643d0a872bb10ded9adcda54f3feefb1e604a2b791a4de899962",
+            "bytes": 22733,
+            "lines": 470
+          },
+          "output": "L0001 id=jvm-1474 patch=29 | node=24 event=check\nL0002 id=jvm-773.prev patch=35 | node=35 event=apply\nL0003 id=jvm-2006 patch=52 | node=06 event=apply\nL0004 id=jvm-3366 patch=83 | node=16 event=check\nL0005 id=jvm-2739 patch=7 | node=39 event=apply\nL0006 id=jvm-4014 patch=1 | node=14 event=load\nL0007 id=jvm-5940 patch=30 | node=40 event=load\nL0008 id=jvm-7475 patch=34 | node=25 event=apply\nL0009 id=jvm-1445 patch=71 | node=45 event=check\nL0010 id=jvm-4630 patch=23 | node=30 event=check\nL0011 id=jvm-9662 patch=58 | node=12 event=apply\nL0012 id=jvm-6272 patch=65 | node=22 event=check\nL0013 id=jvm-4000 patch=72 | node=00 event=load\nL0014 id=jvm-5524 patch=1 | node=24 event=check\nL0015 id=jvm-1235 patch=9 | node=35 event=load\nL0016 id=jvm-5575 patch=46 | node=25 event=apply\nL0017 id=jvm-1511 patch=22 | node=11 event=apply\nL0018 id=jvm-4636 patch=1 | node=36 event=check\nL0019 id=jvm-2840 patch=43 | node=40 event=apply\nL0020 id=jvm-3554 patch=59 | node=04 event=check\n[... 430 tool-output lines omitted from model context ...]\nL0451 id=jvm-8976 patch=1 | node=26 event=apply\nL0452 id=jvm-4896 patch=1 | node=46 event=apply\nL0453 id=jvm-2570 patch=6 | node=20 event=load\nL0454 id=jvm-2065 patch=1 | node=15 event=load\nL0455 id=jvm-5386 patch=1 | node=36 event=check\nL0456 id=jvm-5870 patch=82 | node=20 event=apply\nL0457 id=jvm-4483 patch=13 | node=33 event=apply\nL0458 id=jvm-2707 patch=67 | node=07 event=apply\nL0459 id=jvm-3570 patch=1 | node=20 event=load\nL0460 id=jvm-9138 patch=13 | node=38 event=apply\nL0461 id=jvm-2321 patch=7 | node=21 event=apply\nL0462 id=jvm-7145 patch=1 | node=45 event=apply\nL0463 id=jvm-3566 patch=68 | node=16 event=check\nL0464 id=jvm-5996 patch=84 | node=46 event=load\nL0465 id=jvm-5565 patch=53 | node=15 event=check\nL0466 id=jvm-8880 patch=44 | node=30 event=check\nL0467 id=jvm-3377 patch=1 | node=27 event=check\nL0468 id=jvm-4879 patch=61 | node=29 event=apply\nL0469 id=jvm-773.prev patch=30 | node=37 event=load\nL0470 id=jvm-2974 patch=20 | node=24 event=check"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "7cb7e0eaac30f30dc6695fc2043953439881f9a6178fb9dd8ec850e30eb7d8c4",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"support_matrix\"},{\"tool\":\"open_output\",\"name\":\"node_log\"}]}",
+      "finish": "stop",
+      "input_tokens": 235,
+      "output_tokens": 29
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2933
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "903dbcf39bf3288faf649ec6467c4f266ae65f6344187d6c8213671343e0147b",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 1934,
+      "output_tokens": 47
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5174,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "H01",
+  "started": "2026-12-16T17:06:50.568287+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2613
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "standard"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "0eef56b393291989c4a79f91418cbf52a516534f77079528fb1de504a8c6c6ce",
+            "bytes": 25728,
+            "lines": 511
+          },
+          "output": "L0001 id=RF-2456 rise_us=90 | sect=01 sample=0001\nL0002 id=RF-119.prev rise_us=85 | sect=01 sample=0002\nL0003 id=RF-6228 rise_us=64 | sect=01 sample=0003\nL0004 id=RF-7265 rise_us=66 | sect=01 sample=0004\nL0005 id=RF-5004 rise_us=129 | sect=01 sample=0005\nL0006 id=RF-7432 rise_us=40 | sect=01 sample=0006\nL0007 id=RF-9400 rise_us=92 | sect=01 sample=0007\nL0008 id=RF-1697 rise_us=117 | sect=01 sample=0008\nL0009 id=RF-1003 rise_us=126 | sect=01 sample=0009\nL0010 id=RF-7642 rise_us=119 | sect=01 sample=0010\nL0011 id=RF-5851 rise_us=114 | sect=01 sample=0011\nL0012 id=RF-8578 rise_us=39 | sect=01 sample=0012\nL0013 id=RF-7393 rise_us=88 | sect=01 sample=0013\nL0014 id=RF-4187 rise_us=124 | sect=01 sample=0014\nL0015 id=RF-5749 rise_us=48 | sect=01 sample=0015\nL0016 id=RF-6520 rise_us=73 | sect=01 sample=0016\nL0017 id=RF-4969 rise_us=29 | sect=01 sample=0017\nL0018 id=RF-2682 rise_us=135 | sect=01 sample=0018\nL0019 id=RF-3554 rise_us=108 | sect=01 sample=0019\nL0020 id=RF-9645 rise_us=99 | sect=01 sample=0020\n[... 471 tool-output lines omitted from model context ...]\nL0492 id=RF-7676 rise_us=106 | sect=10 sample=0492\nL0493 id=RF-1004 rise_us=112 | sect=10 sample=0493\nL0494 id=RF-5561 rise_us=101 | sect=10 sample=0494\nL0495 id=RF-2568 rise_us=42 | sect=10 sample=0495\nL0496 id=RF-9585 rise_us=44 | sect=10 sample=0496\nL0497 id=RF-4277 rise_us=76 | sect=10 sample=0497\nL0498 id=RF-6223 rise_us=136 | sect=10 sample=0498\nL0499 id=RF-1784 rise_us=60 | sect=10 sample=0499\nL0500 id=RF-4831 rise_us=102 | sect=10 sample=0500\nL0501 id=RF-4372 rise_us=63 | sect=11 sample=0501\nL0502 id=RF-1972 rise_us=33 | sect=11 sample=0502\nL0503 id=RF-3495 rise_us=83 | sect=11 sample=0503\nL0504 id=RF-8924 rise_us=102 | sect=11 sample=0504\nL0505 id=RF-5687 rise_us=37 | sect=11 sample=0505\nL0506 id=RF-8326 rise_us=31 | sect=11 sample=0506\nL0507 id=RF-4670 rise_us=89 | sect=11 sample=0507\nL0508 id=RF-119 rise_us=82 | sect=11 sample=0508\nL0509 id=RF-1350 rise_us=27 | sect=11 sample=0509\nL0510 id=RF-119.prev rise_us=80 | sect=11 sample=0510\nL0511 id=RF-2468 rise_us=101 | sect=11 sample=0511"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "oscilloscope"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "3153acd2515b4d48b0ff0d61c3a607f0259381ab9a344e6d3b1030c1a7a71736",
+            "bytes": 26057,
+            "lines": 518
+          },
+          "output": "L0001 id=RF-5574 rise_us=83 | sect=01 sample=0001\nL0002 id=RF-119.prev rise_us=79 | sect=01 sample=0002\nL0003 id=RF-1432 rise_us=125 | sect=01 sample=0003\nL0004 id=RF-6392 rise_us=34 | sect=01 sample=0004\nL0005 id=RF-119 rise_us=76 | sect=01 sample=0005\nL0006 id=RF-8709 rise_us=90 | sect=01 sample=0006\nL0007 id=RF-6062 rise_us=65 | sect=01 sample=0007\nL0008 id=RF-5704 rise_us=89 | sect=01 sample=0008\nL0009 id=RF-4430 rise_us=45 | sect=01 sample=0009\nL0010 id=RF-2211 rise_us=91 | sect=01 sample=0010\nL0011 id=RF-6199 rise_us=97 | sect=01 sample=0011\nL0012 id=RF-6430 rise_us=67 | sect=01 sample=0012\nL0013 id=RF-1676 rise_us=126 | sect=01 sample=0013\nL0014 id=RF-3518 rise_us=50 | sect=01 sample=0014\nL0015 id=RF-3700 rise_us=105 | sect=01 sample=0015\nL0016 id=RF-3755 rise_us=33 | sect=01 sample=0016\nL0017 id=RF-2385 rise_us=70 | sect=01 sample=0017\nL0018 id=RF-8057 rise_us=63 | sect=01 sample=0018\nL0019 id=RF-7703 rise_us=89 | sect=01 sample=0019\nL0020 id=RF-5579 rise_us=70 | sect=01 sample=0020\n[... 478 tool-output lines omitted from model context ...]\nL0499 id=RF-8758 rise_us=87 | sect=10 sample=0499\nL0500 id=RF-1109 rise_us=121 | sect=10 sample=0500\nL0501 id=RF-2406 rise_us=36 | sect=11 sample=0501\nL0502 id=RF-8809 rise_us=70 | sect=11 sample=0502\nL0503 id=RF-3209 rise_us=47 | sect=11 sample=0503\nL0504 id=RF-6435 rise_us=75 | sect=11 sample=0504\nL0505 id=RF-8275 rise_us=124 | sect=11 sample=0505\nL0506 id=RF-8156 rise_us=85 | sect=11 sample=0506\nL0507 id=RF-5580 rise_us=76 | sect=11 sample=0507\nL0508 id=RF-4271 rise_us=90 | sect=11 sample=0508\nL0509 id=RF-2648 rise_us=47 | sect=11 sample=0509\nL0510 id=RF-5781 rise_us=128 | sect=11 sample=0510\nL0511 id=RF-1528 rise_us=112 | sect=11 sample=0511\nL0512 id=RF-4766 rise_us=28 | sect=11 sample=0512\nL0513 id=RF-5443 rise_us=116 | sect=11 sample=0513\nL0514 id=RF-2484 rise_us=73 | sect=11 sample=0514\nL0515 id=RF-6445 rise_us=74 | sect=11 sample=0515\nL0516 id=RF-8208 rise_us=26 | sect=11 sample=0516\nL0517 id=RF-119.prev rise_us=74 | sect=11 sample=0517\nL0518 id=RF-2721 rise_us=87 | sect=11 sample=0518"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "7d56efaa9b281ffd95fa5459768b8ebbc3e42306024c869f9ca81d55f839bb4e",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"standard\"},{\"tool\":\"open_output\",\"name\":\"oscilloscope\"}]}",
+      "finish": "stop",
+      "input_tokens": 237,
+      "output_tokens": 41
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3898
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5e758e9de05bbbac96d13b36f48446accb34b94e042fccff025ae068904b59b2",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0508\",\"value\":82},\"B\":{\"line\":\"L0005\",\"value\":76},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 2095,
+      "output_tokens": 123
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 6526,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

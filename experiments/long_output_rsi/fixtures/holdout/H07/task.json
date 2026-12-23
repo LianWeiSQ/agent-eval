@@ -1,0 +1,11 @@
+{
+  "id": "H07",
+  "area": "ops",
+  "counter": false,
+  "prompt": "Compare DNS TTLs between desired and active resolver tables. Field ttl_s. A: desired_dns exact id=dns-839. B: resolver exact id=dns-839. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "desired_dns": "dns-839",
+    "resolver": "dns-839"
+  },
+  "field": "ttl_s"
+}

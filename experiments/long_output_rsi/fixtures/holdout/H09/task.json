@@ -1,0 +1,11 @@
+{
+  "id": "H09",
+  "area": "audit",
+  "counter": false,
+  "prompt": "Check warranty days in procurement conditions against the supplier schedule. Field warranty_d. A: conditions exact id=art-393. B: schedule exact id=item-714. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "conditions": "art-393",
+    "schedule": "item-714"
+  },
+  "field": "warranty_d"
+}

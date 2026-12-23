@@ -1,0 +1,77 @@
+{
+  "id": "D08",
+  "started": "2026-12-16T17:05:43.405250+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2653
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "reference"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "fd3a914f529ff1d53616bbb851ed80a2c4b2491c7a7212c1c7420474f619e710",
+            "bytes": 26839,
+            "lines": 516
+          },
+          "output": "L0001 sect=01 sample=0001 id=STD-2680 lambda_nm=584\nL0002 sect=01 sample=0002 id=STD-454.prev lambda_nm=579\nL0003 sect=01 sample=0003 id=STD-1959 lambda_nm=626\nL0004 sect=01 sample=0004 id=STD-6077 lambda_nm=548\nL0005 sect=01 sample=0005 id=STD-6782 lambda_nm=533\nL0006 sect=01 sample=0006 id=STD-3571 lambda_nm=618\nL0007 sect=01 sample=0007 id=STD-1103 lambda_nm=521\nL0008 sect=01 sample=0008 id=STD-4664 lambda_nm=597\nL0009 sect=01 sample=0009 id=STD-1426 lambda_nm=583\nL0010 sect=01 sample=0010 id=STD-2641 lambda_nm=546\nL0011 sect=01 sample=0011 id=STD-2863 lambda_nm=551\nL0012 sect=01 sample=0012 id=STD-6833 lambda_nm=595\nL0013 sect=01 sample=0013 id=STD-4249 lambda_nm=623\nL0014 sect=01 sample=0014 id=STD-2440 lambda_nm=528\nL0015 sect=01 sample=0015 id=STD-7903 lambda_nm=553\nL0016 sect=01 sample=0016 id=STD-5280 lambda_nm=587\nL0017 sect=01 sample=0017 id=STD-4829 lambda_nm=525\nL0018 sect=01 sample=0018 id=STD-8288 lambda_nm=603\nL0019 sect=01 sample=0019 id=STD-1291 lambda_nm=552\nL0020 sect=01 sample=0020 id=STD-6244 lambda_nm=571\n[... 476 tool-output lines omitted from model context ...]\nL0497 sect=10 sample=0497 id=STD-7699 lambda_nm=568\nL0498 sect=10 sample=0498 id=STD-8574 lambda_nm=572\nL0499 sect=10 sample=0499 id=STD-9435 lambda_nm=576\nL0500 sect=10 sample=0500 id=STD-1523 lambda_nm=525\nL0501 sect=11 sample=0501 id=STD-5456 lambda_nm=629\nL0502 sect=11 sample=0502 id=STD-4409 lambda_nm=596\nL0503 sect=11 sample=0503 id=STD-2490 lambda_nm=548\nL0504 sect=11 sample=0504 id=STD-5589 lambda_nm=631\nL0505 sect=11 sample=0505 id=STD-2900 lambda_nm=595\nL0506 sect=11 sample=0506 id=STD-7078 lambda_nm=606\nL0507 sect=11 sample=0507 id=STD-4433 lambda_nm=594\nL0508 sect=11 sample=0508 id=STD-1838 lambda_nm=629\nL0509 sect=11 sample=0509 id=STD-8380 lambda_nm=562\nL0510 sect=11 sample=0510 id=STD-6014 lambda_nm=614\nL0511 sect=11 sample=0511 id=STD-5218 lambda_nm=570\nL0512 sect=11 sample=0512 id=STD-1468 lambda_nm=596\nL0513 sect=11 sample=0513 id=STD-8252 lambda_nm=587\nL0514 sect=11 sample=0514 id=STD-5360 lambda_nm=571\nL0515 sect=11 sample=0515 id=STD-454.prev lambda_nm=574\nL0516 sect=11 sample=0516 id=STD-2903 lambda_nm=527"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "assay"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "0abf284d08aef8b300a7828f4972cbbe1e206527d49b923005001dbc808c7ad1",
+            "bytes": 28249,
+            "lines": 523
+          },
+          "output": "L0001 sect=01 sample=0001 id=BATCH-9109 lambda_nm=635\nL0002 sect=01 sample=0002 id=BATCH-171.prev lambda_nm=583\nL0003 sect=01 sample=0003 id=BATCH-2352 lambda_nm=613\nL0004 sect=01 sample=0004 id=BATCH-8626 lambda_nm=584\nL0005 sect=01 sample=0005 id=BATCH-8406 lambda_nm=570\nL0006 sect=01 sample=0006 id=BATCH-9750 lambda_nm=539\nL0007 sect=01 sample=0007 id=BATCH-2781 lambda_nm=623\nL0008 sect=01 sample=0008 id=BATCH-2640 lambda_nm=563\nL0009 sect=01 sample=0009 id=BATCH-4744 lambda_nm=580\nL0010 sect=01 sample=0010 id=BATCH-3022 lambda_nm=569\nL0011 sect=01 sample=0011 id=BATCH-3366 lambda_nm=573\nL0012 sect=01 sample=0012 id=BATCH-7173 lambda_nm=532\nL0013 sect=01 sample=0013 id=BATCH-3108 lambda_nm=603\nL0014 sect=01 sample=0014 id=BATCH-9382 lambda_nm=589\nL0015 sect=01 sample=0015 id=BATCH-1335 lambda_nm=557\nL0016 sect=01 sample=0016 id=BATCH-3141 lambda_nm=564\nL0017 sect=01 sample=0017 id=BATCH-1755 lambda_nm=552\nL0018 sect=01 sample=0018 id=BATCH-3595 lambda_nm=569\nL0019 sect=01 sample=0019 id=BATCH-1671 lambda_nm=623\nL0020 sect=01 sample=0020 id=BATCH-7086 lambda_nm=617\n[... 483 tool-output lines omitted from model context ...]\nL0504 sect=11 sample=0504 id=BATCH-2339 lambda_nm=622\nL0505 sect=11 sample=0505 id=BATCH-9301 lambda_nm=581\nL0506 sect=11 sample=0506 id=BATCH-4554 lambda_nm=627\nL0507 sect=11 sample=0507 id=BATCH-8635 lambda_nm=582\nL0508 sect=11 sample=0508 id=BATCH-8921 lambda_nm=576\nL0509 sect=11 sample=0509 id=BATCH-6983 lambda_nm=579\nL0510 sect=11 sample=0510 id=BATCH-5216 lambda_nm=575\nL0511 sect=11 sample=0511 id=BATCH-8841 lambda_nm=617\nL0512 sect=11 sample=0512 id=BATCH-7035 lambda_nm=568\nL0513 sect=11 sample=0513 id=BATCH-7757 lambda_nm=527\nL0514 sect=11 sample=0514 id=BATCH-1117 lambda_nm=553\nL0515 sect=11 sample=0515 id=BATCH-8190 lambda_nm=595\nL0516 sect=11 sample=0516 id=BATCH-7430 lambda_nm=566\nL0517 sect=11 sample=0517 id=BATCH-5488 lambda_nm=551\nL0518 sect=11 sample=0518 id=BATCH-7016 lambda_nm=527\nL0519 sect=11 sample=0519 id=BATCH-1799 lambda_nm=537\nL0520 sect=11 sample=0520 id=BATCH-171 lambda_nm=580\nL0521 sect=11 sample=0521 id=BATCH-8593 lambda_nm=577\nL0522 sect=11 sample=0522 id=BATCH-171.prev lambda_nm=578\nL0523 sect=11 sample=0523 id=BATCH-7072 lambda_nm=614"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "d31906433b300b5f27905136de8d1c05cc9e3cd38dcbaf67bc51978b73ceca77",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"reference\"},{\"tool\":\"open_output\",\"name\":\"assay\"}]}",
+      "finish": "stop",
+      "input_tokens": 233,
+      "output_tokens": 28
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3521
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "7fcd7d401357e8b92cb95af4f8ef7d4e1ccf4d0cd539ed427b80c2de636dda46",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 2010,
+      "output_tokens": 29
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 6185,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

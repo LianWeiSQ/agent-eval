@@ -1,0 +1,30 @@
+{
+  "id": "D06",
+  "started": "2026-12-16T17:04:53.073240+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 4727
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "0dea9cc69aabaf450da17039d14a3ef0b58abcdcf7ca68dd4aaddb411cee451c",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"sec-731\"},{\"tool\":\"open_output\",\"name\":\"amend-422\"}]}{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 208,
+      "output_tokens": 152
+    }
+  ],
+  "exit": "invalid_json",
+  "latency_ms": 4731,
+  "split": "dev",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "sha_after": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "frozen_sha": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb"
+}

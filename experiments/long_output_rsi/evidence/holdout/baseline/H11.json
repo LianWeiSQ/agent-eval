@@ -1,0 +1,77 @@
+{
+  "id": "H11",
+  "started": "2026-12-16T17:07:07.996746+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 4756
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "paper"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "34ec07701119854281d4c2758791c595b863fc132575da54f9e869cd5aa64f36",
+            "bytes": 33172,
+            "lines": 603
+          },
+          "output": "L0001 id=fig-8591 cutoff_hz=1331 | sect=01 sample=0001\nL0002 id=fig-814.prev cutoff_hz=1323 | sect=01 sample=0002\nL0003 id=fig-7521 cutoff_hz=1266 | sect=01 sample=0003\nL0004 id=fig-7729 cutoff_hz=1333 | sect=01 sample=0004\nL0005 id=fig-814 cutoff_hz=1320 | sect=01 sample=0005\nL0006 id=fig-2482 cutoff_hz=1296 | sect=01 sample=0006\nL0007 id=fig-2685 cutoff_hz=1373 | sect=01 sample=0007\nL0008 id=fig-6507 cutoff_hz=1336 | sect=01 sample=0008\nL0009 id=fig-2340 cutoff_hz=1325 | sect=01 sample=0009\nL0010 id=fig-2595 cutoff_hz=1266 | sect=01 sample=0010\nL0011 id=fig-4556 cutoff_hz=1348 | sect=01 sample=0011\nL0012 id=fig-7984 cutoff_hz=1320 | sect=01 sample=0012\nL0013 id=fig-8996 cutoff_hz=1309 | sect=01 sample=0013\nL0014 id=fig-8428 cutoff_hz=1369 | sect=01 sample=0014\nL0015 id=fig-1240 cutoff_hz=1355 | sect=01 sample=0015\nL0016 id=fig-9431 cutoff_hz=1342 | sect=01 sample=0016\nL0017 id=fig-7159 cutoff_hz=1271 | sect=01 sample=0017\nL0018 id=fig-1899 cutoff_hz=1324 | sect=01 sample=0018\nL0019 id=fig-4336 cutoff_hz=1317 | sect=01 sample=0019\nL0020 id=fig-9555 cutoff_hz=1369 | sect=01 sample=0020\n[... 563 tool-output lines omitted from model context ...]\nL0584 id=fig-7570 cutoff_hz=1285 | sect=12 sample=0584\nL0585 id=fig-9193 cutoff_hz=1325 | sect=12 sample=0585\nL0586 id=fig-7132 cutoff_hz=1282 | sect=12 sample=0586\nL0587 id=fig-4748 cutoff_hz=1265 | sect=12 sample=0587\nL0588 id=fig-3906 cutoff_hz=1306 | sect=12 sample=0588\nL0589 id=fig-9312 cutoff_hz=1326 | sect=12 sample=0589\nL0590 id=fig-8028 cutoff_hz=1375 | sect=12 sample=0590\nL0591 id=fig-7982 cutoff_hz=1345 | sect=12 sample=0591\nL0592 id=fig-7028 cutoff_hz=1298 | sect=12 sample=0592\nL0593 id=fig-2031 cutoff_hz=1331 | sect=12 sample=0593\nL0594 id=fig-5493 cutoff_hz=1348 | sect=12 sample=0594\nL0595 id=fig-5398 cutoff_hz=1329 | sect=12 sample=0595\nL0596 id=fig-4361 cutoff_hz=1360 | sect=12 sample=0596\nL0597 id=fig-7209 cutoff_hz=1363 | sect=12 sample=0597\nL0598 id=fig-7360 cutoff_hz=1306 | sect=12 sample=0598\nL0599 id=fig-7662 cutoff_hz=1270 | sect=12 sample=0599\nL0600 id=fig-8967 cutoff_hz=1328 | sect=12 sample=0600\nL0601 id=fig-8102 cutoff_hz=1270 | sect=13 sample=0601\nL0602 id=fig-814.prev cutoff_hz=1318 | sect=13 sample=0602\nL0603 id=fig-5066 cutoff_hz=1343 | sect=13 sample=0603"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "erratum"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "8333018fe05d2312f90ae08609491a26a63ec3744e24738d8a0334626576ebbc",
+            "bytes": 34167,
+            "lines": 610
+          },
+          "output": "L0001 id=note-3660 cutoff_hz=1351 | sect=01 sample=0001\nL0002 id=note-641.prev cutoff_hz=1353 | sect=01 sample=0002\nL0003 id=note-4362 cutoff_hz=1317 | sect=01 sample=0003\nL0004 id=note-7387 cutoff_hz=1352 | sect=01 sample=0004\nL0005 id=note-5389 cutoff_hz=1334 | sect=01 sample=0005\nL0006 id=note-2302 cutoff_hz=1364 | sect=01 sample=0006\nL0007 id=note-6983 cutoff_hz=1383 | sect=01 sample=0007\nL0008 id=note-2053 cutoff_hz=1362 | sect=01 sample=0008\nL0009 id=note-3453 cutoff_hz=1310 | sect=01 sample=0009\nL0010 id=note-2782 cutoff_hz=1367 | sect=01 sample=0010\nL0011 id=note-6418 cutoff_hz=1392 | sect=01 sample=0011\nL0012 id=note-2795 cutoff_hz=1306 | sect=01 sample=0012\nL0013 id=note-8981 cutoff_hz=1343 | sect=01 sample=0013\nL0014 id=note-2011 cutoff_hz=1319 | sect=01 sample=0014\nL0015 id=note-2595 cutoff_hz=1306 | sect=01 sample=0015\nL0016 id=note-1295 cutoff_hz=1317 | sect=01 sample=0016\nL0017 id=note-641 cutoff_hz=1350 | sect=01 sample=0017\nL0018 id=note-7422 cutoff_hz=1310 | sect=01 sample=0018\nL0019 id=note-8075 cutoff_hz=1340 | sect=01 sample=0019\nL0020 id=note-2426 cutoff_hz=1298 | sect=01 sample=0020\n[... 570 tool-output lines omitted from model context ...]\nL0591 id=note-8232 cutoff_hz=1379 | sect=12 sample=0591\nL0592 id=note-9460 cutoff_hz=1333 | sect=12 sample=0592\nL0593 id=note-2340 cutoff_hz=1400 | sect=12 sample=0593\nL0594 id=note-8835 cutoff_hz=1322 | sect=12 sample=0594\nL0595 id=note-3836 cutoff_hz=1354 | sect=12 sample=0595\nL0596 id=note-5046 cutoff_hz=1314 | sect=12 sample=0596\nL0597 id=note-8022 cutoff_hz=1344 | sect=12 sample=0597\nL0598 id=note-2516 cutoff_hz=1297 | sect=12 sample=0598\nL0599 id=note-7699 cutoff_hz=1395 | sect=12 sample=0599\nL0600 id=note-6208 cutoff_hz=1330 | sect=12 sample=0600\nL0601 id=note-5315 cutoff_hz=1310 | sect=13 sample=0601\nL0602 id=note-6783 cutoff_hz=1302 | sect=13 sample=0602\nL0603 id=note-3219 cutoff_hz=1366 | sect=13 sample=0603\nL0604 id=note-3427 cutoff_hz=1397 | sect=13 sample=0604\nL0605 id=note-3754 cutoff_hz=1402 | sect=13 sample=0605\nL0606 id=note-6919 cutoff_hz=1344 | sect=13 sample=0606\nL0607 id=note-5664 cutoff_hz=1333 | sect=13 sample=0607\nL0608 id=note-2805 cutoff_hz=1372 | sect=13 sample=0608\nL0609 id=note-641.prev cutoff_hz=1348 | sect=13 sample=0609\nL0610 id=note-6126 cutoff_hz=1387 | sect=13 sample=0610"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "e1234290ec7eb1e0acb28724bc60abf2cb9cfa74fabdda8517daa38a848f7dee",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"paper\"},{\"tool\":\"open_output\",\"name\":\"erratum\"}]}",
+      "finish": "stop",
+      "input_tokens": 240,
+      "output_tokens": 28
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2995
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "17e210be52b69e7cb168084b7ef7fff760debd054dfd0a99596e6e6688ae2a22",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0005\",\"value\":1320},\"B\":{\"line\":\"L0017\",\"value\":1350},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 2256,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 7767,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

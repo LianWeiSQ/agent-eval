@@ -1,0 +1,106 @@
+{
+  "id": "H14",
+  "started": "2026-12-16T17:08:53.640187+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3123
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "annex"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "6131fcde7c1d22882f103ecf95bc8a4f487c06daaf87db250489dfc7320a2308",
+            "bytes": 28543,
+            "lines": 492
+          },
+          "output": "ref_id=6131fcde7c1d lines=492 bytes=28543 block starts: L0001 id=ann-2915; L0161 id=ann-5234; L0321 id=ann-3873; L0481 id=ann-5013\nL0001 id=ann-2915 credit_cents=87133 | page=01 entry=0001\nL0002 id=ann-649.prev credit_cents=87126 | page=01 entry=0002\nL0003 id=ann-9318 credit_cents=87140 | page=01 entry=0003\nL0004 id=ann-3125 credit_cents=87113 | page=01 entry=0004\nL0005 id=ann-3685 credit_cents=87071 | page=01 entry=0005\nL0006 id=ann-8231 credit_cents=87123 | page=01 entry=0006\n[... 480 tool-output lines omitted from model context ...]\nL0487 id=ann-4445 credit_cents=87106 | page=25 entry=0487\nL0488 id=ann-9676 credit_cents=87113 | page=25 entry=0488\nL0489 id=ann-5084 credit_cents=87088 | page=25 entry=0489\nL0490 id=ann-8026 credit_cents=87168 | page=25 entry=0490\nL0491 id=ann-649.prev credit_cents=87121 | page=25 entry=0491\nL0492 id=ann-3179 credit_cents=87117 | page=25 entry=0492"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "accruals"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "f45298381497cd895ae12711fa12acbc33a08798833d369a06c078dc0c2caecd",
+            "bytes": 29448,
+            "lines": 499
+          },
+          "output": "ref_id=f45298381497 lines=499 bytes=29448 block starts: L0001 id=acct-2670; L0161 id=acct-7392; L0321 id=acct-8594; L0481 id=acct-1174\nL0001 id=acct-2670 credit_cents=87142 | page=01 entry=0001\nL0002 id=acct-671.prev credit_cents=87126 | page=01 entry=0002\nL0003 id=acct-8389 credit_cents=87136 | page=01 entry=0003\nL0004 id=acct-8184 credit_cents=87150 | page=01 entry=0004\nL0005 id=acct-6325 credit_cents=87108 | page=01 entry=0005\nL0006 id=acct-6704 credit_cents=87122 | page=01 entry=0006\n[... 487 tool-output lines omitted from model context ...]\nL0494 id=acct-1952 credit_cents=87161 | page=25 entry=0494\nL0495 id=acct-671 credit_cents=87123 | page=25 entry=0495\nL0496 id=acct-1445 credit_cents=87137 | page=25 entry=0496\nL0497 id=acct-8928 credit_cents=87108 | page=25 entry=0497\nL0498 id=acct-671.prev credit_cents=87121 | page=25 entry=0498\nL0499 id=acct-3055 credit_cents=87158 | page=25 entry=0499"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5a4c7c94ab991ea1064af1ba9cbebb9e889d4570dd5fd225011ec9920de4dbca",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"annex\"},{\"tool\":\"open_output\",\"name\":\"accruals\"}]}",
+      "finish": "stop",
+      "input_tokens": 333,
+      "output_tokens": 47
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2616
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "6131fcde7c1d",
+            "pattern": "id=ann-649 "
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "annex",
+          "output": "L0361 id=ann-649 credit_cents=87123 | page=19 entry=0361"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "48dd0d1dc21811e076a39b84335ce616ffef287e004ef70b266a74ccd9cad871",
+      "reply": "{\"calls\":[{\"tool\":\"search_output\",\"ref_id\":\"6131fcde7c1d\",\"pattern\":\"id=ann-649 \"}]}",
+      "finish": "stop",
+      "input_tokens": 1130,
+      "output_tokens": 60
+    },
+    {
+      "step_id": 3,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 1945
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5275ecae8d47e3a5b7472e04a9fd1c365ad9d0faf44794a249e9b6356f018345",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0361\",\"value\":87123},\"B\":{\"line\":\"L0495\",\"value\":87123},\"relation\":\"equal\"}}",
+      "finish": "stop",
+      "input_tokens": 1230,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 7713,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

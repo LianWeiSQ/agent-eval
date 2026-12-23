@@ -1,0 +1,11 @@
+{
+  "id": "D05",
+  "area": "ops",
+  "counter": false,
+  "prompt": "Compare required and installed migration revision. Field schema_rev. A: migrations exact id=db-281. B: db_status exact id=db-281. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "migrations": "db-281",
+    "db_status": "db-281"
+  },
+  "field": "schema_rev"
+}

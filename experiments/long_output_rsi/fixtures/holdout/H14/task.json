@@ -1,0 +1,11 @@
+{
+  "id": "H14",
+  "area": "audit",
+  "counter": true,
+  "prompt": "Compare the contractual credit in the service annex with the accounting entry. Field credit_cents. A: annex exact id=ann-649. B: accruals exact id=acct-671. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "annex": "ann-649",
+    "accruals": "acct-671"
+  },
+  "field": "credit_cents"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "H20",
+  "area": "spec",
+  "counter": true,
+  "prompt": "Compare the exposure duration of the published protocol and its replication. Field exposure_ms. A: appendix exact id=proc-386. B: replication exact id=exp-815. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "appendix": "proc-386",
+    "replication": "exp-815"
+  },
+  "field": "exposure_ms"
+}

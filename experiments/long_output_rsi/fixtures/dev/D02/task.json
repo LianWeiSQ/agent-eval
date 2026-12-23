@@ -1,0 +1,11 @@
+{
+  "id": "D02",
+  "area": "audit",
+  "counter": false,
+  "prompt": "Reconcile the net amount on the signed invoice and the payment ledger. Field net_cents. A: invoice exact id=INV-219. B: ledger exact id=PAY-311. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "invoice": "INV-219",
+    "ledger": "PAY-311"
+  },
+  "field": "net_cents"
+}

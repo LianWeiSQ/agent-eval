@@ -1,0 +1,106 @@
+{
+  "id": "H13",
+  "started": "2026-12-16T17:08:53.639397+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3262
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "support_matrix"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "221752f1c5aac1f29b266601c75551bb7220370924b60188fa08be396a4f0931",
+            "bytes": 22401,
+            "lines": 463
+          },
+          "output": "ref_id=221752f1c5aa lines=463 bytes=22401 block starts: L0001 id=jvm-4075; L0161 id=jvm-6034; L0321 id=jvm-6081\nL0001 id=jvm-4075 patch=60 | node=25 event=load\nL0002 id=jvm-773.prev patch=38 | node=44 event=load\nL0003 id=jvm-4782 patch=14 | node=32 event=check\nL0004 id=jvm-773 patch=35 | node=05 event=apply\nL0005 id=jvm-5678 patch=1 | node=28 event=load\nL0006 id=jvm-5661 patch=64 | node=11 event=apply\n[... 451 tool-output lines omitted from model context ...]\nL0458 id=jvm-4516 patch=14 | node=16 event=check\nL0459 id=jvm-3089 patch=1 | node=39 event=apply\nL0460 id=jvm-7492 patch=48 | node=42 event=load\nL0461 id=jvm-9639 patch=26 | node=39 event=check\nL0462 id=jvm-773.prev patch=33 | node=09 event=check\nL0463 id=jvm-5060 patch=60 | node=10 event=load"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "node_log"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "b476cb372766643d0a872bb10ded9adcda54f3feefb1e604a2b791a4de899962",
+            "bytes": 22733,
+            "lines": 470
+          },
+          "output": "ref_id=b476cb372766 lines=470 bytes=22733 block starts: L0001 id=jvm-1474; L0161 id=jvm-1522; L0321 id=jvm-1501\nL0001 id=jvm-1474 patch=29 | node=24 event=check\nL0002 id=jvm-773.prev patch=35 | node=35 event=apply\nL0003 id=jvm-2006 patch=52 | node=06 event=apply\nL0004 id=jvm-3366 patch=83 | node=16 event=check\nL0005 id=jvm-2739 patch=7 | node=39 event=apply\nL0006 id=jvm-4014 patch=1 | node=14 event=load\n[... 458 tool-output lines omitted from model context ...]\nL0465 id=jvm-5565 patch=53 | node=15 event=check\nL0466 id=jvm-8880 patch=44 | node=30 event=check\nL0467 id=jvm-3377 patch=1 | node=27 event=check\nL0468 id=jvm-4879 patch=61 | node=29 event=apply\nL0469 id=jvm-773.prev patch=30 | node=37 event=load\nL0470 id=jvm-2974 patch=20 | node=24 event=check"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "60e23cf14e3cce8ec7a874c3c9e6e3049962a4aa42dd12ec9f273b47f76ef9e6",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"support_matrix\"},{\"tool\":\"open_output\",\"name\":\"node_log\"}]}",
+      "finish": "stop",
+      "input_tokens": 324,
+      "output_tokens": 43
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3031
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "b476cb372766",
+            "pattern": "id=jvm-773 "
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "node_log",
+          "output": "L0372 id=jvm-773 patch=32 | node=25 event=apply"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5b0d827a76cff92ecef7f314fa0c2d26d57674e10b8d9f3a0500a5328b44754c",
+      "reply": "{\"calls\":[{\"tool\":\"search_output\",\"ref_id\":\"b476cb372766\",\"pattern\":\"id=jvm-773 \"}]}",
+      "finish": "stop",
+      "input_tokens": 1000,
+      "output_tokens": 75
+    },
+    {
+      "step_id": 3,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2175
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "39dcff6eb2d0752d461b1cec0fc51385818dd9469ffa8de01ae88092ba7f5f36",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0004\",\"value\":35},\"B\":{\"line\":\"L0372\",\"value\":32},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 1090,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 8494,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

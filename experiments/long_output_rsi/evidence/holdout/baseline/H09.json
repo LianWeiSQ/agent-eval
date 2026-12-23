@@ -1,0 +1,77 @@
+{
+  "id": "H09",
+  "started": "2026-12-16T17:07:02.228288+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2155
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "conditions"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "132ae10130fa07b552bf558bf5ad17bb98acbfd51b869d52943f45a46e9b54e5",
+            "bytes": 29437,
+            "lines": 545
+          },
+          "output": "L0001 id=art-2991 warranty_d=741 | page=01 entry=0001\nL0002 id=art-393.prev warranty_d=733 | page=01 entry=0002\nL0003 id=art-9184 warranty_d=736 | page=01 entry=0003\nL0004 id=art-5568 warranty_d=765 | page=01 entry=0004\nL0005 id=art-6621 warranty_d=681 | page=01 entry=0005\nL0006 id=art-3744 warranty_d=779 | page=01 entry=0006\nL0007 id=art-5822 warranty_d=680 | page=01 entry=0007\nL0008 id=art-5307 warranty_d=753 | page=01 entry=0008\nL0009 id=art-5526 warranty_d=752 | page=01 entry=0009\nL0010 id=art-1366 warranty_d=763 | page=01 entry=0010\nL0011 id=art-5434 warranty_d=693 | page=01 entry=0011\nL0012 id=art-4201 warranty_d=735 | page=01 entry=0012\nL0013 id=art-2819 warranty_d=751 | page=01 entry=0013\nL0014 id=art-393 warranty_d=730 | page=01 entry=0014\nL0015 id=art-8815 warranty_d=758 | page=01 entry=0015\nL0016 id=art-5605 warranty_d=753 | page=01 entry=0016\nL0017 id=art-5840 warranty_d=784 | page=01 entry=0017\nL0018 id=art-5542 warranty_d=711 | page=01 entry=0018\nL0019 id=art-7734 warranty_d=727 | page=01 entry=0019\nL0020 id=art-5796 warranty_d=677 | page=01 entry=0020\n[... 505 tool-output lines omitted from model context ...]\nL0526 id=art-4202 warranty_d=758 | page=27 entry=0526\nL0527 id=art-1482 warranty_d=686 | page=27 entry=0527\nL0528 id=art-2244 warranty_d=697 | page=27 entry=0528\nL0529 id=art-8564 warranty_d=760 | page=27 entry=0529\nL0530 id=art-8099 warranty_d=740 | page=27 entry=0530\nL0531 id=art-2553 warranty_d=726 | page=27 entry=0531\nL0532 id=art-3806 warranty_d=710 | page=27 entry=0532\nL0533 id=art-2476 warranty_d=734 | page=27 entry=0533\nL0534 id=art-2034 warranty_d=726 | page=27 entry=0534\nL0535 id=art-8693 warranty_d=732 | page=27 entry=0535\nL0536 id=art-7215 warranty_d=783 | page=27 entry=0536\nL0537 id=art-6449 warranty_d=747 | page=27 entry=0537\nL0538 id=art-4518 warranty_d=771 | page=27 entry=0538\nL0539 id=art-3063 warranty_d=744 | page=27 entry=0539\nL0540 id=art-3275 warranty_d=748 | page=27 entry=0540\nL0541 id=art-5515 warranty_d=750 | page=28 entry=0541\nL0542 id=art-6676 warranty_d=750 | page=28 entry=0542\nL0543 id=art-8949 warranty_d=676 | page=28 entry=0543\nL0544 id=art-393.prev warranty_d=728 | page=28 entry=0544\nL0545 id=art-5428 warranty_d=745 | page=28 entry=0545"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "schedule"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "1388aa184f81f18902260f0876073dc1065267849464643742be0d3d9b0c66c9",
+            "bytes": 30367,
+            "lines": 552
+          },
+          "output": "L0001 id=item-5293 warranty_d=745 | page=01 entry=0001\nL0002 id=item-714.prev warranty_d=728 | page=01 entry=0002\nL0003 id=item-5989 warranty_d=707 | page=01 entry=0003\nL0004 id=item-6195 warranty_d=720 | page=01 entry=0004\nL0005 id=item-9300 warranty_d=737 | page=01 entry=0005\nL0006 id=item-6583 warranty_d=676 | page=01 entry=0006\nL0007 id=item-1145 warranty_d=696 | page=01 entry=0007\nL0008 id=item-5286 warranty_d=752 | page=01 entry=0008\nL0009 id=item-5494 warranty_d=723 | page=01 entry=0009\nL0010 id=item-9743 warranty_d=707 | page=01 entry=0010\nL0011 id=item-9545 warranty_d=770 | page=01 entry=0011\nL0012 id=item-3564 warranty_d=746 | page=01 entry=0012\nL0013 id=item-1772 warranty_d=699 | page=01 entry=0013\nL0014 id=item-8786 warranty_d=725 | page=01 entry=0014\nL0015 id=item-9188 warranty_d=694 | page=01 entry=0015\nL0016 id=item-1126 warranty_d=677 | page=01 entry=0016\nL0017 id=item-9755 warranty_d=694 | page=01 entry=0017\nL0018 id=item-8839 warranty_d=749 | page=01 entry=0018\nL0019 id=item-4844 warranty_d=766 | page=01 entry=0019\nL0020 id=item-6658 warranty_d=718 | page=01 entry=0020\n[... 512 tool-output lines omitted from model context ...]\nL0533 id=item-3653 warranty_d=768 | page=27 entry=0533\nL0534 id=item-9447 warranty_d=740 | page=27 entry=0534\nL0535 id=item-6466 warranty_d=673 | page=27 entry=0535\nL0536 id=item-2148 warranty_d=722 | page=27 entry=0536\nL0537 id=item-1231 warranty_d=687 | page=27 entry=0537\nL0538 id=item-2912 warranty_d=678 | page=27 entry=0538\nL0539 id=item-5732 warranty_d=745 | page=27 entry=0539\nL0540 id=item-3619 warranty_d=684 | page=27 entry=0540\nL0541 id=item-8056 warranty_d=776 | page=28 entry=0541\nL0542 id=item-2503 warranty_d=676 | page=28 entry=0542\nL0543 id=item-3282 warranty_d=705 | page=28 entry=0543\nL0544 id=item-5366 warranty_d=773 | page=28 entry=0544\nL0545 id=item-5034 warranty_d=775 | page=28 entry=0545\nL0546 id=item-5491 warranty_d=761 | page=28 entry=0546\nL0547 id=item-2411 warranty_d=737 | page=28 entry=0547\nL0548 id=item-714 warranty_d=725 | page=28 entry=0548\nL0549 id=item-4461 warranty_d=718 | page=28 entry=0549\nL0550 id=item-5750 warranty_d=684 | page=28 entry=0550\nL0551 id=item-714.prev warranty_d=723 | page=28 entry=0551\nL0552 id=item-8342 warranty_d=699 | page=28 entry=0552"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "50a3cd76fe75fda8a19a8908d04bbcf8538a72d3a6aed5cab01486468637868c",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"conditions\"},{\"tool\":\"open_output\",\"name\":\"schedule\"}]}",
+      "finish": "stop",
+      "input_tokens": 234,
+      "output_tokens": 27
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2472
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "959069c04c29f35ab42e81ec2b1dcb05189ea8b9af420c25d152f3df8944b5f2",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0014\",\"value\":730},\"B\":{\"line\":\"L0548\",\"value\":725},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 2048,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4643,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

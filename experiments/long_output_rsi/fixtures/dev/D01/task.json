@@ -1,0 +1,11 @@
+{
+  "id": "D01",
+  "area": "ops",
+  "counter": false,
+  "prompt": "Check deployed retry timeout against the manifest. Field timeout_ms. A: manifest exact id=sync-174. B: startup exact id=sync-174. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "manifest": "sync-174",
+    "startup": "sync-174"
+  },
+  "field": "timeout_ms"
+}

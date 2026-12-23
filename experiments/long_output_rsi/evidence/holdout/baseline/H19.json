@@ -1,0 +1,77 @@
+{
+  "id": "H19",
+  "started": "2026-12-16T17:07:27.860375+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2287
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "allowance"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "1636fd89aed0bef32096984540cceabaebdb594f1f52478c51262f674477e98c",
+            "bytes": 31686,
+            "lines": 637
+          },
+          "output": "L0001 id=link-4543 drops=82 | t=00002s worker=11\nL0002 id=link-163.prev drops=129 | t=00004s worker=24\nL0003 id=link-6771 drops=121 | t=00006s worker=13\nL0004 id=link-2967 drops=130 | t=00008s worker=22\nL0005 id=link-9290 drops=95 | t=00010s worker=24\nL0006 id=link-2100 drops=137 | t=00012s worker=29\nL0007 id=link-3021 drops=161 | t=00014s worker=16\nL0008 id=link-5782 drops=76 | t=00016s worker=05\nL0009 id=link-2411 drops=136 | t=00018s worker=28\nL0010 id=link-1528 drops=90 | t=00020s worker=19\nL0011 id=link-1276 drops=121 | t=00022s worker=13\nL0012 id=link-3514 drops=105 | t=00024s worker=34\nL0013 id=link-2623 drops=121 | t=00026s worker=13\nL0014 id=link-4980 drops=90 | t=00028s worker=19\nL0015 id=link-8169 drops=181 | t=00030s worker=36\nL0016 id=link-7106 drops=102 | t=00032s worker=31\nL0017 id=link-4685 drops=100 | t=00034s worker=29\nL0018 id=link-2793 drops=77 | t=00036s worker=06\nL0019 id=link-6874 drops=134 | t=00038s worker=26\nL0020 id=link-9493 drops=173 | t=00040s worker=28\n[... 597 tool-output lines omitted from model context ...]\nL0618 id=link-9062 drops=97 | t=01236s worker=26\nL0619 id=link-8268 drops=91 | t=01238s worker=20\nL0620 id=link-2217 drops=177 | t=01240s worker=32\nL0621 id=link-7284 drops=82 | t=01242s worker=11\nL0622 id=link-4771 drops=150 | t=01244s worker=05\nL0623 id=link-4291 drops=134 | t=01246s worker=26\nL0624 id=link-6323 drops=89 | t=01248s worker=18\nL0625 id=link-1208 drops=114 | t=01250s worker=06\nL0626 id=link-6795 drops=83 | t=01252s worker=12\nL0627 id=link-9138 drops=143 | t=01254s worker=35\nL0628 id=link-8957 drops=105 | t=01256s worker=34\nL0629 id=link-2681 drops=159 | t=01258s worker=14\nL0630 id=link-6634 drops=163 | t=01260s worker=18\nL0631 id=link-1541 drops=107 | t=01262s worker=36\nL0632 id=link-2864 drops=128 | t=01264s worker=20\nL0633 id=link-5181 drops=80 | t=01266s worker=09\nL0634 id=link-3193 drops=145 | t=01268s worker=00\nL0635 id=link-8568 drops=153 | t=01270s worker=08\nL0636 id=link-163.prev drops=124 | t=01272s worker=31\nL0637 id=link-1888 drops=162 | t=01274s worker=17"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "net_stats"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "ab743aed0f0eed527b32b5090f2c738dff7537ddc5a2836a20290e3761d235d0",
+            "bytes": 32036,
+            "lines": 644
+          },
+          "output": "L0001 id=link-2881 drops=115 | t=00002s worker=07\nL0002 id=link-163.prev drops=129 | t=00004s worker=20\nL0003 id=link-7535 drops=99 | t=00006s worker=28\nL0004 id=link-8935 drops=85 | t=00008s worker=14\nL0005 id=link-2700 drops=75 | t=00010s worker=04\nL0006 id=link-2372 drops=133 | t=00012s worker=25\nL0007 id=link-7788 drops=124 | t=00014s worker=16\nL0008 id=link-4099 drops=111 | t=00016s worker=03\nL0009 id=link-9100 drops=103 | t=00018s worker=32\nL0010 id=link-1972 drops=84 | t=00020s worker=13\nL0011 id=link-1608 drops=91 | t=00022s worker=20\nL0012 id=link-7618 drops=98 | t=00024s worker=27\nL0013 id=link-7433 drops=115 | t=00026s worker=07\nL0014 id=link-9547 drops=174 | t=00028s worker=29\nL0015 id=link-3865 drops=138 | t=00030s worker=30\nL0016 id=link-2992 drops=98 | t=00032s worker=27\nL0017 id=link-9075 drops=76 | t=00034s worker=05\nL0018 id=link-3667 drops=123 | t=00036s worker=15\nL0019 id=link-8390 drops=110 | t=00038s worker=02\nL0020 id=link-6882 drops=124 | t=00040s worker=16\n[... 604 tool-output lines omitted from model context ...]\nL0625 id=link-5946 drops=89 | t=01250s worker=18\nL0626 id=link-2535 drops=167 | t=01252s worker=22\nL0627 id=link-2982 drops=83 | t=01254s worker=12\nL0628 id=link-8899 drops=135 | t=01256s worker=27\nL0629 id=link-2361 drops=150 | t=01258s worker=05\nL0630 id=link-1457 drops=115 | t=01260s worker=07\nL0631 id=link-7519 drops=86 | t=01262s worker=15\nL0632 id=link-2974 drops=111 | t=01264s worker=03\nL0633 id=link-2915 drops=122 | t=01266s worker=14\nL0634 id=link-7834 drops=181 | t=01268s worker=36\nL0635 id=link-8885 drops=93 | t=01270s worker=22\nL0636 id=link-8735 drops=95 | t=01272s worker=24\nL0637 id=link-8326 drops=71 | t=01274s worker=00\nL0638 id=link-5769 drops=148 | t=01276s worker=03\nL0639 id=link-4442 drops=133 | t=01278s worker=25\nL0640 id=link-1142 drops=143 | t=01280s worker=35\nL0641 id=link-2642 drops=160 | t=01282s worker=15\nL0642 id=link-7054 drops=71 | t=01284s worker=00\nL0643 id=link-163.prev drops=124 | t=01286s worker=15\nL0644 id=link-8285 drops=155 | t=01288s worker=10"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "297a940ba3e1bd4ea7fe01f10840933f908c784e8acd69721b7b175a1b717943",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"allowance\"},{\"tool\":\"open_output\",\"name\":\"net_stats\"}]}",
+      "finish": "stop",
+      "input_tokens": 236,
+      "output_tokens": 29
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2244
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "570022cabea2f44d8ed65894590f6f9c5c1bbcf9d8ffc98ff5227ae0335f2651",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 2096,
+      "output_tokens": 34
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4546,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

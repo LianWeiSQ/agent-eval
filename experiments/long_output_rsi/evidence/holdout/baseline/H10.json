@@ -1,0 +1,77 @@
+{
+  "id": "H10",
+  "started": "2026-12-16T17:07:07.996277+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2764
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "chart"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "de8de775d1cd427d6180c51e8743290b6e2126ff2a6a5fece7ab0ce5ba691a78",
+            "bytes": 31391,
+            "lines": 574
+          },
+          "output": "L0001 id=edge-7935 cache_mib=683 | node=35 event=load\nL0002 id=edge-254.prev cache_mib=643 | node=32 event=check\nL0003 id=edge-6613 cache_mib=641 | node=13 event=load\nL0004 id=edge-2133 cache_mib=668 | node=33 event=load\nL0005 id=edge-9056 cache_mib=604 | node=06 event=check\nL0006 id=edge-7659 cache_mib=639 | node=09 event=apply\nL0007 id=edge-5415 cache_mib=598 | node=15 event=check\nL0008 id=edge-4457 cache_mib=652 | node=07 event=check\nL0009 id=edge-6104 cache_mib=616 | node=04 event=check\nL0010 id=edge-1985 cache_mib=690 | node=35 event=apply\nL0011 id=edge-1619 cache_mib=673 | node=19 event=check\nL0012 id=edge-6052 cache_mib=690 | node=02 event=apply\nL0013 id=edge-7367 cache_mib=692 | node=17 event=load\nL0014 id=edge-8940 cache_mib=594 | node=40 event=apply\nL0015 id=edge-7590 cache_mib=667 | node=40 event=check\nL0016 id=edge-7837 cache_mib=620 | node=37 event=load\nL0017 id=edge-8632 cache_mib=689 | node=32 event=load\nL0018 id=edge-3405 cache_mib=605 | node=05 event=load\nL0019 id=edge-4592 cache_mib=605 | node=42 event=load\nL0020 id=edge-5740 cache_mib=653 | node=40 event=load\n[... 534 tool-output lines omitted from model context ...]\nL0555 id=edge-6481 cache_mib=669 | node=31 event=apply\nL0556 id=edge-6609 cache_mib=672 | node=09 event=apply\nL0557 id=edge-6339 cache_mib=597 | node=39 event=apply\nL0558 id=edge-2160 cache_mib=597 | node=10 event=apply\nL0559 id=edge-4925 cache_mib=684 | node=25 event=apply\nL0560 id=edge-2177 cache_mib=642 | node=27 event=apply\nL0561 id=edge-254 cache_mib=640 | node=40 event=load\nL0562 id=edge-1349 cache_mib=686 | node=49 event=load\nL0563 id=edge-8286 cache_mib=674 | node=36 event=load\nL0564 id=edge-3073 cache_mib=597 | node=23 event=apply\nL0565 id=edge-6954 cache_mib=616 | node=04 event=check\nL0566 id=edge-7546 cache_mib=585 | node=46 event=apply\nL0567 id=edge-8501 cache_mib=668 | node=01 event=load\nL0568 id=edge-5259 cache_mib=640 | node=09 event=check\nL0569 id=edge-9791 cache_mib=613 | node=41 event=check\nL0570 id=edge-1486 cache_mib=602 | node=36 event=load\nL0571 id=edge-9094 cache_mib=628 | node=44 event=check\nL0572 id=edge-2832 cache_mib=649 | node=32 event=check\nL0573 id=edge-254.prev cache_mib=638 | node=16 event=load\nL0574 id=edge-5299 cache_mib=673 | node=49 event=check"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "daemon"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "e9f3ecc92ec6352910569b8a33d7634e665dd41113bc8ebfcc2e7da7ff20ce73",
+            "bytes": 31759,
+            "lines": 581
+          },
+          "output": "L0001 id=edge-6799 cache_mib=780 | node=49 event=check\nL0002 id=edge-254.prev cache_mib=771 | node=31 event=load\nL0003 id=edge-1675 cache_mib=749 | node=25 event=apply\nL0004 id=edge-254 cache_mib=768 | node=49 event=load\nL0005 id=edge-9714 cache_mib=776 | node=14 event=apply\nL0006 id=edge-3502 cache_mib=769 | node=02 event=load\nL0007 id=edge-7338 cache_mib=761 | node=38 event=apply\nL0008 id=edge-5278 cache_mib=792 | node=28 event=check\nL0009 id=edge-6950 cache_mib=812 | node=00 event=apply\nL0010 id=edge-9020 cache_mib=817 | node=20 event=load\nL0011 id=edge-6891 cache_mib=781 | node=41 event=load\nL0012 id=edge-8080 cache_mib=744 | node=30 event=check\nL0013 id=edge-5720 cache_mib=717 | node=20 event=check\nL0014 id=edge-1382 cache_mib=733 | node=32 event=load\nL0015 id=edge-2438 cache_mib=814 | node=38 event=load\nL0016 id=edge-1765 cache_mib=737 | node=15 event=apply\nL0017 id=edge-7270 cache_mib=777 | node=20 event=check\nL0018 id=edge-9271 cache_mib=719 | node=21 event=apply\nL0019 id=edge-2144 cache_mib=717 | node=44 event=check\nL0020 id=edge-6955 cache_mib=771 | node=05 event=check\n[... 541 tool-output lines omitted from model context ...]\nL0562 id=edge-4845 cache_mib=815 | node=45 event=apply\nL0563 id=edge-3737 cache_mib=810 | node=37 event=check\nL0564 id=edge-9580 cache_mib=758 | node=30 event=apply\nL0565 id=edge-1029 cache_mib=807 | node=29 event=check\nL0566 id=edge-1239 cache_mib=811 | node=39 event=load\nL0567 id=edge-3062 cache_mib=742 | node=12 event=load\nL0568 id=edge-4862 cache_mib=791 | node=12 event=apply\nL0569 id=edge-6672 cache_mib=764 | node=22 event=apply\nL0570 id=edge-6189 cache_mib=723 | node=39 event=check\nL0571 id=edge-8937 cache_mib=787 | node=37 event=load\nL0572 id=edge-3508 cache_mib=764 | node=08 event=apply\nL0573 id=edge-2122 cache_mib=725 | node=22 event=apply\nL0574 id=edge-1392 cache_mib=784 | node=42 event=load\nL0575 id=edge-3874 cache_mib=821 | node=24 event=apply\nL0576 id=edge-4953 cache_mib=818 | node=03 event=apply\nL0577 id=edge-4031 cache_mib=773 | node=31 event=apply\nL0578 id=edge-8038 cache_mib=756 | node=38 event=check\nL0579 id=edge-2210 cache_mib=743 | node=10 event=apply\nL0580 id=edge-254.prev cache_mib=766 | node=06 event=apply\nL0581 id=edge-2366 cache_mib=748 | node=16 event=load"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "882ba1b0d5f2648e54541eeb5f8f9ee2a0b2a25649a11b6b712da845b995481d",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"chart\"},{\"tool\":\"open_output\",\"name\":\"daemon\"}]}",
+      "finish": "stop",
+      "input_tokens": 231,
+      "output_tokens": 27
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2247
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "0588f3c6676ef8299e0b52f2bf039deb65dc7fbcf87183769c3f3255a1266119",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0561\",\"value\":640},\"B\":{\"line\":\"L0004\",\"value\":768},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 2005,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5019,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

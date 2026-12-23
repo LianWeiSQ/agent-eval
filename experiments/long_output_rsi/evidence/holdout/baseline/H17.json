@@ -1,0 +1,77 @@
+{
+  "id": "H17",
+  "started": "2026-12-16T17:07:22.175360+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2659
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "compat"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a78da2397103f85410c5582d712c7e19cd0edae5c9244f2ff59ba033599a4249",
+            "bytes": 27974,
+            "lines": 579
+          },
+          "output": "L0001 id=codec-9475 abi=55 | node=25 event=load\nL0002 id=codec-386.prev abi=24 | node=26 event=apply\nL0003 id=codec-5364 abi=47 | node=14 event=apply\nL0004 id=codec-9192 abi=73 | node=42 event=load\nL0005 id=codec-9206 abi=1 | node=06 event=check\nL0006 id=codec-9165 abi=14 | node=15 event=apply\nL0007 id=codec-6881 abi=46 | node=31 event=load\nL0008 id=codec-3857 abi=24 | node=07 event=check\nL0009 id=codec-7738 abi=2 | node=38 event=apply\nL0010 id=codec-8815 abi=22 | node=15 event=load\nL0011 id=codec-5114 abi=27 | node=14 event=check\nL0012 id=codec-8428 abi=1 | node=28 event=check\nL0013 id=codec-2689 abi=34 | node=39 event=load\nL0014 id=codec-3802 abi=25 | node=02 event=load\nL0015 id=codec-1043 abi=1 | node=43 event=check\nL0016 id=codec-7592 abi=1 | node=42 event=load\nL0017 id=codec-6125 abi=28 | node=25 event=load\nL0018 id=codec-7720 abi=5 | node=20 event=apply\nL0019 id=codec-6707 abi=1 | node=07 event=check\nL0020 id=codec-5012 abi=31 | node=12 event=load\n[... 539 tool-output lines omitted from model context ...]\nL0560 id=codec-8033 abi=21 | node=33 event=check\nL0561 id=codec-5198 abi=63 | node=48 event=check\nL0562 id=codec-7180 abi=58 | node=30 event=load\nL0563 id=codec-6270 abi=1 | node=20 event=load\nL0564 id=codec-8058 abi=1 | node=08 event=check\nL0565 id=codec-8315 abi=75 | node=15 event=check\nL0566 id=codec-7169 abi=1 | node=19 event=apply\nL0567 id=codec-9605 abi=15 | node=05 event=check\nL0568 id=codec-3181 abi=51 | node=31 event=check\nL0569 id=codec-9018 abi=18 | node=18 event=check\nL0570 id=codec-1289 abi=20 | node=39 event=apply\nL0571 id=codec-9279 abi=26 | node=29 event=apply\nL0572 id=codec-3122 abi=13 | node=22 event=load\nL0573 id=codec-4184 abi=17 | node=34 event=apply\nL0574 id=codec-5168 abi=1 | node=18 event=apply\nL0575 id=codec-2111 abi=1 | node=11 event=apply\nL0576 id=codec-1370 abi=22 | node=20 event=load\nL0577 id=codec-6004 abi=72 | node=04 event=check\nL0578 id=codec-386.prev abi=19 | node=30 event=apply\nL0579 id=codec-3015 abi=53 | node=15 event=apply"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "stack"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "8e91e4109d269d18d341fe1e22dcd146b2301ad72114b20018894449cfe4cf13",
+            "bytes": 28300,
+            "lines": 586
+          },
+          "output": "L0001 id=codec-2688 abi=38 | node=38 event=load\nL0002 id=codec-386.prev abi=25 | node=37 event=apply\nL0003 id=codec-2600 abi=49 | node=00 event=check\nL0004 id=codec-4412 abi=28 | node=12 event=check\nL0005 id=codec-3857 abi=11 | node=07 event=load\nL0006 id=codec-1300 abi=29 | node=00 event=load\nL0007 id=codec-9399 abi=44 | node=49 event=load\nL0008 id=codec-4348 abi=38 | node=48 event=load\nL0009 id=codec-6772 abi=71 | node=22 event=load\nL0010 id=codec-6769 abi=45 | node=19 event=apply\nL0011 id=codec-5831 abi=39 | node=31 event=apply\nL0012 id=codec-2707 abi=36 | node=07 event=apply\nL0013 id=codec-9429 abi=7 | node=29 event=check\nL0014 id=codec-4016 abi=21 | node=16 event=apply\nL0015 id=codec-2632 abi=40 | node=32 event=check\nL0016 id=codec-7610 abi=1 | node=10 event=load\nL0017 id=codec-1806 abi=42 | node=06 event=apply\nL0018 id=codec-6598 abi=20 | node=48 event=load\nL0019 id=codec-8221 abi=1 | node=21 event=check\nL0020 id=codec-4334 abi=25 | node=34 event=check\n[... 546 tool-output lines omitted from model context ...]\nL0567 id=codec-1841 abi=1 | node=41 event=apply\nL0568 id=codec-8439 abi=13 | node=39 event=check\nL0569 id=codec-3087 abi=15 | node=37 event=apply\nL0570 id=codec-9190 abi=33 | node=40 event=apply\nL0571 id=codec-7473 abi=44 | node=23 event=load\nL0572 id=codec-7298 abi=55 | node=48 event=check\nL0573 id=codec-8794 abi=65 | node=44 event=load\nL0574 id=codec-2364 abi=1 | node=14 event=load\nL0575 id=codec-6204 abi=70 | node=04 event=check\nL0576 id=codec-8412 abi=1 | node=12 event=load\nL0577 id=codec-3873 abi=11 | node=23 event=load\nL0578 id=codec-8811 abi=1 | node=11 event=apply\nL0579 id=codec-2932 abi=42 | node=32 event=apply\nL0580 id=codec-4258 abi=37 | node=08 event=check\nL0581 id=codec-2413 abi=1 | node=13 event=apply\nL0582 id=codec-7229 abi=3 | node=29 event=apply\nL0583 id=codec-2091 abi=1 | node=41 event=apply\nL0584 id=codec-1621 abi=48 | node=21 event=apply\nL0585 id=codec-386.prev abi=20 | node=35 event=load\nL0586 id=codec-8583 abi=2 | node=33 event=load"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "a53697141d586e5fe2d02a62e62ceb9b44f85a2833c14842eb7ce19c67c69840",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"compat\"},{\"tool\":\"open_output\",\"name\":\"stack\"}]}",
+      "finish": "stop",
+      "input_tokens": 232,
+      "output_tokens": 42
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2699
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "a7d99283c3f79f6432ca4f12cc50b92f121d55b1a1c9106d6bdf95b3a07f220a",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 1928,
+      "output_tokens": 31
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5372,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

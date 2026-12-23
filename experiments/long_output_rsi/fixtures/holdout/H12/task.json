@@ -1,0 +1,11 @@
+{
+  "id": "H12",
+  "area": "load",
+  "counter": false,
+  "prompt": "Check measured throughput against the target for the replay. Field write_iops. A: target exact id=stream-387. B: replay exact id=stream-387. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "target": "stream-387",
+    "replay": "stream-387"
+  },
+  "field": "write_iops"
+}

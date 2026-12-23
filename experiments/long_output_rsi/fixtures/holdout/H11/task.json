@@ -1,0 +1,11 @@
+{
+  "id": "H11",
+  "area": "spec",
+  "counter": false,
+  "prompt": "Compare a filter cutoff with the frequency listed in the erratum. Field cutoff_hz. A: paper exact id=fig-814. B: erratum exact id=note-641. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "paper": "fig-814",
+    "erratum": "note-641"
+  },
+  "field": "cutoff_hz"
+}

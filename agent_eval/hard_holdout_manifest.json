@@ -1,0 +1,129 @@
+{
+  "split": "hard_holdout",
+  "description": "12 道经 12/12 Gold/Base 等价预检冻结的 SWE-bench_Lite 高难未见留出集（与 8 Dev + 12 Holdout 完全不重叠）",
+  "preflight_verified": "12/12",
+  "instance_ids": [
+    "pylint-dev__pylint-7228",
+    "pylint-dev__pylint-5859",
+    "pylint-dev__pylint-6506",
+    "pylint-dev__pylint-7993",
+    "sphinx-doc__sphinx-10325",
+    "pytest-dev__pytest-5103",
+    "pytest-dev__pytest-7373",
+    "pytest-dev__pytest-5692",
+    "pytest-dev__pytest-9359",
+    "pytest-dev__pytest-11148",
+    "pytest-dev__pytest-5221",
+    "pytest-dev__pytest-5413"
+  ],
+  "items": [
+    {
+      "instance_id": "pylint-dev__pylint-7228",
+      "repo": "pylint-dev/pylint",
+      "version": "2.15",
+      "gold_hunks": 2,
+      "gold_changed_lines": 13,
+      "f2p_total": 2,
+      "p2p_total": 10
+    },
+    {
+      "instance_id": "pylint-dev__pylint-5859",
+      "repo": "pylint-dev/pylint",
+      "version": "2.13",
+      "gold_hunks": 1,
+      "gold_changed_lines": 4,
+      "f2p_total": 1,
+      "p2p_total": 10
+    },
+    {
+      "instance_id": "pylint-dev__pylint-6506",
+      "repo": "pylint-dev/pylint",
+      "version": "2.14",
+      "gold_hunks": 1,
+      "gold_changed_lines": 3,
+      "f2p_total": 2,
+      "p2p_total": 6
+    },
+    {
+      "instance_id": "pylint-dev__pylint-7993",
+      "repo": "pylint-dev/pylint",
+      "version": "2.15",
+      "gold_hunks": 1,
+      "gold_changed_lines": 2,
+      "f2p_total": 1,
+      "p2p_total": 10
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-10325",
+      "repo": "sphinx-doc/sphinx",
+      "version": "5.0",
+      "gold_hunks": 2,
+      "gold_changed_lines": 12,
+      "f2p_total": 1,
+      "p2p_total": 5
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5103",
+      "repo": "pytest-dev/pytest",
+      "version": "4.5",
+      "gold_hunks": 3,
+      "gold_changed_lines": 25,
+      "f2p_total": 1,
+      "p2p_total": 64
+    },
+    {
+      "instance_id": "pytest-dev__pytest-7373",
+      "repo": "pytest-dev/pytest",
+      "version": "5.4",
+      "gold_hunks": 2,
+      "gold_changed_lines": 21,
+      "f2p_total": 1,
+      "p2p_total": 81
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5692",
+      "repo": "pytest-dev/pytest",
+      "version": "5.0",
+      "gold_hunks": 2,
+      "gold_changed_lines": 4,
+      "f2p_total": 2,
+      "p2p_total": 68
+    },
+    {
+      "instance_id": "pytest-dev__pytest-9359",
+      "repo": "pytest-dev/pytest",
+      "version": "7.0",
+      "gold_hunks": 1,
+      "gold_changed_lines": 5,
+      "f2p_total": 1,
+      "p2p_total": 54
+    },
+    {
+      "instance_id": "pytest-dev__pytest-11148",
+      "repo": "pytest-dev/pytest",
+      "version": "8.0",
+      "gold_hunks": 1,
+      "gold_changed_lines": 2,
+      "f2p_total": 2,
+      "p2p_total": 129
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5221",
+      "repo": "pytest-dev/pytest",
+      "version": "4.4",
+      "gold_hunks": 1,
+      "gold_changed_lines": 10,
+      "f2p_total": 2,
+      "p2p_total": 170
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5413",
+      "repo": "pytest-dev/pytest",
+      "version": "4.6",
+      "gold_hunks": 1,
+      "gold_changed_lines": 7,
+      "f2p_total": 1,
+      "p2p_total": 92
+    }
+  ]
+}

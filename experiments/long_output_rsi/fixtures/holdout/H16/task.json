@@ -1,0 +1,11 @@
+{
+  "id": "H16",
+  "area": "load",
+  "counter": true,
+  "prompt": "Compare maximum allowed and observed scheduler stalls. Field stall_ms. A: budget exact id=cpu-361. B: scheduler exact id=cpu-361. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "budget": "cpu-361",
+    "scheduler": "cpu-361"
+  },
+  "field": "stall_ms"
+}

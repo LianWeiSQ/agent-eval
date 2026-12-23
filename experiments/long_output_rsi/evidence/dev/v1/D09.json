@@ -1,0 +1,77 @@
+{
+  "id": "D09",
+  "started": "2026-12-16T17:06:07.005131+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 1891
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "lockfile"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "5eefda7b37a0bee21973b5f4ee09e720abaaee5e2d226b2a8eaed3d20de82ced",
+            "bytes": 27623,
+            "lines": 545
+          },
+          "output": "L0001 node=07 event=check id=parse-1957 build=8725\nL0002 node=47 event=apply id=parse-227.prev build=8722\nL0003 node=38 event=apply id=parse-4138 build=8721\nL0004 node=33 event=load id=parse-7883 build=8753\nL0005 node=27 event=apply id=parse-1777 build=8670\nL0006 node=34 event=apply id=parse-3184 build=8730\n[... 533 tool-output lines omitted from model context ...]\nL0540 node=20 event=check id=parse-5020 build=8770\nL0541 node=21 event=load id=parse-6321 build=8747\nL0542 node=07 event=apply id=parse-7857 build=8721\nL0543 node=14 event=load id=parse-8714 build=8669\nL0544 node=14 event=check id=parse-227.prev build=8717\nL0545 node=22 event=check id=parse-6772 build=8698"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "fault_trace"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "467a54e1654c1ea07698907afe008f5514114c1867a268e8c5a2258e0b62ac87",
+            "bytes": 27976,
+            "lines": 552
+          },
+          "output": "L0001 node=34 event=load id=parse-8834 build=8703\nL0002 node=14 event=apply id=parse-227.prev build=8705\nL0003 node=45 event=check id=parse-7445 build=8681\nL0004 node=34 event=check id=parse-2284 build=8675\nL0005 node=21 event=check id=parse-7371 build=8690\nL0006 node=28 event=apply id=parse-8428 build=8662\n[... 540 tool-output lines omitted from model context ...]\nL0547 node=18 event=check id=parse-3668 build=8663\nL0548 node=39 event=load id=parse-9139 build=8712\nL0549 node=43 event=apply id=parse-7193 build=8713\nL0550 node=08 event=load id=parse-7208 build=8709\nL0551 node=28 event=apply id=parse-227.prev build=8700\nL0552 node=47 event=load id=parse-4397 build=8754"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "80dc3c546a778ae6279337c757dbe3d4365ebd4f4a749aeb24704c6cb82fa67b",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"lockfile\"},{\"tool\":\"open_output\",\"name\":\"fault_trace\"}]}",
+      "finish": "stop",
+      "input_tokens": 237,
+      "output_tokens": 29
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3793
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "611949a83a2bf75057bc6d70ab879600c8dde252a4db0d4f719cff04e59fabc1",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 793,
+      "output_tokens": 36
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5699,
+  "split": "dev",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

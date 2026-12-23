@@ -1,0 +1,77 @@
+{
+  "id": "D10",
+  "started": "2026-12-16T17:06:12.742817+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3429
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "clause"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "bdb5746d73b8e90549cbf90ed200d6478efae52a56f6b09f2c3f4c3c645136ab",
+            "bytes": 33299,
+            "lines": 574
+          },
+          "output": "L0001 page=01 entry=0001 id=sec-8546 per_diem_cents=50301\nL0002 page=01 entry=0002 id=sec-613.prev per_diem_cents=50253\nL0003 page=01 entry=0003 id=sec-9290 per_diem_cents=50283\nL0004 page=01 entry=0004 id=sec-7242 per_diem_cents=50257\nL0005 page=01 entry=0005 id=sec-3445 per_diem_cents=50245\nL0006 page=01 entry=0006 id=sec-1390 per_diem_cents=50201\n[... 562 tool-output lines omitted from model context ...]\nL0569 page=29 entry=0569 id=sec-7403 per_diem_cents=50256\nL0570 page=29 entry=0570 id=sec-9024 per_diem_cents=50222\nL0571 page=29 entry=0571 id=sec-7157 per_diem_cents=50228\nL0572 page=29 entry=0572 id=sec-7080 per_diem_cents=50296\nL0573 page=29 entry=0573 id=sec-613.prev per_diem_cents=50248\nL0574 page=29 entry=0574 id=sec-2015 per_diem_cents=50266"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "expense"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "d5fddad5b5e0afe525419a5378fb8a62859051e49dc0048351714e1f4f2f1461",
+            "bytes": 34286,
+            "lines": 581
+          },
+          "output": "L0001 page=01 entry=0001 id=trip-9609 per_diem_cents=50248\nL0002 page=01 entry=0002 id=trip-159.prev per_diem_cents=50253\nL0003 page=01 entry=0003 id=trip-2061 per_diem_cents=50211\nL0004 page=01 entry=0004 id=trip-3343 per_diem_cents=50240\nL0005 page=01 entry=0005 id=trip-8639 per_diem_cents=50275\nL0006 page=01 entry=0006 id=trip-1192 per_diem_cents=50199\n[... 569 tool-output lines omitted from model context ...]\nL0576 page=29 entry=0576 id=trip-6139 per_diem_cents=50292\nL0577 page=29 entry=0577 id=trip-4569 per_diem_cents=50199\nL0578 page=29 entry=0578 id=trip-9560 per_diem_cents=50260\nL0579 page=29 entry=0579 id=trip-8361 per_diem_cents=50221\nL0580 page=29 entry=0580 id=trip-159.prev per_diem_cents=50248\nL0581 page=30 entry=0581 id=trip-6111 per_diem_cents=50248"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "31fc491f68e83376d4311e7ecd2535deaa9ede88b9fd7fde90baaf1c85b729d8",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"clause\"},{\"tool\":\"open_output\",\"name\":\"expense\"}]}",
+      "finish": "stop",
+      "input_tokens": 241,
+      "output_tokens": 40
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 1683
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5788abadefef60cb34e8e0702aedd4196b7eaea0ef4e4cd8eac015a3136407a4",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 939,
+      "output_tokens": 9
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5129,
+  "split": "dev",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

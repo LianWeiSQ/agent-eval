@@ -1,0 +1,11 @@
+{
+  "id": "D10",
+  "area": "audit",
+  "counter": true,
+  "prompt": "Check the per diem cap in the travel clause against the reimbursement. Field per_diem_cents. A: clause exact id=sec-613. B: expense exact id=trip-159. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "clause": "sec-613",
+    "expense": "trip-159"
+  },
+  "field": "per_diem_cents"
+}

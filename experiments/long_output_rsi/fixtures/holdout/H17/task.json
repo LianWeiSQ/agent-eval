@@ -1,0 +1,11 @@
+{
+  "id": "H17",
+  "area": "ops",
+  "counter": true,
+  "prompt": "Compare the expected and loaded codec ABI version. Field abi. A: compat exact id=codec-386. B: stack exact id=codec-386. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "compat": "codec-386",
+    "stack": "codec-386"
+  },
+  "field": "abi"
+}

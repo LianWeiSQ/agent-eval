@@ -1,0 +1,11 @@
+{
+  "id": "H08",
+  "area": "spec",
+  "counter": false,
+  "prompt": "Compare ADC sampling rates in design and validation documents. Field sample_khz. A: design exact id=ADC-349. B: validation exact id=board-375. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "design": "ADC-349",
+    "validation": "board-375"
+  },
+  "field": "sample_khz"
+}

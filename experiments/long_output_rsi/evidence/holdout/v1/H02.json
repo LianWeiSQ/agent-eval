@@ -1,0 +1,77 @@
+{
+  "id": "H02",
+  "started": "2026-12-16T17:07:32.938824+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 7031
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "quota"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "6557359c8ee7dc0a1767180829f1c8371ecb1514b2098456eaa3f32be26c2f8c",
+            "bytes": 29078,
+            "lines": 540
+          },
+          "output": "L0001 id=trial-8220 evictions=17 | t=00002s worker=26\nL0002 id=trial-562.prev evictions=49 | t=00004s worker=00\nL0003 id=trial-3155 evictions=92 | t=00006s worker=27\nL0004 id=trial-562 evictions=46 | t=00008s worker=04\nL0005 id=trial-5955 evictions=93 | t=00010s worker=28\nL0006 id=trial-4920 evictions=68 | t=00012s worker=03\n[... 528 tool-output lines omitted from model context ...]\nL0535 id=trial-4808 evictions=88 | t=01070s worker=23\nL0536 id=trial-7465 evictions=85 | t=01072s worker=20\nL0537 id=trial-7784 evictions=80 | t=01074s worker=15\nL0538 id=trial-3701 evictions=9 | t=01076s worker=18\nL0539 id=trial-562.prev evictions=44 | t=01078s worker=03\nL0540 id=trial-1002 evictions=16 | t=01080s worker=25"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "simulator"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "7769f5534cc154cc08240e5c41040c368ff387d772246005c8a1101176a75036",
+            "bytes": 29484,
+            "lines": 547
+          },
+          "output": "L0001 id=trial-8513 evictions=103 | t=00002s worker=35\nL0002 id=trial-562.prev evictions=52 | t=00004s worker=29\nL0003 id=trial-9590 evictions=29 | t=00006s worker=35\nL0004 id=trial-4028 evictions=10 | t=00008s worker=16\nL0005 id=trial-3132 evictions=11 | t=00010s worker=17\nL0006 id=trial-8237 evictions=42 | t=00012s worker=11\n[... 535 tool-output lines omitted from model context ...]\nL0542 id=trial-8798 evictions=43 | t=01084s worker=12\nL0543 id=trial-6173 evictions=75 | t=01086s worker=07\nL0544 id=trial-7642 evictions=87 | t=01088s worker=19\nL0545 id=trial-562 evictions=49 | t=01090s worker=35\nL0546 id=trial-562.prev evictions=47 | t=01092s worker=26\nL0547 id=trial-7076 evictions=62 | t=01094s worker=31"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "2e3a3ce063bbdc4a1189572f6978fa3733c6ded72dee76711fafa7ca38728880",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"quota\"},{\"tool\":\"open_output\",\"name\":\"simulator\"}]}",
+      "finish": "stop",
+      "input_tokens": 237,
+      "output_tokens": 44
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2170
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "3ba683303a9306648d200ae47373465a9d6e51b2b5cfa383865f1bed7011f3e1",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0004\",\"value\":46},\"B\":{\"line\":\"L0545\",\"value\":49},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 885,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 9215,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

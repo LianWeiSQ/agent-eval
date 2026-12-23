@@ -1,0 +1,11 @@
+{
+  "id": "H01",
+  "area": "spec",
+  "counter": false,
+  "prompt": "Compare median response time with the qualification limit. Field rise_us. A: standard exact id=RF-119. B: oscilloscope exact id=RF-119. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "standard": "RF-119",
+    "oscilloscope": "RF-119"
+  },
+  "field": "rise_us"
+}

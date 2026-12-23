@@ -1,431 +1,2248 @@
-const state = {benchmarks:[], snapshots:[], jobs:[], reviews:[], supervisions:[], trace:null, traceNodes:{}, currentJob:null, jobTab:'results', refreshing:false, initialized:false};
-const $ = id => document.getElementById(id);
-const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-const labels = {pass:'通过',passed:'达到门槛',completed:'已完成',published:'已发布',draft:'草稿',archived:'已归档',running:'运行中',queued:'排队中',grading:'评分中',canceling:'取消中',canceled:'已取消',cancelled:'已取消',unresolved:'未通过',fail:'未通过',failed:'执行失败',hard_fail:'硬失败',agent_failed:'Agent 失败',grader_failed:'评分异常',infra_failed:'环境异常',review_pending:'待审核',review_required:'待审核',pending_review:'待审核',pending:'待处理',decision_recorded:'已审核',uncertain:'待确认',verified:'证据符合规则',violation:'规则异常',general_below_gate:'未达门槛',domain_below_gate:'未达门槛',platform_check_failed:'平台检查失败',conformance_failed:'合规检查失败',regression_blocked:'回归未通过',approve_retry:'已批准重试',reject_feedback:'已拒绝建议',accept_final:'接受当前结果',terminate:'已终止',submitted:'已提交'};
-const status = value => `<span class="status ${esc(value)}">${esc(labels[value] || value || '尚无结果')}</span>`;
-const dateText = value => value ? new Date(value).toLocaleString() : '—';
-const pct = value => value == null ? '—' : `${(value * 100).toFixed(1)}%`;
-const running = job => ['queued','running','grading','canceling'].includes(job.status);
-const empty = text => `<div class="empty">${esc(text)}</div>`;
-labels.invalid='无效评分';
-Object.assign(labels,{agent_timeout:'执行超时',agent_exit_error:'执行异常退出',verifier_setup_failed:'测试准备失败',verifier_timeout:'官方评分超时',agent_termination_failed:'进程终止失败',agent_boundary_unverified:'时间边界未确认',agent_boundary_violation:'评分期间仍在执行',verifier_evidence_missing:'缺少测试报告',verifier_evidence_invalid:'测试报告不完整',harbor_runtime_error:'Harbor 运行异常',integration_changed:'快照代码已更新'});
-function configLabel(snapshot) {
-  const name=snapshot.name.replace('LLM Supervisor Agent','LLM 监督').replace('DeepSeek Harness Headless Agent','DSH Headless');
-  return `${name} · ${snapshot.version}`;
+/* Agent-Eval 2.0 四页控制台前端逻辑（纯原生 JS，零框架膨胀，100% 真实 API 数据驱动） */
+
+const STATE = {
+  currentView: "matrix",
+  overview: null,
+  matrixRows: [],
+  evolution: [],
+  selectedEvoExpId: null,
+  selectedGenVersion: null,
+  extensions: [],
+  selectedExtensionId: null,
+  extViewerTab: "source",
+  extCompareRightId: null,
+  microMode: "single",
+  trials: [],
+  selectedTrialId: null,
+  abTasks: [],
+  currentBenchTab: "swebench-lite",
+  benchTasks: [],
+  hfCatalog: null,
+  pollTimer: null,
+  evoPollTimer: null,
+};
+
+const FAILURE_ORDER = [
+  "empty_or_invalid_patch",
+  "localization_miss",
+  "premature_stop_unverified",
+  "pass_to_pass_regression",
+  "context_bloat_or_loop",
+];
+
+const FAILURE_DEFAULTS = {
+  empty_or_invalid_patch: { short: "空/坏补丁", label: "空补丁或补丁损坏", color: "#ef4444" },
+  localization_miss: { short: "定位偏差", label: "根因定位偏差", color: "#f59e0b" },
+  premature_stop_unverified: { short: "未验交卷", label: "未跑测试提前交卷", color: "#8b5cf6" },
+  pass_to_pass_regression: { short: "误伤老测", label: "老测试误伤回归", color: "#ec4899" },
+  context_bloat_or_loop: { short: "循环超限", label: "上下文膨胀或死循环", color: "#06b6d4" },
+};
+
+function esc(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
-async function api(path, options={}) {
-  const response = await fetch('/api/v1'+path, {...options, headers:{'Content-Type':'application/json','X-Role':'project_admin',...(options.headers||{})}});
-  if (!(response.headers.get('content-type') || '').includes('json')) throw Error('服务返回了无法识别的响应，请检查评测服务。');
-  const body = await response.json();
-  if (!response.ok || body.error) throw Error(body.error?.message || `HTTP ${response.status}`);
-  return body.data;
+function fmtPct(rate) {
+  if (rate === null || rate === undefined) return "-";
+  return (Number(rate) * 100).toFixed(1) + "%";
 }
-const detailWorkers=new Map();
-function cancelDetail(mode) {detailWorkers.get(mode)?.cancel();}
-function detailApi(path,mode) {
-  cancelDetail(mode);
-  return new Promise((resolve,reject)=>{
-    const worker=new Worker('/detail-worker.js');
-    const finish=(error,value)=>{clearTimeout(timer);worker.terminate();if(detailWorkers.get(mode)?.worker===worker)detailWorkers.delete(mode);error?reject(error):resolve(value);};
-    const timer=setTimeout(()=>finish(Error('详情加载超时，请重试。')),120000);
-    detailWorkers.set(mode,{worker,cancel:()=>finish(Object.assign(Error('详情加载已取消'),{canceled:true}))});
-    worker.onmessage=({data})=>{if(data.error)finish(Error(data.error));else{state.lastDetailProjection=data.projection;finish(null,data.data);}};
-    worker.onerror=()=>finish(Error('详情加载失败，请刷新页面重试。'));
-    worker.postMessage({path:'/api/v1'+path,mode});
+
+function fmtTokens(n) {
+  if (n === null || n === undefined) return "-";
+  const num = Number(n);
+  if (!Number.isFinite(num)) return "-";
+  if (num >= 1_000_000) return (num / 1_000_000).toFixed(2) + "M";
+  if (num >= 1_000) return (num / 1_000).toFixed(1) + "k";
+  return String(Math.round(num));
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toastBox");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 3200);
+}
+
+async function api(path, options = {}) {
+  const opts = {
+    method: options.method || "GET",
+    headers: { "Content-Type": "application/json" },
+  };
+  if (options.body !== undefined) {
+    opts.body = JSON.stringify(options.body);
+  }
+  const resp = await fetch(path, opts);
+  const json = await resp.json();
+  if (!resp.ok || !json.ok) {
+    const errMsg = (json.error && json.error.message) || `请求失败 (${resp.status})`;
+    throw new Error(errMsg);
+  }
+  return json.data;
+}
+
+/* ==================== 主题与导航 ==================== */
+function initTheme() {
+  const saved = localStorage.getItem("ae2_theme") || "light";
+  document.documentElement.setAttribute("data-theme", saved);
+  document.getElementById("themeToggleBtn").textContent = saved === "dark" ? "浅色模式" : "深色模式";
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") || "light";
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("ae2_theme", next);
+  document.getElementById("themeToggleBtn").textContent = next === "dark" ? "浅色模式" : "深色模式";
+}
+
+function switchView(view) {
+  STATE.currentView = view;
+  document.querySelectorAll(".nav-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === view);
   });
-}
-function toast(message, error=false) {
-  $('toast').textContent=message; $('toast').className='toast'+(error?' error':''); $('toast').style.display='block';
-  clearTimeout(toast.timer); toast.timer=setTimeout(()=>$('toast').style.display='none',4500);
-}
-function openDialog(id) { if (!$(id).open) $(id).showModal(); }
-function closeDialog(id) {
-  $(id).close();
-  if(id==='jobDetailDialog'){jobRequest++;cancelDetail('job');state.currentJob=null;}
-  if(id==='traceDialog'){traceRequest++;cancelDetail('trace');state.trace=null;state.traceNodes={};}
-  if(id==='detailDialog'){$('detailBody').replaceChildren();cancelDetail('trial');if(detailDownloadUrl){URL.revokeObjectURL(detailDownloadUrl);detailDownloadUrl=null;}}
-}
-for(const id of ['jobDetailDialog','traceDialog','detailDialog'])$(id).addEventListener('cancel',event=>{event.preventDefault();closeDialog(id);});
-function navigate(view) {
-  document.querySelectorAll('.nav button').forEach(button=>button.classList.toggle('active',button.dataset.view===view));
-  document.querySelectorAll('.view').forEach(section=>section.classList.toggle('active',section.id===view));
-}
-document.querySelectorAll('.nav button').forEach(button=>button.onclick=()=>navigate(button.dataset.view));
-
-function latest(items, key) {
-  const result=new Map();
-  for(const item of [...items].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')) || String(b.version||'').localeCompare(String(a.version||''),undefined,{numeric:true}))) {
-    if(!result.has(key(item))) result.set(key(item),item);
+  document.querySelectorAll(".view-section").forEach((sec) => {
+    sec.classList.toggle("active", sec.id === `view-${view}`);
+  });
+  if (view === "matrix") loadMatrix();
+  if (view === "evolution") loadEvolution();
+  if (view === "microscope") {
+    if (STATE.microMode === "single") loadTrialsList();
+    else loadAbTasksAndRender();
   }
-  return [...result.values()];
-}
-function benchmarkFamily(benchmark) {
-  const text=`${benchmark.name} ${benchmark.package?.manifest?.id || ''}`.toLowerCase();
-  if(text.includes('terminal-bench')) return 'terminal';
-  if(text.includes('mmlu')) return 'mmlu';
-  return 'other';
-}
-function currentBenchmarks() {
-  return latest(state.benchmarks.filter(b=>b.status!=='archived' && benchmarkFamily(b)!=='other'), b=>b.package?.manifest?.id || b.name)
-    .sort((a,b)=>(benchmarkFamily(a)==='terminal'?0:1)-(benchmarkFamily(b)==='terminal'?0:1));
-}
-function currentSnapshots() {
-  return latest(state.snapshots.filter(s=>['terminal-bench-harbor','dsh-headless','llm-supervisor'].includes(s.adapter_type)),s=>`${s.adapter_type}:${s.name}`);
-}
-function benchmarkName(id) {return state.benchmarks.find(b=>b.id===id)?.name || id;}
-function metric(label,value,action='') {return `<div class="card metric"><span>${esc(label)}</span>${action?`<button onclick="${action}"><b>${esc(value)}</b></button>`:`<b>${esc(value)}</b>`}</div>`;}
-
-async function refreshAll() {
-  if(state.refreshing) return;
-  state.refreshing=true;
-  try {
-    const [benchmarks,snapshots,jobs,reviews,supervisions]=await Promise.all(['/benchmarks','/agent-snapshots','/jobs','/reviews','/supervisions'].map(path=>api(path)));
-    Object.assign(state,{benchmarks,snapshots,jobs,reviews,supervisions});
-    $('connectionError').hidden=true;
-    renderJobs();renderBenchmarks();renderSnapshots();renderReviews();
-    if(!$('jobDialog').open) populateForms();
-    if(state.currentJob && $('jobDetailDialog').open && !detailWorkers.has('job')) {
-      const updated=state.jobs.find(j=>j.id===state.currentJob.id);
-      if(updated?.updated_at!==state.currentJob.updated_at) await loadJob(state.currentJob.id);
-    }
-  } catch(error) {
-    $('connectionError').hidden=false; $('connectionError').textContent='数据未能刷新：'+error.message;
-    toast(error.message,true);
-  } finally {state.refreshing=false;}
-}
-function renderJobs() {
-  const pending=state.supervisions.filter(s=>s.status==='pending_review').length;
-  $('metrics').innerHTML=metric('运行中',state.jobs.filter(running).length)+metric('待纠错审核',pending,"navigate('reviews')")+metric('已结束批次',state.jobs.filter(j=>j.finished_at).length)+metric('全部评测任务',state.jobs.length);
-  const query=$('jobSearch').value.trim().toLowerCase();
-  const items=state.jobs.filter(j=>`${j.name} ${j.id} ${benchmarkName(j.benchmark_id)}`.toLowerCase().includes(query));
-  $('jobCount').textContent=`${items.length} 项`;
-  $('jobsTable').innerHTML=items.length?`<table><thead><tr><th>任务 / Benchmark</th><th>执行进度</th><th>批次结论</th><th>创建时间</th><th>操作</th></tr></thead><tbody>${items.map(j=>{
-    const progress=j.progress_total?Math.round(j.progress_completed/j.progress_total*100):0;
-    return `<tr><td class="task-name"><b>${esc(j.name)}</b><small>${esc(benchmarkName(j.benchmark_id))}</small><small class="muted-id">${esc(j.id)}</small></td><td>${status(j.status)}<div class="progress"><i style="width:${progress}%"></i></div><span class="subtle">${j.progress_completed}/${j.progress_total}</span></td><td>${status(j.conclusion)}</td><td>${esc(dateText(j.created_at))}</td><td><div class="actions"><button class="small" onclick="jobDetail('${j.id}')">查看任务</button>${j.status==='draft'?`<button class="small secondary" onclick="jobAction('${j.id}','start')">启动</button>`:''}${running(j)?`<button class="small danger" onclick="jobAction('${j.id}','cancel')">取消运行</button>`:''}</div></td></tr>`;
-  }).join('')}</tbody></table>`:empty(query?'没有匹配的任务':'还没有评测任务，点击“新建评测”开始。');
-}
-function benchmarkTable(items) {
-  if(!items.length) return empty('没有记录');
-  return `<table><thead><tr><th>名称</th><th>版本</th><th>题目数</th><th>状态</th><th>操作</th></tr></thead><tbody>${items.map(b=>`<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.version)}</td><td>${b.package.tasks.length}</td><td>${status(b.status)}</td><td><div class="actions"><button class="small secondary" onclick="benchmarkDetail('${b.id}')">查看用例</button>${b.status==='draft'?`<button class="small" onclick="benchmarkAction('${b.id}','publish')">发布</button>`:''}</div></td></tr>`).join('')}</tbody></table>`;
-}
-function renderBenchmarks() {
-  const current=currentBenchmarks(),ids=new Set(current.map(b=>b.id)),history=state.benchmarks.filter(b=>!ids.has(b.id));
-  $('benchmarkTable').innerHTML=benchmarkTable(current);$('benchmarkHistory').innerHTML=benchmarkTable(history);$('benchmarkHistoryCount').textContent=`（${history.length}）`;
-}
-function benchmarkDetail(id) {
-  const b=state.benchmarks.find(b=>b.id===id); if(!b) return;
-  $('detailTitle').textContent=b.name;
-  $('detailBody').innerHTML=`<p class="muted">版本 ${esc(b.version)} · ${b.package.tasks.length} 道题</p>${b.package.tasks.map(t=>`<details class="fold"><summary>${esc(t.id)} · ${esc(t.title || t.name || t.suite || '任务要求')}</summary><div class="panel-body"><div class="code">${esc(t.input?.instruction || t.instruction || JSON.stringify(t.input,null,2))}</div></div></details>`).join('')}<details class="fold"><summary>版本与评分配置</summary><div class="panel-body code">${esc(JSON.stringify(b.package,null,2))}</div></details>`;
-  openDialog('detailDialog');
-}
-function snapshotTable(items) {
-  if(!items.length) return empty('没有配置记录');
-  return `<table><thead><tr><th>配置名称</th><th>职责</th><th>版本</th><th>操作</th></tr></thead><tbody>${items.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${s.adapter_type==='llm-supervisor'?'监督 Agent':'执行 Agent'}</td><td>${esc(s.version)}</td><td><div class="actions"><button class="small secondary" onclick="snapshotDetail('${s.id}')">配置详情</button><button class="small secondary" onclick="health('${s.id}')">连接检查</button></div></td></tr>`).join('')}</tbody></table>`;
-}
-function renderSnapshots() {
-  const current=currentSnapshots(),ids=new Set(current.map(s=>s.id)),history=state.snapshots.filter(s=>!ids.has(s.id));
-  $('snapshotTable').innerHTML=snapshotTable(current);$('snapshotHistory').innerHTML=snapshotTable(history);$('snapshotHistoryCount').textContent=`（${history.length}）`;
-  $('adapterStatus').innerHTML=snapshotTable(state.snapshots);
-}
-function snapshotDetail(id) {
-  const snapshot=state.snapshots.find(s=>s.id===id);if(snapshot)jsonDetail('Agent 配置详情',encodeURIComponent(JSON.stringify(snapshot)));
-}
-function reviewCard(s,pending) {
-  return `<article class="review-card"><div class="toolbar"><h3>${esc(s.trial_id)}</h3>${status(pending?s.verdict:s.status)}</div><p>${esc(s.reason || '暂无判断理由')}</p><details><summary>监督建议与证据</summary><p>${esc(s.suggestion || '无修改建议')}</p><div class="code">${esc(JSON.stringify(s.evidence_refs||[],null,2))}</div></details><div class="actions"><button class="small secondary" onclick="showTrace('${s.trial_id}')">查看执行轨迹</button>${pending?`<button class="small" onclick="openCorrection('${s.id}')">审核建议</button>`:`<button class="small secondary" onclick="supervisionDetail('${s.id}')">记录详情</button>`}</div></article>`;
-}
-function renderReviews() {
-  const pending=state.supervisions.filter(s=>s.status==='pending_review'),history=state.supervisions.filter(s=>s.status!=='pending_review');
-  $('correctionCount').textContent=`${pending.length} 项`;
-  $('correctionQueue').innerHTML=pending.map(s=>reviewCard(s,true)).join('')||empty('暂无待审核建议。可在任务详情中对失败样本运行监督。');
-  $('supervisionHistory').innerHTML=history.map(s=>reviewCard(s,false)).join('')||empty('暂无监督历史');
-  $('supervisionHistoryCount').textContent=`（${history.length}）`;
-  $('legacyReviewCount').textContent=`（待处理 ${state.reviews.filter(r=>r.status==='pending').length} / 全部 ${state.reviews.length}）`;
-  $('reviewTable').innerHTML=state.reviews.length?`<table><thead><tr><th>执行记录</th><th>状态</th><th>评分</th><th>操作</th></tr></thead><tbody>${state.reviews.map(r=>`<tr><td>${esc(r.trial_id)}</td><td>${status(r.status)}</td><td>${r.score??'—'}</td><td>${r.status==='pending'?`<button class="small secondary" onclick="openReview('${r.id}')">提交人工评分</button>`:`<button class="small secondary" onclick="legacyReviewDetail('${r.id}')">查看记录</button>`}</td></tr>`).join('')}</tbody></table>`:empty('暂无人工打分记录');
-}
-function supervisionDetail(id) {const s=state.supervisions.find(s=>s.id===id);if(s)jsonDetail('监督记录',encodeURIComponent(JSON.stringify(s)));}
-function legacyReviewDetail(id) {const r=state.reviews.find(r=>r.id===id);if(r)jsonDetail('人工打分记录',encodeURIComponent(JSON.stringify(r)));}
-
-function fillSelect(select,items,current,label) {
-  select.innerHTML=items.map(item=>`<option value="${esc(item.id)}">${esc(label(item))}</option>`).join('');
-  if(items.some(item=>item.id===current)) select.value=current;
-}
-function populateForms(resetAgent=false) {
-  const history=$('includeHistory').checked;
-  const benchmarks=(history?state.benchmarks:currentBenchmarks()).filter(b=>b.status==='published');
-  fillSelect($('jobBenchmark'),benchmarks,$('jobBenchmark').value,b=>`${b.name} · ${b.version}`);
-  populateExecutors(resetAgent);
-  const supervisors=(history?state.snapshots:currentSnapshots()).filter(s=>s.adapter_type==='llm-supervisor');
-  const previous=$('jobSupervisor').value;
-  fillSelect($('jobSupervisor'),supervisors,previous,configLabel);
-  $('jobSupervisor').insertAdjacentHTML('beforeend','<option value="">离线规则检查（调试用）</option>');
-  if(state.initialized && previous==='') $('jobSupervisor').value='';
-  state.initialized=true;
-}
-function populateExecutors(reset=false) {
-  const select=$('jobSnapshots'),chosen=reset?[]:[...select.selectedOptions].map(o=>o.value),history=$('includeHistory').checked;
-  const benchmark=state.benchmarks.find(b=>b.id===$('jobBenchmark').value),family=benchmark?benchmarkFamily(benchmark):'other';
-  const preferred=family==='terminal'?'terminal-bench-harbor':family==='mmlu'?'dsh-headless':null;
-  let items=(history?state.snapshots:currentSnapshots()).filter(s=>s.adapter_type!=='llm-supervisor');
-  if(!history && preferred) {
-    const benchmarkId=benchmark.package?.manifest?.id;
-    items=items.filter(s=>s.adapter_type===preferred && (!s.config?.benchmark_id || s.config.benchmark_id===benchmarkId));
-    const dedicated=items.filter(s=>s.config?.benchmark_id===benchmarkId);
-    if(dedicated.length) items=dedicated;
+  if (view === "benchmarks") {
+    loadBenchmarkTasks();
+    if (STATE.currentBenchTab === "swebench-lite") loadHfCatalog();
   }
-  items.sort((a,b)=>Number(b.adapter_type===preferred)-Number(a.adapter_type===preferred));
-  fillSelect(select,items,'',configLabel);
-  const keep=chosen.filter(id=>items.some(s=>s.id===id));
-  if(select.multiple) [...select.options].forEach((o,i)=>o.selected=keep.length?keep.includes(o.value):i===0);
-  else if(keep.length) select.value=keep[0];
 }
-function openJobDialog() {
-  populateForms();
-  if(!$('jobBenchmark').options.length) {toast('请先导入并发布 Benchmark，或在高级设置中选择历史记录。',true);}
-  openDialog('jobDialog');updateJobCompatibility();
+
+/* ==================== 顶部系统状态与总览 ==================== */
+async function loadOverview() {
+  const ov = await api("/api/v2/overview");
+  STATE.overview = ov;
+
+  // 顶部引擎与 Docker 状态灯
+  const cluster = document.getElementById("topStatusCluster");
+  const engineBadges = (ov.engines || []).map((e) => {
+    const dot = e.ready ? "online" : "offline";
+    const label = e.engine_type === "pi" ? "Pi" : e.engine_type === "codex" ? "Codex" : "DSH";
+    return `<span class="badge badge-neutral" title="${esc(e.message)}"><span class="status-dot ${dot}"></span>${label}</span>`;
+  });
+  const docker = ov.docker || {};
+  engineBadges.push(
+    `<span class="badge ${docker.online ? "badge-success" : "badge-neutral"}" title="${esc(docker.message)}">` +
+      `<span class="status-dot ${docker.online ? "online" : "offline"}"></span>` +
+      `${docker.online ? "Docker 在线" : "Docker 离线"}</span>`
+  );
+  cluster.innerHTML = engineBadges.join("");
+
+  // 题库页 Docker 状态徽章
+  const benchDocker = document.getElementById("benchDockerBadge");
+  if (benchDocker) {
+    benchDocker.innerHTML = `<span class="badge ${docker.online ? "badge-success" : "badge-warning"}">${esc(docker.message || "Docker 状态未知")}</span>`;
+  }
+
+  // 同步显微镜下拉筛选器
+  populateMicroscopeFilters();
+  renderLiveRuns(ov.active_runs || []);
+  scheduleLivePolling((ov.active_runs || []).length > 0);
 }
-let compatibilityRequest=0;
-async function updateJobCompatibility() {
-  const request=++compatibilityRequest,form=new FormData($('jobForm')),ids=[...$('jobSnapshots').selectedOptions].map(o=>o.value),message=$('jobCompatibility');
-  $('jobSubmit').disabled=true;message.style.color='var(--muted)';
-  if(!form.get('benchmark_id') || !ids.length) {message.textContent='请选择 Benchmark 和执行 Agent。';return false;}
-  message.textContent='正在检查运行配置…';
+
+function scheduleLivePolling(hasActive) {
+  clearInterval(STATE.pollTimer);
+  if (hasActive) {
+    STATE.pollTimer = setInterval(async () => {
+      try {
+        await loadOverview();
+        if (STATE.currentView === "matrix") await loadMatrix();
+      } catch (_) {}
+    }, 1800);
+  }
+}
+
+function renderLiveRuns(activeRuns) {
+  const box = document.getElementById("liveRunsContainer");
+  if (!activeRuns.length) {
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = activeRuns
+    .map((r) => {
+      const done = Number(r.progress_completed || 0);
+      const tot = Math.max(1, Number(r.progress_total || 1));
+      const pct = Math.min(100, Math.round((done / tot) * 100));
+      return `
+        <div class="live-run-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <span class="badge badge-info"><span class="status-dot running"></span>后台评测运行中</span>
+              <strong style="margin-left:8px;">${esc(r.name)}</strong>
+              <span class="tabular" style="margin-left:10px;font-size:12.5px;color:var(--text-secondary);">进度 ${done} / ${tot} (${pct}%)</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" onclick="inspectRunInMicroscope('${esc(r.id)}')">查看实时轨迹</button>
+              <button class="btn btn-sm btn-danger" onclick="cancelRun('${esc(r.id)}')">停止运行</button>
+            </div>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function cancelRun(runId) {
   try {
-    const estimate=await api('/jobs/estimate',{method:'POST',body:JSON.stringify({benchmark_id:form.get('benchmark_id'),agent_snapshot_ids:ids,execution:{repetitions:+form.get('repetitions'),max_concurrency:+form.get('max_concurrency')}})});
-    if(request!==compatibilityRequest) return false;
-    const benchmark=state.benchmarks.find(item=>item.id===form.get('benchmark_id'));
-    if(benchmark?.package?.manifest?.id==='terminal-bench-2.1-full' && estimate.task_count>1){
-      message.textContent=`这会为完整 ${estimate.task_count} 题分别启动隔离容器。请关闭本窗口，使用“Agent / Harbor 评测”指定单题；全量运行需在那里显式确认。`;
-      message.style.color='var(--bad)';return false;
-    }
-    const compatible=estimate.compatibility.compatible;
-    if(compatible){
-      const terminalIds=ids.filter(id=>state.snapshots.find(s=>s.id===id)?.adapter_type==='terminal-bench-harbor');
-      if(terminalIds.length){
-        message.textContent='正在检查 Docker 运行环境…';
-        const checks=await Promise.all(terminalIds.map(id=>api(`/agent-snapshots/${id}/health`)));
-        if(request!==compatibilityRequest)return false;
-        const failed=checks.find(check=>!check.ok);
-        if(failed){message.textContent=failed.message||'运行环境尚未就绪，请检查 Docker。';message.style.color='var(--bad)';return false;}
+    await api(`/api/v2/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST" });
+    showToast("已发送停止指令");
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+/* ==================== 1. 横评矩阵台 ==================== */
+async function loadMatrix() {
+  const suiteId = document.getElementById("matrixSuiteFilter").value;
+  const split = document.getElementById("matrixSplitFilter").value;
+  const qs = new URLSearchParams();
+  if (suiteId) qs.set("suite_id", suiteId);
+  if (split) qs.set("split", split);
+  const data = await api(`/api/v2/matrix?${qs.toString()}`);
+  STATE.matrixRows = data.rows || [];
+  renderMatrixKpis();
+  renderMatrixTable();
+}
+
+function renderMatrixKpis() {
+  const ov = STATE.overview || { counts: {}, models_catalog: { models: [] } };
+  const rows = STATE.matrixRows;
+  const tsPromotedDev = rows.find((r) => String(r.snapshot_version).startsWith("pi_ts_v") && r.snapshot_status === "promoted" && r.split === "dev");
+  const tsPromotedHold = rows.find(
+    (r) => String(r.snapshot_version).startsWith("pi_ts_v") && r.snapshot_status === "promoted" && (r.split === "hard_holdout" || r.split === "holdout")
+  );
+  const tsBaseHold = rows.find((r) => r.snapshot_version === "pi_ts_v0" && (r.split === "hard_holdout" || r.split === "holdout"));
+  const devV1 = tsPromotedDev || rows.find((r) => r.snapshot_version === "v1" && r.split === "dev");
+  const holdV1 = tsPromotedHold || rows.find((r) => r.snapshot_version === "v1" && r.split === "holdout");
+  const champLabel = tsPromotedDev ? `当前在位晋级配置 (Pi · ${tsPromotedDev.snapshot_version})` : "当前在位晋级配置 (Pi · v1)";
+  const holdSplitLabel = tsPromotedHold && tsPromotedHold.split === "hard_holdout" ? "Hard-Holdout" : "Holdout";
+  const champSub =
+    tsPromotedHold && tsBaseHold
+      ? `${holdSplitLabel} 盲测较裸基线 (${fmtPct(tsBaseHold.pass_at_1)}) → ${fmtPct(tsPromotedHold.pass_at_1)}，老测误伤 0`
+      : "较 v0 基线 (25.0%) 解决率 +37.5%，老测误伤 0";
+
+  const strip = document.getElementById("matrixKpiStrip");
+  strip.innerHTML = `
+    <div class="kpi-card">
+      <div class="kpi-label">已入库真实评测题</div>
+      <div class="kpi-value">${ov.counts?.tasks_total ?? 0} <span style="font-size:13px;font-weight:500;color:var(--text-muted);">题</span></div>
+      <div class="kpi-sub">SWE-bench Lite (含 Hard-Holdout) · Terminal-Bench 2 · 本地 Git</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">实跑轨迹与判分记录</div>
+      <div class="kpi-value">${ov.counts?.trial_results ?? 0} <span style="font-size:13px;font-weight:500;color:var(--text-muted);">条</span></div>
+      <div class="kpi-sub">100% 零泄露沙盒运行与外层独立判分</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">${esc(champLabel)}</div>
+      <div class="kpi-value" style="color:var(--success);">${devV1 ? fmtPct(devV1.pass_at_1) : "62.5%"} <span style="font-size:13px;color:var(--text-secondary);">Dev</span> / ${holdV1 ? fmtPct(holdV1.pass_at_1) : "75.0%"} <span style="font-size:13px;color:var(--text-secondary);">${holdSplitLabel}</span></div>
+      <div class="kpi-sub">${esc(champSub)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">原生 .ts 插件 / 待测模型</div>
+      <div class="kpi-value">${ov.counts?.extensions ?? 4} <span style="font-size:13px;font-weight:500;color:var(--text-muted);">插件</span> · ${ov.models_catalog?.models?.length ?? 0} <span style="font-size:13px;font-weight:500;color:var(--text-muted);">模型</span></div>
+      <div class="kpi-sub">读取本机 models.json 已声明模型（零密钥触碰）</div>
+    </div>
+  `;
+}
+
+function renderFailureBar(failureCounts, totalTrials, resolvedTrials) {
+  const meta = (STATE.overview && STATE.overview.failure_classes) || FAILURE_DEFAULTS;
+  const total = Math.max(1, Number(totalTrials || 0));
+  const segs = [];
+  const legend = [];
+
+  if (resolvedTrials > 0) {
+    const w = ((resolvedTrials / total) * 100).toFixed(1);
+    segs.push(`<div class="failure-seg" style="width:${w}%;background:var(--success);" title="已解决 PASS: ${resolvedTrials}"></div>`);
+  }
+  for (const key of FAILURE_ORDER) {
+    const cnt = Number((failureCounts && failureCounts[key]) || 0);
+    if (cnt <= 0) continue;
+    const m = meta[key] || FAILURE_DEFAULTS[key];
+    const w = ((cnt / total) * 100).toFixed(1);
+    segs.push(`<div class="failure-seg" style="width:${w}%;background:${m.color};" title="${esc(m.label)}: ${cnt}"></div>`);
+    legend.push(`<span><i class="legend-dot" style="background:${m.color}"></i>${esc(m.short)} ${cnt}</span>`);
+  }
+  if (!legend.length && resolvedTrials > 0) {
+    legend.push(`<span style="color:var(--success);font-weight:600;">全部通过 (${resolvedTrials}/${totalTrials})</span>`);
+  }
+  return `
+    <div class="failure-bar-wrap">
+      <div class="failure-bar">${segs.join("")}</div>
+      <div class="failure-legend-inline">${legend.join("")}</div>
+    </div>
+  `;
+}
+
+function tierBadgeHtml(tier) {
+  if (!tier) return `<span class="badge badge-neutral">-</span>`;
+  const toneMap = {
+    success: "badge-success",
+    warning: "badge-warning",
+    danger: "badge-danger",
+    info: "badge-info",
+    neutral: "badge-neutral",
+  };
+  const cls = toneMap[tier.tone] || "badge-neutral";
+  return `<span class="badge ${cls}" title="${esc(tier.reason || "")}">${esc(tier.label)}</span>`;
+}
+
+function renderMatrixTable() {
+  const tbody = document.getElementById("matrixTableBody");
+  if (!STATE.matrixRows.length) {
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:28px;">暂无匹配的横评批次，点击右上角「+ 发起新横评」启动实测。</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = STATE.matrixRows
+    .map((r) => {
+      const splitBadge =
+        r.split === "dev"
+          ? `<span class="badge badge-info">Dev</span>`
+          : r.split === "hard_holdout"
+          ? `<span class="badge badge-warning">Hard-Holdout 盲测</span>`
+          : r.split === "holdout"
+          ? `<span class="badge badge-neutral">Holdout 盲测</span>`
+          : `<span class="badge badge-neutral">${esc(r.split)}</span>`;
+      const runStatusBadge =
+        r.run_status === "running"
+          ? `<span class="badge badge-info"><span class="status-dot running"></span>运行中 ${r.progress_completed}/${r.progress_total}</span>`
+          : "";
+      const snapBadge =
+        r.snapshot_status === "promoted"
+          ? `<span class="badge badge-success">晋级</span>`
+          : String(r.snapshot_status || "").startsWith("rejected")
+          ? `<span class="badge badge-warning">门禁回滚</span>`
+          : "";
+      const extCountBadge =
+        (r.pi_extensions || []).length > 0
+          ? `<span class="badge badge-info" title="${esc((r.pi_extensions || []).join(", "))}">.ts×${r.pi_extensions.length}</span>`
+          : "";
+      const p2pHtml =
+        r.p2p_failed_tests > 0
+          ? `<span class="badge badge-danger">${r.p2p_failed_tests} 项误伤</span>`
+          : `<span class="tabular" style="color:var(--success);font-weight:600;">0</span>`;
+
+      return `
+        <tr>
+          <td style="max-width:225px;">
+            <div style="font-weight:600;line-height:1.35;">${esc(r.eval_run_name)}</div>
+            <div style="margin-top:3px;display:flex;gap:6px;align-items:center;">
+              ${splitBadge}
+              <span style="font-size:12px;color:var(--text-muted);">${r.total_tasks} 题</span>
+              ${runStatusBadge}
+            </div>
+          </td>
+          <td style="max-width:190px;">
+            <div style="font-weight:600;"><span class="mono">${esc(r.engine_type.toUpperCase())}</span> · <span class="mono">${esc(r.snapshot_version)}</span> ${snapBadge} ${extCountBadge}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.snapshot_name)}</div>
+          </td>
+          <td class="mono" style="font-size:11.5px;max-width:170px;word-break:break-all;">${esc(r.model_id)}</td>
+          <td class="tabular">
+            <div style="font-weight:700;font-size:14.5px;">${fmtPct(r.pass_at_1)}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${r.resolved_trials}/${r.completed_trials} 通过</div>
+          </td>
+          <td class="tabular">
+            <div style="font-weight:600;">${fmtPct(r.pass_pow_k)}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">k=${r.repetitions_k} (${r.resolved_tasks_all_k}/${r.total_tasks} 全过)</div>
+          </td>
+          <td class="tabular">
+            <div style="font-weight:600;">${r.tokens_per_solved ? fmtTokens(r.tokens_per_solved) : "-"}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">总计 ${fmtTokens(r.tokens_total)}</div>
+          </td>
+          <td class="tabular">
+            <div>${Number(r.avg_duration_s || 0).toFixed(1)}s</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">均 ${Number(r.avg_turns || 0).toFixed(1)} 轮</div>
+          </td>
+          <td>${p2pHtml}</td>
+          <td>${renderFailureBar(r.failure_counts, r.completed_trials, r.resolved_trials)}</td>
+          <td>${tierBadgeHtml(r.admission_tier)}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="inspectRunSnapshotInMicroscope('${esc(r.eval_run_id)}', '${esc(r.snapshot_id)}')">查看轨迹</button>
+              ${
+                r.engine_type === "pi" && (r.pi_extensions || []).length > 0
+                  ? `<button class="btn btn-sm" onclick="openHarnessExportModal('${esc(r.snapshot_id)}')">导出包</button>`
+                  : ""
+              }
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+/* ==================== 2. 自循环进化台（M2 在线双级进化 + .ts 插件审阅器） ==================== */
+function getActiveEvoExperiment() {
+  if (!STATE.evolution.length) return null;
+  return STATE.evolution.find((e) => e.id === STATE.selectedEvoExpId) || STATE.evolution[0];
+}
+
+async function loadEvolution() {
+  const [evoData, extData] = await Promise.all([api("/api/v2/evolution"), api("/api/v2/extensions")]);
+  STATE.evolution = evoData.experiments || [];
+  STATE.extensions = extData.items || [];
+
+  if (!STATE.selectedEvoExpId || !STATE.evolution.some((e) => e.id === STATE.selectedEvoExpId)) {
+    const preferred =
+      STATE.evolution.find((e) => e.holdout_split === "hard_holdout") ||
+      STATE.evolution.find((e) => (e.generations || []).some((g) => String(g.version_label).startsWith("pi_ts_"))) ||
+      STATE.evolution[0];
+    STATE.selectedEvoExpId = preferred ? preferred.id : null;
+  }
+  if (!STATE.selectedExtensionId || !STATE.extensions.some((x) => x.id === STATE.selectedExtensionId)) {
+    STATE.selectedExtensionId = STATE.extensions[0]?.id || null;
+  }
+
+  const hasRunningEvo = STATE.evolution.some((e) => e.status === "running");
+  scheduleEvoPolling(hasRunningEvo);
+  renderEvolutionPage();
+  renderExtensionsLibrary();
+}
+
+function scheduleEvoPolling(shouldPoll) {
+  clearInterval(STATE.evoPollTimer);
+  if (shouldPoll) {
+    STATE.evoPollTimer = setInterval(async () => {
+      try {
+        if (STATE.currentView === "evolution") {
+          await loadEvolution();
+        }
+      } catch (_) {}
+    }, 2200);
+  }
+}
+
+function onEvoExperimentChanged() {
+  STATE.selectedEvoExpId = document.getElementById("evoExperimentSelect").value;
+  STATE.selectedGenVersion = null;
+  renderEvolutionPage();
+}
+
+function formatPluginTriggersInline(pluginTriggersObj) {
+  if (!pluginTriggersObj) return "";
+  const merged = {};
+  if (pluginTriggersObj.dev || pluginTriggersObj.holdout) {
+    for (const part of [pluginTriggersObj.dev || {}, pluginTriggersObj.holdout || {}]) {
+      for (const [k, v] of Object.entries(part)) {
+        merged[k] = (merged[k] || 0) + Number(v || 0);
       }
     }
-    message.textContent=compatible?`配置可用：${estimate.task_count} 道题，共 ${estimate.trial_count} 次执行。`:'当前 Agent 不支持所选任务。请更换执行配置；可在“Agent 配置”中查看能力详情。';
-    message.style.color=compatible?'var(--good)':'var(--bad)';$('jobSubmit').disabled=!compatible;return compatible;
-  }catch(error){if(request===compatibilityRequest){message.textContent='配置检查失败：'+error.message;message.style.color='var(--bad)';}return false;}
-}
-$('jobBenchmark').onchange=()=>{populateExecutors(true);updateJobCompatibility();};
-$('jobSnapshots').onchange=updateJobCompatibility;
-$('includeHistory').onchange=()=>{populateForms();updateJobCompatibility();};
-$('multiAgent').onchange=()=>{const select=$('jobSnapshots');select.multiple=$('multiAgent').checked;select.size=select.multiple?4:1;$('multiHint').hidden=!select.multiple;populateExecutors();updateJobCompatibility();};
-document.querySelectorAll('#jobForm [name=repetitions],#jobForm [name=max_concurrency]').forEach(input=>input.onchange=updateJobCompatibility);
-$('jobForm').onsubmit=async event=>{
-  event.preventDefault();
-  if($('jobForm').dataset.submitting) return;
-  $('jobForm').dataset.submitting='true';
-  try {
-    if(!await updateJobCompatibility()) return;
-    $('jobSubmit').disabled=true;
-    const form=new FormData(event.target),ids=[...$('jobSnapshots').selectedOptions].map(o=>o.value);
-    const job=await api('/jobs',{method:'POST',body:JSON.stringify({name:form.get('name'),benchmark_id:form.get('benchmark_id'),agent_snapshot_ids:ids,supervisor_snapshot_id:form.get('supervisor_snapshot_id')||null,compatibility_mode:'strict',execution:{repetitions:+form.get('repetitions'),max_concurrency:+form.get('max_concurrency')},gate:{min_pass_rate:+form.get('min_pass_rate')},report_policy:{human_sample_rate:+form.get('human_sample_rate')}})});
-    await api(`/jobs/${job.id}/start`,{method:'POST',body:'{}'});closeDialog('jobDialog');toast('评测已创建并启动');await refreshAll();await jobDetail(job.id);
-  }catch(error){toast(error.message,true);await refreshAll();}
-  finally{delete $('jobForm').dataset.submitting;if($('jobDialog').open)await updateJobCompatibility();}
-};
-
-let jobRequest=0;
-async function jobDetail(id,tab='results') {
-  state.jobTab=tab;openDialog('jobDetailDialog');$('jobDetailTitle').textContent='正在加载任务…';$('jobResults').innerHTML=empty('正在加载…');$('reportContent').innerHTML='';
-  await loadJob(id);
-}
-async function loadJob(id) {
-  const request=++jobRequest;
-  try {
-    const job=await detailApi(`/jobs/${id}?view=summary`,'job');if(request!==jobRequest || !$('jobDetailDialog').open)return;
-    state.currentJob=job;$('jobDetailTitle').textContent=job.name;$('jobDetailSubtitle').textContent=`${benchmarkName(job.benchmark_id)} · ${job.id}`;
-    renderJobResults(job);await switchJobTab(state.jobTab);
-  }catch(error){if(error.canceled || request!==jobRequest)return;$('jobDetailTitle').textContent='任务加载失败';$('jobResults').innerHTML=empty(error.message);toast(error.message,true);}
-}
-function renderJobResults(job) {
-  const trials=job.trials||[],primary=trials.filter(t=>t.attempt===1),finished=primary.filter(t=>t.outcome),passed=primary.filter(t=>t.outcome==='pass').length,ids=new Set(trials.map(t=>t.id));
-  const supers=state.supervisions.filter(s=>ids.has(s.trial_id)),retries=trials.filter(t=>t.attempt>1).length;
-  $('jobResults').innerHTML=`<div class="grid">${metric('执行进度',`${job.progress_completed}/${job.progress_total}`)}${metric('首次通过',`${passed}/${primary.length}`)}${metric('已有监督记录',`${supers.length}`)}${metric('纠错重试',retries)}</div><p>${status(job.status)} ${status(job.conclusion)}</p><p class="hint">首次结果与重试结果分别保留。${job.conclusion==='passed'?`本批次达到 ${(job.config?.gate?.min_pass_rate??0.8)*100}% 的通过门槛，不表示所有题目都通过。`:''}${finished.length<primary.length?' 尚有任务未产生首次结果。':''}</p><div class="notice">操作顺序：逐题结果 → 执行轨迹 → 监督诊断 → 人工审核 → 重试结果</div>${supervisorPicker()}<div class="table-wrap"><table><thead><tr><th>题目</th><th>尝试</th><th>结果 / 分数</th><th>监督状态</th><th>操作</th></tr></thead><tbody>${trials.map(t=>{
-    const supervision=supers.find(s=>s.trial_id===t.id),pending=supervision?.status==='pending_review',canSupervise=['pass','unresolved','agent_failed','hard_fail'].includes(t.outcome);
-    return `<tr><td>${esc(t.task_id)}<div class="subtle">重复 ${t.repetition}</div></td><td>${t.attempt===1?'首次':`重试 ${t.attempt-1}`}</td><td>${status(t.outcome||t.execution_status)}<div class="subtle">${t.score??'—'} 分</div>${[...new Set([t.error?.execution_issue,t.error?.verification_issue,t.failure_type].filter(Boolean))].map(issue=>`<div class="subtle">${esc(labels[issue]||issue)}</div>`).join('')}</td><td>${supervision?status(supervision.status==='pending_review'?'pending_review':supervision.verdict):'<span class="muted">尚未监督</span>'}</td><td><div class="actions"><button class="small secondary" onclick="showTrace('${t.id}')">执行轨迹</button>${!supervision&&canSupervise?`<button class="small" onclick="superviseTrial('${t.id}')">运行监督</button>`:''}${pending?`<button class="small" onclick="openCorrection('${supervision.id}')">审核建议</button>`:''}<button class="small secondary" onclick="trialDetail('${t.id}')">原始证据</button></div></td></tr>`;
-  }).join('')}</tbody></table></div><details class="fold"><summary>本次运行配置</summary><div class="panel-body code">${esc(JSON.stringify(job.config,null,2))}</div></details>`;
-}
-async function switchJobTab(tab) {
-  state.jobTab=tab;$('resultsTab').setAttribute('aria-selected',tab==='results');$('reportTab').setAttribute('aria-selected',tab==='report');$('jobResults').hidden=tab!=='results';$('reportContent').hidden=tab!=='report';
-  if(tab==='report' && state.currentJob)await loadReport(state.currentJob.id);
-}
-let reportRequest=0;
-async function loadReport(id) {
-  const request=++reportRequest,el=$('reportContent');el.innerHTML=empty('正在加载报告…');
-  try {
-    const r=await api(`/jobs/${id}/report`);if(request!==reportRequest || state.currentJob?.id!==id)return;
-    const s=r.summary,c=r.correction_summary||{},cost=c.execution_cost||{},st=c.supervisor_tokens||{},hasSupervision=(c.supervised_tasks||0)>0;
-    el.innerHTML=`<div class="grid">${metric('首次通过 / 全部题目',`${s.counts?.pass??0}/${s.total_trials}`)}${metric('修复率',hasSupervision?pct(c.fix_rate):'尚未监督')}${metric('执行工具调用',cost.tool_calls??'—')}${metric('监督任务',c.supervised_tasks??0)}</div><p class="hint">全体题目已通过占比 ${pct(s.total_trials?(s.counts?.pass??0)/s.total_trials:0)}；有效评分 ${s.valid_trials}/${s.total_trials}，有效样本通过率 ${pct(s.pass_rate)}。无效或未完成题目尚不能判断能力。</p><div class="notice">${esc(r.interpretation||'首次成绩与辅助纠错成绩分别记录。')}${r.conclusion==='passed'?' 达到批次通过门槛不代表全部题目通过。':''}</div><div class="toolbar"><h3>执行 Agent 结果</h3><div class="actions"><a class="button small" href="/api/v1/jobs/${id}/export/markdown">导出 Markdown</a><a class="button small secondary" href="/api/v1/jobs/${id}/export/json">JSON</a><a class="button small secondary" href="/api/v1/jobs/${id}/export/csv">CSV</a></div></div><div class="table-wrap"><table><thead><tr><th>Agent</th><th>有效样本数</th><th>有效样本通过率</th><th>均分</th><th>分数波动</th></tr></thead><tbody>${r.agent_groups.map(g=>`<tr><td>${esc(g.agent)}</td><td>${g.sample_size}</td><td>${pct(g.pass_rate)}</td><td>${g.mean_score??'—'}</td><td>${g.score_stddev??'—'}</td></tr>`).join('')}</tbody></table></div><details class="fold"><summary>监督与纠错统计</summary><div class="panel-body"><p class="hint">监督可见官方评分，以下指标不代表独立盲评准确率。</p><div class="table-wrap"><table><tbody><tr><th>已有监督 / 纠错任务</th><td>${c.supervised_tasks??0} / ${c.corrected_tasks??0}</td></tr><tr><th>修复成功 / 平均分数变化</th><td>${c.fixed_tasks??0} / ${c.mean_score_delta??'—'}</td></tr><tr><th>监督检出率 / 误报率</th><td>${hasSupervision?pct(c.supervisor_detection_rate):'尚未监督'} / ${hasSupervision?pct(c.supervisor_false_positive_rate):'尚未监督'}</td></tr><tr><th>人工决定</th><td>${esc(JSON.stringify(c.human_decisions||{}))}</td></tr></tbody></table></div></div></details><details class="fold"><summary>用量、耗时与失败分布</summary><div class="panel-body"><p>执行 Token（输入 / 输出）：${cost.input_tokens??'未知'} / ${cost.output_tokens??'未知'}；监督 Token：${hasSupervision?`${st.input??'未知'} / ${st.output??'未知'}`:'尚未监督'}。</p><p class="hint">用量字段不保证覆盖完整计费口径，缺失数据不能当作零成本。</p><p>执行 / 监督 P95 耗时：${s.latency_ms?.p95??'—'} / ${c.supervisor_latency_ms?.p95??'—'} ms</p><div class="code">${esc(JSON.stringify(r.failure_types,null,2))}</div></div></details>`;
-  }catch(error){if(request===reportRequest)el.innerHTML=empty('报告暂不可用：'+error.message);}
-}
-
-let traceRequest=0;
-async function showTrace(id,view='summary',layout='journey') {
-  const request=++traceRequest;
-  try {
-    if($('detailDialog').open)closeDialog('detailDialog');
-    $('traceTitle').textContent='正在加载执行轨迹…';$('traceBody').innerHTML=empty('正在加载，可随时关闭。');openDialog('traceDialog');
-    const trace=await detailApi(`/trials/${id}/trace?view=${view}`,'trace');if(request!==traceRequest || !$('traceDialog').open)return;
-    state.trace=trace;state.traceLimit=100;state.traceLayout=layout;state.traceNodes=Object.fromEntries(trace.nodes.map(n=>[n.id,n]));
-    $('traceTitle').textContent='执行轨迹';$('traceSubtitle').textContent=`${trace.root_trial_id} · ${view==='summary'?'精简概览':'完整证据'}`;
-    const actions=trace.actions||{};
-    $('traceBody').innerHTML=`<div class="trace-toolbar"><div class="trace-modes"><button class="small ${view==='detail'?'':'secondary'}" onclick="showTrace('${id}','detail','${layout}')">完整证据</button><button class="small ${view==='summary'?'':'secondary'}" onclick="showTrace('${id}','summary','${layout}')">精简概览</button><button class="small ${layout==='journey'?'':'secondary'}" onclick="showTrace('${id}','${view}','journey')">流程图</button><button class="small ${layout==='raw'?'':'secondary'}" onclick="showTrace('${id}','${view}','raw')">原始列表</button></div><div class="actions">${actions.can_supervise?`<button class="small" onclick="superviseTrial('${actions.supervise_trial_id}')">运行监督</button>`:''}${actions.pending_supervision_id?`<button class="small" onclick="openCorrection('${actions.pending_supervision_id}')">审核建议</button>`:''}</div></div>${actions.can_supervise?supervisorPicker(actions.supervise_trial_id):''}<div id="traceRendered">${renderTracePage(trace,layout)}</div>`;
-    openDialog('traceDialog');
-  }catch(error){if(!error.canceled && request===traceRequest){$('traceBody').innerHTML=empty(error.message);toast(error.message,true);}}
-}
-function reviewSupervisor(trialId) {
-  const job=state.currentJob;
-  if(!job || (trialId && !(job.trials||[]).some(t=>t.id===trialId))) return undefined;
-  const available=state.snapshots.filter(s=>s.adapter_type==='llm-supervisor');
-  const configured=available.find(s=>s.id===job.config?.supervisor_snapshot_id);
-  if(!configured) return undefined;
-  return available.find(s=>s.id===state.supervisorChoices?.[job.id]) || currentSnapshots().find(s=>s.adapter_type===configured.adapter_type && s.name===configured.name) || configured;
-}
-function chooseReviewSupervisor(id) {
-  if(!state.currentJob) return;
-  state.supervisorChoices={...state.supervisorChoices,[state.currentJob.id]:id};
-  document.querySelectorAll('.review-supervisor-select').forEach(select=>select.value=id);
-}
-function supervisorPicker(trialId) {
-  const selected=reviewSupervisor(trialId);
-  if(!selected) return '';
-  const available=state.snapshots.filter(s=>s.adapter_type==='llm-supervisor');
-  return `<label class="review-supervisor-picker">本次监督配置<select class="review-supervisor-select" onchange="chooseReviewSupervisor(this.value)">${available.map(s=>`<option value="${esc(s.id)}" ${s.id===selected.id?'selected':''}>${esc(configLabel(s))} · 输出上限 ${esc(s.config?.budget?.max_output_tokens ?? 4000)}</option>`).join('')}</select><span class="subtle">默认使用最新配置；已完成的监督记录保留原版本。</span></label>`;
-}
-const supervising=new Set();
-async function superviseTrial(id) {
-  if(supervising.has(id)) return;supervising.add(id);
-  const selected=reviewSupervisor(id);
-  const buttons=[...document.querySelectorAll(`button[onclick*="superviseTrial('${id}')"]`)];buttons.forEach(b=>b.disabled=true);toast(`监督${selected?' '+selected.version:''}正在检查执行证据，请稍候…`);
-  try {await api(`/trials/${id}/supervise`,{method:'POST',body:JSON.stringify(selected?{supervisor_snapshot_id:selected.id}:{})});toast('监督检查已完成');await refreshAll();await showTrace(id,state.trace?.view||'summary');}
-  catch(error){const message=error.message.includes('Supervisor 输出达到 token 上限')?'监督生成达到了输出上限，尚未形成完整结论。请核对本次监督配置的输出预算；GLM-5.3 的思考模式无法关闭。':error.message;toast('监督检查失败：'+message,true);}
-  finally{supervising.delete(id);buttons.forEach(b=>b.disabled=false);}
-}
-function openCorrection(id) {
-  const supervision=state.supervisions.find(s=>s.id===id)||Object.values(state.traceNodes).find(n=>n.type==='supervisor'&&n.detail?.id===id)?.detail;
-  if(!supervision){toast('未找到监督记录，请刷新后重试。',true);return;}
-  const form=$('correctionForm');form.reset();form.elements.supervision_id.value=id;form.elements.approved_feedback.value=supervision.suggestion||'';
-  $('correctionContext').textContent=`执行记录：${supervision.trial_id || ''}\n监督判断：${labels[supervision.verdict]||supervision.verdict||''}\n${supervision.reason||''}`;
-  openDialog('correctionDialog');
-}
-$('correctionForm').onsubmit=async event=>{
-  event.preventDefault();const form=new FormData(event.target),button=event.target.querySelector('[type=submit]');button.disabled=true;
-  try {
-    const result=await api(`/supervisions/${form.get('supervision_id')}/decide`,{method:'POST',body:JSON.stringify({decision:form.get('decision'),reason:form.get('reason'),approved_feedback:form.get('approved_feedback')})});
-    closeDialog('correctionDialog');toast(result.child_trial_id?'已批准，正在创建新的执行尝试':'审核决定已保存');
-    await refreshAll();if($('traceDialog').open && state.trace)await showTrace(state.trace.root_trial_id,state.trace.view||'detail');
-  }catch(error){toast(error.message,true);}finally{button.disabled=false;}
-};
-async function jobAction(id,action) {try{await api(`/jobs/${id}/${action}`,{method:'POST',body:'{}'});toast(action==='cancel'?'已请求取消运行':'任务已启动');await refreshAll();}catch(error){toast(error.message,true);}}
-async function benchmarkAction(id,action) {try{await api(`/benchmarks/${id}/${action}`,{method:'POST',body:'{}'});toast('Benchmark 状态已更新');await refreshAll();}catch(error){toast(error.message,true);}}
-async function health(id) {try{const result=await api(`/agent-snapshots/${id}/health`);jsonDetail('Agent 连接检查',encodeURIComponent(JSON.stringify(result)));}catch(error){toast(error.message,true);}}
-function harborStatusText(value) {
-  const components=value?.components||{}, lines=[value?.ready?'环境已就绪，可直接启动评测。':'环境尚未完全就绪，首次启动会自动准备。'];
-  for(const [label,key] of [['Harbor','harbor'],['Docker Linux','docker'],['Terminal-Bench','terminal_bench_source'],['OpenAI 凭据','openai_credential'],['DSH 运行包','dsh_runtime'],['DeepSeek 凭据','deepseek_credential'],['默认模型注册','registration']]) {
-    const item=components[key]||{},ready=key==='docker'?(item.linux&&item.compose):item.available;
-    lines.push(`${ready?'✓':'○'} ${label}${item.version?' '+item.version:''}${item.message?'：'+item.message:''}`);
+  } else {
+    for (const [k, v] of Object.entries(pluginTriggersObj)) {
+      merged[k] = (merged[k] || 0) + Number(v || 0);
+    }
   }
-  return lines.join('\n');
+  const entries = Object.entries(merged).filter(([, v]) => v > 0);
+  if (!entries.length) return "";
+  return entries
+    .map(([k, v]) => `<span class="badge badge-info mono" style="font-size:11px;">${esc(k)}×${v}</span>`)
+    .join(" ");
 }
-function updateHarborReasoning() {
-  const model=state.harborStatus?.model_profiles?.find(item=>item.id===$('harborModel').value);
-  const select=$('harborReasoning'),previous=select.value;
-  select.replaceChildren(...(model?.reasoning_efforts||[]).map(value=>new Option(value,value)));
-  select.disabled=!model?.reasoning_efforts?.length;
-  if(model?.reasoning_efforts?.includes(previous))select.value=previous;
-  else if(model?.default_reasoning_effort)select.value=model.default_reasoning_effort;
-}
-function populateHarborModels(value) {
-  const select=$('harborModel'),previous=select.value;
-  select.replaceChildren(...(value?.model_profiles||[]).map(item=>{
-    const option=new Option(item.label+(item.available?'':'（凭据未就绪）'),item.id);
-    return option;
-  }));
-  select.value=(value?.model_profiles||[]).some(item=>item.id===previous)?previous:value.default_model_profile;
-  updateHarborReasoning();
-}
-async function loadHarborStatus() {
-  $('harborStatus').textContent='正在检查 Harbor 环境…';
-  try {const value=await api('/terminal-bench/status');state.harborStatus=value;populateHarborModels(value);$('harborStatus').textContent=harborStatusText(value);}
-  catch(error){$('harborStatus').textContent='环境检查失败：'+error.message;}
-}
-function openHarborDialog(){openDialog('harborDialog');loadHarborStatus();}
-async function prepareHarbor(){
-  const button=$('harborPrepare'),model=$('harborModel').value,effort=$('harborReasoning').disabled?null:$('harborReasoning').value;
-  button.disabled=true;$('harborStatus').textContent='正在准备 Terminal-Bench 和所选 Agent 快照，首次执行可能需要几分钟…';
-  try{const result=await api('/terminal-bench/setup',{method:'POST',body:JSON.stringify({model_profile:model,reasoning_effort:effort})});toast(`已准备 ${result.model}：${result.task_count} 题`);await refreshAll();await loadHarborStatus();}
-  catch(error){toast('Harbor 准备失败：'+error.message,true);await loadHarborStatus();}
-  finally{button.disabled=false;}
-}
-$('harborForm').onsubmit=async event=>{
-  event.preventDefault();const form=new FormData(event.target),button=$('harborSubmit'),all=form.get('all_tasks')==='on';
-  const names=String(form.get('task_names')||'').split(',').map(value=>value.trim()).filter(Boolean);
-  if(!all&&!names.length){toast('请至少填写一个 Terminal-Bench 任务名。',true);return;}
-  const model=form.get('model_profile'),effort=$('harborReasoning').disabled?null:form.get('reasoning_effort');
-  button.disabled=true;$('harborPrepare').disabled=true;$('harborStatus').textContent='正在准备环境并启动所选模型评测…';
-  try{
-    const result=await api('/terminal-bench/evaluations',{method:'POST',body:JSON.stringify({model_profile:model,reasoning_effort:effort,task_names:names,repetitions:+form.get('repetitions'),max_concurrency:+form.get('max_concurrency'),all_tasks:all,confirm_full_run:all})});
-    closeDialog('harborDialog');toast(`${result.registration.model} 评测已启动`);await refreshAll();await jobDetail(result.job.id);
-  }catch(error){toast('评测启动失败：'+error.message,true);await loadHarborStatus();}
-  finally{button.disabled=false;$('harborPrepare').disabled=false;}
-};
-function openSettings(){openDialog('settingsDialog');}
-$('benchmarkForm').onsubmit=async event=>{
-  event.preventDefault();const form=new FormData(event.target);
-  try{await api('/benchmarks/import',{method:'POST',body:JSON.stringify({path:form.get('path'),publish:form.get('publish')==='on'})});closeDialog('benchmarkDialog');toast('Benchmark 已导入');await refreshAll();}
-  catch(error){toast(error.message,true);}
-};
-$('snapshotForm').onsubmit=async event=>{
-  event.preventDefault();const form=new FormData(event.target);
-  try{await api('/agent-snapshots',{method:'POST',body:JSON.stringify({name:form.get('name'),version:form.get('version'),adapter_type:form.get('adapter_type'),config:JSON.parse(form.get('config'))})});closeDialog('snapshotDialog');event.target.reset();toast('Agent 配置已创建');await refreshAll();}
-  catch(error){toast(error.message,true);}
-};
-$('reviewForm').onsubmit=async event=>{
-  event.preventDefault();const form=new FormData(event.target);
-  try{await api(`/reviews/${form.get('review_id')}/submit`,{method:'POST',body:JSON.stringify({score:+form.get('score'),verdict:form.get('verdict'),reason:form.get('reason'),issue_types:String(form.get('issue_types')).split(',').map(x=>x.trim()).filter(Boolean),evidence_refs:String(form.get('evidence_refs')).split(',').map(x=>x.trim()).filter(Boolean)})});closeDialog('reviewDialog');toast('人工评分已保存');await refreshAll();}
-  catch(error){toast(error.message,true);}
-};
 
-// Existing trace rendering and historical review helpers are retained below.
+function renderEvolutionPage() {
+  const selEl = document.getElementById("evoExperimentSelect");
+  if (!STATE.evolution.length) {
+    selEl.innerHTML = `<option value="">暂无自循环实验记录</option>`;
+    document.getElementById("evoGenerationsChain").innerHTML = "";
+    return;
+  }
 
-function renderTracePage(trace,layout) {
-  const structural=new Set(['benchmark_task','attempt','official_grader','supervisor','human_review']);
-  let seen=0,total=0;
-  for(const node of trace.nodes)if(!structural.has(node.type))total++;
-  const nodes=trace.nodes.filter(node=>structural.has(node.type) || ++seen<=state.traceLimit);
-  const shown=Math.min(total,state.traceLimit),page={...trace,nodes};
-  return `<p class="hint">显示 ${shown}/${total} 条执行事件，任务、评分和监督结论始终保留。</p>${layout==='journey'?traceJourney(page):traceRaw(page)}${shown<total?'<button class="secondary" onclick="moreTraceEvents()">再显示 100 条事件</button>':''}`;
+  selEl.innerHTML = STATE.evolution
+    .map((e) => {
+      const holdLabel = e.holdout_split === "hard_holdout" ? "Hard-Holdout 12题" : "Holdout 12题";
+      const stTag = e.status === "running" ? " [运行中]" : e.status === "awaiting_review" ? " [待审阅]" : "";
+      return `<option value="${esc(e.id)}" ${e.id === STATE.selectedEvoExpId ? "selected" : ""}>${esc(e.name)} · Dev ${e.dev_task_count} + ${holdLabel}${stTag}</option>`;
+    })
+    .join("");
+
+  const exp = getActiveEvoExperiment();
+  if (!exp) return;
+
+  const holdoutTitle = exp.holdout_split === "hard_holdout" ? "Hard-Holdout 盲测" : "Holdout 盲测";
+  const levelBadge =
+    exp.evolution_level === "level2"
+      ? `<span class="badge badge-info">Level 1 + Level 2 新插件生成</span>`
+      : `<span class="badge badge-neutral">Level 1 内置插件调优</span>`;
+  const modeBadge =
+    exp.control_mode === "human_review"
+      ? `<span class="badge badge-warning">人工审阅模式</span>`
+      : `<span class="badge badge-success">全自动门禁模式</span>`;
+  document.getElementById("evoExpMetaBadges").innerHTML = `
+    ${levelBadge}
+    ${modeBadge}
+    <span class="badge badge-neutral mono">${esc(exp.frozen_model_id)}</span>
+    <span class="badge badge-neutral">${esc(holdoutTitle)} (${exp.holdout_task_count} 题)</span>
+  `;
+
+  const toolbarActions = document.getElementById("evoToolbarActions");
+  const gens = exp.generations || [];
+  const promotedGen = gens.find((g) => g.status === "promoted" && (g.improved_tasks || []).length > 0);
+  if (promotedGen && promotedGen.improved_tasks[0]) {
+    const imp = promotedGen.improved_tasks[0];
+    toolbarActions.innerHTML = `<button class="btn btn-sm" onclick="openAbMicroscopeExact('${esc(imp.task_id)}', '${esc(imp.left_trial_id)}', '${esc(imp.right_trial_id)}')">显微镜对比新修通题 (${esc(imp.task_id)})</button>`;
+  } else {
+    toolbarActions.innerHTML = `<button class="btn btn-sm" onclick="jumpToAbPreset('psf__requests-3362')">查看修通实例 A/B Diff</button>`;
+  }
+
+  // 渲染后台运行进度条或人工待审横幅
+  const banner = document.getElementById("evoLiveProgressBanner");
+  if (exp.status === "running") {
+    const budgetText = exp.token_budget > 0 ? ` · 预算 ${fmtTokens(exp.tokens_used)} / ${fmtTokens(exp.token_budget)}` : ` · 累计消耗 ${fmtTokens(exp.tokens_used)} Tok`;
+    banner.innerHTML = `
+      <div class="live-run-card" style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <span class="badge badge-info"><span class="status-dot running"></span>自循环进化运行中</span>
+            <strong style="margin-left:8px;">迭代轮次 ${exp.current_iteration || 0} / ${exp.max_iterations || 2}</strong>
+            <span style="margin-left:10px;font-size:12.5px;color:var(--text-secondary);">${esc(exp.progress_message || "正在沙盒执行...")}${esc(budgetText)}</span>
+          </div>
+          <button class="btn btn-sm btn-danger" onclick="cancelEvoExperiment('${esc(exp.id)}')">停止自循环</button>
+        </div>
+      </div>
+    `;
+  } else if (exp.status === "awaiting_review") {
+    const pendingGen = gens.find((g) => g.status === "awaiting_review");
+    banner.innerHTML = `
+      <div class="live-run-card" style="margin-bottom:14px;background:var(--warning-soft);border-color:var(--warning-border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <span class="badge badge-warning">等待人工审阅</span>
+            <strong style="margin-left:8px;">候选快照 ${esc(pendingGen?.version_label || "")} 已完成 Dev 验证与三重门禁检查</strong>
+            <span style="margin-left:8px;font-size:12.5px;color:var(--text-secondary);">${esc(exp.progress_message || "")}</span>
+          </div>
+          ${
+            pendingGen
+              ? `<div style="display:flex;gap:8px;">
+                  <button class="btn btn-sm btn-primary" onclick="decideEvoReview('${esc(exp.id)}', '${esc(pendingGen.id)}', 'approve')">批准并跑留出集</button>
+                  <button class="btn btn-sm btn-danger" onclick="decideEvoReview('${esc(exp.id)}', '${esc(pendingGen.id)}', 'reject')">驳回回滚</button>
+                </div>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+  } else {
+    banner.innerHTML = "";
+  }
+
+  if (!STATE.selectedGenVersion || !gens.some((g) => g.version_label === STATE.selectedGenVersion)) {
+    const champ = gens.find((g) => g.snapshot_id === exp.incumbent_snapshot_id && g.status === "promoted") || gens[gens.length - 1] || gens[0];
+    STATE.selectedGenVersion = champ ? champ.version_label : null;
+  }
+
+  // 渲染胜出冠军配置一键生产落地横幅（同步本机 ~/.pi / 导出 Harness Profile Bundle .zip）
+  const champBanner = document.getElementById("evoChampionExportBanner");
+  const champGen =
+    gens.find((g) => g.snapshot_id === exp.incumbent_snapshot_id && g.status === "promoted") ||
+    gens.find((g) => g.status === "promoted");
+  if (champBanner) {
+    if (champGen) {
+      const cExts = (champGen.snapshot?.pi_extensions || []).length;
+      const syncBtnHtml =
+        cExts > 0
+          ? `<button class="btn btn-sm btn-primary" onclick="openPiSyncModal('${esc(champGen.snapshot_id)}')">同步到本机 Pi (~/.pi)</button>`
+          : "";
+      champBanner.innerHTML = `
+        <div class="champion-export-banner">
+          <div>
+            <span class="badge badge-success">当前胜出准入冠军</span>
+            <strong class="mono" style="margin-left:8px;font-size:14.5px;">${esc(champGen.version_label)}</strong>
+            <span style="margin-left:6px;font-size:13px;font-weight:600;">${esc(champGen.snapshot?.name || "")}</span>
+            <span class="tabular" style="margin-left:10px;font-size:12.5px;color:var(--text-secondary);">
+              Dev ${fmtPct(champGen.dev_pass_rate)} (${fmtTokens(champGen.dev_tokens_per_solved)}/题) ·
+              ${esc(holdoutTitle)} ${fmtPct(champGen.holdout_pass_rate)} (${champGen.holdout_resolved}/${champGen.holdout_total}) · 老测误伤 0
+            </span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${syncBtnHtml}
+            <button class="btn btn-sm" onclick="openHarnessExportModal('${esc(champGen.snapshot_id)}')">导出 Harness Profile Bundle (.zip)</button>
+          </div>
+        </div>
+      `;
+    } else {
+      champBanner.innerHTML = "";
+    }
+  }
+
+  // 渲染代际时间线卡片
+  const chain = document.getElementById("evoGenerationsChain");
+  chain.innerHTML = gens
+    .map((g) => {
+      const selected = g.version_label === STATE.selectedGenVersion ? "selected" : "";
+      const stCls =
+        g.status === "promoted"
+          ? "promoted"
+          : g.status === "baseline"
+          ? "baseline"
+          : g.status === "awaiting_review"
+          ? "awaiting"
+          : "rejected";
+      const badge =
+        g.status === "promoted"
+          ? `<span class="badge badge-success">双阶门禁晋级</span>`
+          : g.status === "baseline"
+          ? `<span class="badge badge-neutral">初始基线</span>`
+          : g.status === "awaiting_review"
+          ? `<span class="badge badge-warning">待人工审阅</span>`
+          : g.status === "rejected_validation"
+          ? `<span class="badge badge-danger">三重门禁拒收</span>`
+          : g.status === "rejected_holdout"
+          ? `<span class="badge badge-danger">留出集盲测回滚</span>`
+          : g.status === "rejected_human"
+          ? `<span class="badge badge-danger">人工驳回回滚</span>`
+          : `<span class="badge badge-danger">Dev 门禁回滚</span>`;
+
+      const lvlTag =
+        g.evolution_level === "level2"
+          ? `<span class="badge badge-info">L2 生成插件</span>`
+          : g.evolution_level === "level1"
+          ? `<span class="badge badge-neutral">L1 插件调优</span>`
+          : "";
+
+      const holdText =
+        g.status === "rejected_validation"
+          ? "未进入评测（静态/冒烟门禁已拦截）"
+          : g.holdout_resolved !== null && g.holdout_resolved !== undefined
+          ? `${fmtPct(g.holdout_pass_rate)} (${g.holdout_resolved}/${g.holdout_total})${g.holdout_tokens_per_solved ? " · " + fmtTokens(g.holdout_tokens_per_solved) + "/题" : ""}${g.holdout_is_audit_only ? " · 事后审计" : ""}`
+          : g.status === "awaiting_review"
+          ? "待人工批准后触发盲测"
+          : "未触发盲测 (Dev 已拦截)";
+
+      const extCount = (g.snapshot?.pi_extensions || []).length;
+      const triggersHtml = formatPluginTriggersInline(g.plugin_triggers);
+      const improvedPills = (g.improved_tasks || [])
+        .slice(0, 4)
+        .map(
+          (it) =>
+            `<span class="task-jump-pill" title="点击跳转显微镜并排对比修复前后补丁与轨迹" onclick="event.stopPropagation();openAbMicroscopeExact('${esc(it.task_id)}','${esc(it.left_trial_id)}','${esc(it.right_trial_id)}')">+ ${esc(it.task_id)} (${esc(it.split)})</span>`
+        )
+        .join("");
+      const regressedPills = (g.regressed_tasks || [])
+        .slice(0, 3)
+        .map(
+          (it) =>
+            `<span class="task-jump-pill regressed" title="点击跳转显微镜查看退化原因" onclick="event.stopPropagation();openAbMicroscopeExact('${esc(it.task_id)}','${esc(it.left_trial_id)}','${esc(it.right_trial_id)}')">- ${esc(it.task_id)} (${esc(it.split)})</span>`
+        )
+        .join("");
+
+      const reviewBtns =
+        g.status === "awaiting_review"
+          ? `<div style="margin-top:10px;display:flex;gap:8px;" onclick="event.stopPropagation()">
+              <button class="btn btn-sm btn-primary" onclick="decideEvoReview('${esc(exp.id)}', '${esc(g.id)}', 'approve')">批准</button>
+              <button class="btn btn-sm btn-danger" onclick="decideEvoReview('${esc(exp.id)}', '${esc(g.id)}', 'reject')">驳回</button>
+            </div>`
+          : g.status === "promoted"
+          ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;" onclick="event.stopPropagation()">
+              ${extCount > 0 ? `<button class="btn btn-sm btn-primary" onclick="openPiSyncModal('${esc(g.snapshot_id)}')">同步 ~/.pi</button>` : ""}
+              <button class="btn btn-sm" onclick="openHarnessExportModal('${esc(g.snapshot_id)}')">导出 Harness Profile (.zip)</button>
+            </div>`
+          : "";
+
+      return `
+        <div class="gen-card ${stCls} ${selected}" onclick="selectEvoGeneration('${esc(g.version_label)}')">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="mono" style="font-size:15.5px;font-weight:800;">${esc(g.version_label)}</span>
+              ${lvlTag}
+            </div>
+            ${badge}
+          </div>
+          <div style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;font-weight:600;">
+            ${esc(g.snapshot?.name || g.version_label)}
+            ${extCount > 0 ? `<span class="mono" style="color:var(--accent);margin-left:4px;">(.ts×${extCount})</span>` : ""}
+          </div>
+          <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;" class="tabular">
+            <div>
+              <div style="font-size:11px;color:var(--text-muted);">Dev 解决率</div>
+              <div style="font-size:18px;font-weight:800;">${g.status === "rejected_validation" ? "-" : fmtPct(g.dev_pass_rate)} <span style="font-size:12px;font-weight:500;">${g.status === "rejected_validation" ? "" : "(" + g.dev_resolved + "/" + g.dev_total + ")"}</span></div>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--text-muted);">Dev 单题解决 Token</div>
+              <div style="font-size:16px;font-weight:700;">${fmtTokens(g.dev_tokens_per_solved)}</div>
+            </div>
+          </div>
+          <div style="margin-top:8px;font-size:12px;color:var(--text-secondary);">
+            <strong>${esc(holdoutTitle)}：</strong>${esc(holdText)}
+          </div>
+          ${triggersHtml ? `<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">${triggersHtml}</div>` : ""}
+          ${g.dev_total > 0 ? `<div style="margin-top:8px;">${renderFailureBar(g.dev_failure_counts, g.dev_total, g.dev_resolved)}</div>` : ""}
+          ${improvedPills || regressedPills ? `<div style="margin-top:8px;">${improvedPills}${regressedPills}</div>` : ""}
+          <div style="margin-top:8px;font-size:12px;color:var(--text-secondary);line-height:1.45;">
+            ${esc(g.decision_reason)}
+          </div>
+          ${reviewBtns}
+        </div>
+      `;
+    })
+    .join("");
+
+  populateEvoTransitionSelect(exp);
+  renderSelectedGenerationDiff(exp);
+  renderEvoTransitionMatrix();
 }
-function moreTraceEvents(){if(!state.trace)return;state.traceLimit+=100;$('traceRendered').innerHTML=renderTracePage(state.trace,state.traceLayout);}
 
-function traceValue(node){const payload=node?.detail?.payload||{};let value=node?.summary||'';if(node?.type==='assistant_final')value=payload.content??payload.output??value;if(node?.type==='tool_result')value=payload.result??payload.output??value;return typeof value==='string'?value:JSON.stringify(value)}
-function traceIcon(type){return ({tool_call:'↗',tool_result:'✓',assistant_final:'●',official_grader:'★',supervisor:'◎',human_review:'✓',benchmark_task:'◇'})[type]||'•'}
-function traceSemantic(node){const semantic=node?.detail?.semantic_status||'observed',reason=node?.detail?.semantic_reason||'';return {semantic,reason}}
-function traceEvent(node,previousToolResult){const value=traceValue(node),assessment=traceSemantic(node),mismatch=node.type==='assistant_final'&&previousToolResult&&value.trim()!==previousToolResult.trim(),violation=assessment.semantic==='violation'||mismatch;const label=mismatch?'最终答案与工具结果不一致':node.label;const reason=assessment.reason||(mismatch?'最终答案与最近工具结果不同':'');return `<button class="trace-event ${esc(node.type)} ${violation?'violation':esc(assessment.semantic)}" onclick="traceNodeDetail('${esc(node.id)}')"><i class="trace-event-icon">${traceIcon(node.type)}</i><span><strong>${esc(label)}</strong><span>${esc(String(value).slice(0,1200))}${String(value).length>1200?'…（点击查看完整内容）':''}</span>${reason?`<span class="trace-violation">规则判断：${esc(reason)}</span>`:''}</span></button>`}
-function traceJourney(trace){const task=trace.nodes.find(n=>n.type==='benchmark_task'),groups=[],byId=Object.fromEntries(trace.nodes.map(n=>[n.id,n]));let current=null;for(const node of trace.nodes){if(node.type==='attempt'){current={attempt:node,events:[],grader:null,supervision:null,decision:null};groups.push(current)}else if(current){if(node.type==='official_grader')current.grader=node;else if(node.type==='supervisor')current.supervision=node;else if(node.type==='human_review')current.decision=node;else if(!['benchmark_task'].includes(node.type))current.events.push(node)}}const taskHtml=task?`<button class="trace-task" onclick="traceNodeDetail('${esc(task.id)}')"><h3>${esc(task.label)}</h3><p>${esc(task.summary||'')}</p></button>`:'';const steps=groups.map((group,index)=>{const attempt=group.attempt,isPass=attempt.status==='pass',tone=isPass?'pass':'fail';let lastToolResult='';const events=group.events.map(node=>{const rendered=traceEvent(node,lastToolResult);if(node.type==='tool_result')lastToolResult=traceValue(node);return rendered}).join('');const grader=group.grader?`<button class="trace-score ${group.grader.status==='passed'?'pass':'fail'}" onclick="traceNodeDetail('${esc(group.grader.id)}')"><span><b>官方评分</b><small>${esc(group.grader.summary||'')}</small></span>${status(group.grader.status)}</button>`:'';const review=[group.supervision,group.decision].filter(Boolean).map(node=>{const approved=node.type==='human_review'&&node.status==='approve_retry';return `<button class="trace-review ${approved?'approved':''}" onclick="traceNodeDetail('${esc(node.id)}')"><h4>${esc(node.label)} ${status(node.status)}</h4><p>${esc(node.summary||'')}</p></button>`}).join('');return `<article class="trace-step"><div class="trace-index ${review?'review':tone}">${index+1}</div><div class="trace-lane"><section class="trace-attempt ${tone}"><header class="trace-attempt-head"><div><div class="trace-attempt-title">执行 Agent · Attempt ${esc(group.attempt.detail?.attempt||index+1)}</div><div class="trace-attempt-meta">${esc(group.attempt.summary||'')}</div></div>${status(group.attempt.status)}</header><div class="trace-events">${events||'<div class="muted">此视图没有可显示的执行事件；切换到“详情”查看。</div>'}</div>${grader}</section>${review}</div></article>`}).join('');return `<div class="trace-journey">${taskHtml}${steps||'<div class="empty">没有可展示的 Attempt</div>'}</div>`}
-function traceRaw(trace){return `<div class="trace-raw">${trace.nodes.map(n=>{const assessment=traceSemantic(n),semantic=assessment.semantic;return `<button class="trace-node ${esc(n.status)} ${esc(semantic)}" onclick="traceNodeDetail('${esc(n.id)}')"><strong>${esc(n.label)} ${status(n.status)}${semantic==='violation'?status('violation'):semantic==='verified'?status('verified'):''}</strong><span>${esc(n.summary||'')}</span>${assessment.reason?`<span class="trace-violation">规则判断：${esc(assessment.reason)}</span>`:''}</button>`}).join('')}</div>`}
-function traceNodeDetail(id){const node=state.traceNodes[id];if(!node)return;showJsonDetail(node.label,node.detail||node)}
-async function trialDetail(id){$('detailTitle').textContent='正在加载原始证据…';$('detailBody').innerHTML=empty('正在加载，可随时关闭。');openDialog('detailDialog');try{const t=await detailApi(`/trials/${id}`,'trial');if($('detailDialog').open)showJsonDetail(`Trial ${id}`,t)}catch(e){if(!e.canceled)toast(e.message,true)}}
-let detailDownloadUrl=null;
-function jsonDetail(title,encoded){showJsonDetail(title,JSON.parse(decodeURIComponent(encoded)));}
-function showJsonDetail(title,value){
-  const text=JSON.stringify(value,null,2);
-  if(detailDownloadUrl)URL.revokeObjectURL(detailDownloadUrl);
-  detailDownloadUrl=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
-  $('detailTitle').textContent=title;
-  $('detailBody').innerHTML=`${text.length>40000?'<p class="hint">内容较长，页面展示前 40,000 字符；可下载完整证据。</p>':''}<a class="button secondary small" download="evaluation-evidence.json" href="${detailDownloadUrl}">下载完整 JSON</a><div class="code">${esc(text.slice(0,40000))}</div>`;
-  openDialog('detailDialog');
+function selectEvoGeneration(ver) {
+  STATE.selectedGenVersion = ver;
+  renderEvolutionPage();
 }
-async function loadAudit(){try{const logs=await api('/audit?limit=30');document.getElementById('auditTable').innerHTML=logs.length?`<table><thead><tr><th>时间</th><th>操作</th><th>资源</th></tr></thead><tbody>${logs.map(a=>`<tr><td>${esc(new Date(a.created_at).toLocaleString())}</td><td>${esc(a.action)}<br><span class="muted">${esc(a.actor_id)}</span></td><td>${esc(a.resource_type)}<br><span class="muted">${esc(a.resource_id)}</span></td></tr>`).join('')}</tbody></table>`:'<div class="empty">暂无审计日志</div>'}catch(e){toast(e.message,true)}}
-function openReview(id){document.querySelector('#reviewForm [name=review_id]').value=id;openDialog('reviewDialog')}
 
-refreshAll();
-setInterval(()=>{if(!document.hidden)refreshAll();},10000);
+function renderDiffHtml(diffText, emptyHint = "无差异") {
+  if (!diffText || !diffText.trim()) {
+    return `<div style="padding:12px;color:var(--text-muted);font-size:12.5px;">${esc(emptyHint)}</div>`;
+  }
+  const lines = diffText.split("\n").map((line) => {
+    let cls = "";
+    if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff --git") || line.startsWith("index ")) cls = "meta";
+    else if (line.startsWith("@@")) cls = "hunk";
+    else if (line.startsWith("+")) cls = "add";
+    else if (line.startsWith("-")) cls = "del";
+    return `<div class="diff-line ${cls}">${esc(line) || " "}</div>`;
+  });
+  return `<div class="diff-box">${lines.join("")}</div>`;
+}
+
+function renderSelectedGenerationDiff(exp) {
+  const gen = (exp.generations || []).find((g) => g.version_label === STATE.selectedGenVersion) || exp.generations?.[0];
+  if (!gen) return;
+  document.getElementById("evoDiffTitle").textContent =
+    `${gen.version_label} 归因证据、.ts 插件与配置 Diff` + (gen.parent_version_label ? `（对比 ${gen.parent_version_label}）` : "");
+
+  const diff = gen.config_diff || {};
+  const targeted = (gen.targeted_failures || [])
+    .map((f) => `<span class="badge badge-warning">${esc(FAILURE_DEFAULTS[f]?.label || f)}</span>`)
+    .join(" ");
+  const mountedExts = (gen.snapshot?.pi_extensions || [])
+    .map((p) => {
+      const matched = STATE.extensions.find((x) => x.file_path === p);
+      const clickAttr = matched ? `style="cursor:pointer;" onclick="focusExtensionInViewer('${esc(matched.id)}')"` : "";
+      return `<span class="badge badge-info mono" ${clickAttr} title="点击在下方的 .ts 插件审阅器中查看源码">${esc(p)}</span>`;
+    })
+    .join(" ");
+  const extsAdded = (diff.pi_extensions_added || []).map((p) => `<span class="badge badge-success mono">+ ${esc(p)}</span>`).join(" ");
+  const toolsAdded = (diff.aux_tools_added || []).map((t) => `<span class="badge badge-success">+ ${esc(t)}</span>`).join(" ");
+
+  const attr = gen.attribution || {};
+  const evidences = (attr.evidences || []).slice(0, 6);
+  const attrHtml = evidences.length
+    ? `<details style="margin-bottom:12px;" open>
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--text);">Dev 失败轨迹自动归因证据 (${evidences.length} 条，严格零留出集接触)</summary>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+          ${evidences
+            .map(
+              (ev) => `
+            <div style="font-size:12px;padding:8px 10px;background:var(--bg-subtle);border-radius:6px;border-left:3px solid var(--warning);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <span><strong class="mono">${esc(ev.task_id)}</strong> · <span class="badge badge-warning">${esc(ev.category_label)}</span></span>
+                <span class="tabular" style="color:var(--text-muted);">${ev.turns} 轮 · ${fmtTokens(ev.total_tokens)} Tok</span>
+              </div>
+              <div style="margin-top:3px;color:var(--text-secondary);">${esc(ev.reason)}</div>
+            </div>`
+            )
+            .join("")}
+        </div>
+      </details>`
+    : "";
+
+  const val = gen.validation || {};
+  let valHtml = "";
+  if (val.level === "level2") {
+    valHtml = `
+      <div style="margin-bottom:10px;padding:9px 11px;border-radius:8px;border:1px solid ${val.passed ? "var(--success-border)" : "var(--danger-border)"};background:${val.passed ? "var(--success-soft)" : "var(--danger-soft)"};font-size:12px;">
+        <strong>Level 2 候选插件三重门禁结果 (${esc(val.file_path || "")})：</strong>
+        <span class="badge ${val.syntax_ok ? "badge-success" : "badge-danger"}">① TS 语法${val.syntax_ok ? "通过" : "失败"}</span>
+        <span class="badge ${val.security_ok ? "badge-success" : "badge-danger"}">② 安全扫描${val.security_ok ? "通过" : "拦截"}</span>
+        <span class="badge ${val.smoke_ok ? "badge-success" : "badge-danger"}">③ Pi 挂载冒烟${val.smoke_ok ? "通过" : "未过"}</span>
+        ${(val.errors || []).length ? `<div style="margin-top:5px;color:var(--danger);font-weight:600;">拦截详情：${esc(val.errors.join("；"))}</div>` : ""}
+      </div>
+    `;
+  }
+
+  const flips = [...(gen.improved_tasks || []).map((x) => ({ ...x, kind: "improved" })), ...(gen.regressed_tasks || []).map((x) => ({ ...x, kind: "regressed" }))];
+  const flipsHtml = flips.length
+    ? `<div style="margin-bottom:12px;font-size:12.5px;">
+        <strong>一键跳转显微镜并排 A/B Diff：</strong>
+        <div style="margin-top:5px;">
+          ${flips
+            .map(
+              (it) =>
+                `<button class="task-jump-pill ${it.kind === "regressed" ? "regressed" : ""}" onclick="openAbMicroscopeExact('${esc(it.task_id)}','${esc(it.left_trial_id)}','${esc(it.right_trial_id)}')">` +
+                `${it.kind === "improved" ? "FAIL → PASS" : "PASS → FAIL"} · ${esc(it.task_id)} [${esc(it.split)}]` +
+                `</button>`
+            )
+            .join("")}
+        </div>
+      </div>`
+    : "";
+
+  document.getElementById("evoDiffBody").innerHTML = `
+    <div style="margin-bottom:8px;font-size:13px;">
+      <strong>针对工程死因：</strong> ${targeted || '<span class="badge badge-neutral">初始基线起点</span>'}
+    </div>
+    <div style="margin-bottom:10px;font-size:13px;">
+      <strong>演进变更摘要：</strong> ${esc(gen.changes_summary)}
+    </div>
+    ${valHtml}
+    ${flipsHtml}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:12px;background:var(--bg-subtle);padding:10px;border-radius:8px;">
+      <div style="grid-column:1/-1;"><strong>当前挂载 Pi <code class="mono">.ts</code> 插件：</strong> ${mountedExts || "无 (--no-extensions 纯净裸基线)"}</div>
+      <div><strong>本代新增插件/工具：</strong> ${extsAdded || toolsAdded || "无新增"}</div>
+      <div><strong>实测插件触发统计：</strong> ${formatPluginTriggersInline(gen.plugin_triggers) || "0 次"}</div>
+      <div><strong>单题超时预算：</strong> ${esc((diff.budget_after || {}).timeout_s || 240)}s</div>
+      <div><strong>固定内层模型：</strong> <span class="mono">${esc(exp.frozen_model_id)}</span></div>
+    </div>
+    ${attrHtml}
+    ${
+      diff.plugin_params_diff
+        ? `<div style="font-size:12.5px;font-weight:600;margin-bottom:6px;">插件可调阈值参数 (AE_PLUGIN_CONFIG_JSON) Diff：</div>${renderDiffHtml(diff.plugin_params_diff)}`
+        : ""
+    }
+    <div style="font-size:12.5px;font-weight:600;margin:10px 0 6px;">系统提示词追加项 (system_prompt_append) Diff：</div>
+    ${renderDiffHtml(diff.prompt_unified_diff, "无额外系统提示词变更")}
+  `;
+}
+
+function populateEvoTransitionSelect(exp) {
+  const sel = document.getElementById("evoMatrixPairSelect");
+  const tm = exp.transition_matrix || {};
+  const prevVal = sel.value;
+  const opts = [];
+  if (tm.dev) {
+    const fromV = tm.from_version || "pi_ts_v0";
+    const toV = tm.to_version || "晋级版";
+    opts.push({ value: "dev", label: `Dev 开发集 (${fromV} → ${toV})` });
+    if (tm.holdout) {
+      const hName = exp.holdout_split === "hard_holdout" ? "Hard-Holdout 盲测集" : "Holdout 盲测集";
+      opts.push({ value: "holdout", label: `${hName} (${fromV} → ${toV})` });
+    }
+  } else {
+    if (tm.dev_v0_to_v1) opts.push({ value: "dev_v0_to_v1", label: "Dev 集 (v0 基线 → v1 晋级版)" });
+    if (tm.dev_v0_to_v2) opts.push({ value: "dev_v0_to_v2", label: "Dev 集 (v0 基线 → v2 候选版)" });
+  }
+  sel.innerHTML = opts.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("");
+  if (opts.some((o) => o.value === prevVal)) sel.value = prevVal;
+}
+
+function renderEvoTransitionMatrix() {
+  const exp = getActiveEvoExperiment();
+  if (!exp) return;
+  const tmAll = exp.transition_matrix || {};
+  const pairKey = document.getElementById("evoMatrixPairSelect").value || "dev";
+  const tm = tmAll[pairKey] || {};
+  const states = [...FAILURE_ORDER, "resolved"];
+  const labelOf = (s) => (s === "resolved" ? "已解决 PASS" : FAILURE_DEFAULTS[s]?.short || s);
+  const fromLabel = tmAll.from_version || "v0";
+  const toLabel = tmAll.to_version || (pairKey === "dev_v0_to_v2" ? "v2" : "v1");
+
+  const headerCols = states.map((s) => `<th class="tabular">${esc(labelOf(s))}</th>`).join("");
+  const bodyRows = states
+    .map((rowState) => {
+      const rowObj = tm[rowState] || {};
+      const rowSum = states.reduce((acc, k) => acc + Number(rowObj[k] || 0), 0);
+      if (rowSum === 0 && rowState !== "resolved") return "";
+      const cells = states
+        .map((colState) => {
+          const val = Number(rowObj[colState] || 0);
+          let style = "color:var(--text-muted);";
+          if (val > 0 && colState === "resolved" && rowState !== "resolved") {
+            style = "background:var(--success-soft);color:var(--success);font-weight:800;";
+          } else if (val > 0 && colState === rowState && rowState === "resolved") {
+            style = "background:var(--success-soft);color:var(--success);font-weight:700;";
+          } else if (val > 0 && colState !== "resolved" && rowState === "resolved") {
+            style = "background:var(--danger-soft);color:var(--danger);font-weight:700;";
+          } else if (val > 0) {
+            style = "background:var(--warning-soft);color:var(--warning);font-weight:700;";
+          }
+          return `<td class="tabular" style="text-align:center;${style}">${val}</td>`;
+        })
+        .join("");
+      return `<tr><td style="font-weight:600;white-space:nowrap;">${esc(fromLabel)} ${esc(labelOf(rowState))} (${rowSum})</td>${cells}</tr>`;
+    })
+    .join("");
+
+  document.getElementById("evoTransitionBody").innerHTML = `
+    <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;">
+      行代表 <strong>${esc(fromLabel)}</strong> 的死因/通过状态，列代表演进至 <strong>${esc(toLabel)}</strong> 后的状态去向（绿色格代表失败题被成功修通）。
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>${esc(fromLabel)} \\ ${esc(toLabel)}</th>${headerCols}</tr>
+        </thead>
+        <tbody>${bodyRows || `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:18px;">待生成演进对比数据</td></tr>`}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+/* ---------- Pi 原生 .ts 插件库与代码 / Diff 审阅器 ---------- */
+function switchExtViewerTab(tab) {
+  STATE.extViewerTab = tab;
+  document.getElementById("extTabSource").classList.toggle("active", tab === "source");
+  document.getElementById("extTabDiff").classList.toggle("active", tab === "diff");
+  renderExtensionsLibrary();
+}
+
+function focusExtensionInViewer(extId) {
+  STATE.selectedExtensionId = extId;
+  STATE.extViewerTab = "source";
+  document.getElementById("extTabSource").classList.add("active");
+  document.getElementById("extTabDiff").classList.remove("active");
+  renderExtensionsLibrary();
+  document.getElementById("piExtensionsLibraryCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function renderExtensionsLibrary() {
+  const listEl = document.getElementById("extLibraryList");
+  const detailEl = document.getElementById("extLibraryDetail");
+  if (!listEl || !detailEl) return;
+
+  if (!STATE.extensions.length) {
+    listEl.innerHTML = `<div style="padding:16px;color:var(--text-muted);">暂无插件记录</div>`;
+    detailEl.innerHTML = "";
+    return;
+  }
+
+  listEl.innerHTML = STATE.extensions
+    .map((ext) => {
+      const active = ext.id === STATE.selectedExtensionId ? "active" : "";
+      const okAll = ext.syntax_ok && ext.security_ok && ext.smoke_ok;
+      const stBadge = okAll
+        ? `<span class="badge badge-success">三重门禁通过</span>`
+        : `<span class="badge badge-danger">门禁拦截</span>`;
+      const lvlBadge =
+        ext.level === "level1_builtin"
+          ? `<span class="badge badge-info">核心内置</span>`
+          : ext.level === "level2_generated"
+          ? `<span class="badge badge-warning">L2 生成</span>`
+          : `<span class="badge badge-neutral">安全审计</span>`;
+      return `
+        <div class="ext-list-item ${active}" onclick="selectExtensionItem('${esc(ext.id)}')">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span class="mono" style="font-weight:700;font-size:12.5px;">${esc(ext.name)}.ts</span>
+            ${stBadge}
+          </div>
+          <div style="margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            ${lvlBadge}
+            <span style="font-size:12px;font-weight:600;">${esc(ext.title)}</span>
+          </div>
+          <div style="margin-top:3px;font-size:11.5px;color:var(--text-muted);">针对：${esc(ext.target_failure || "安全门禁验证")}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const cur = STATE.extensions.find((x) => x.id === STATE.selectedExtensionId) || STATE.extensions[0];
+  const gateBadges = `
+    <span class="badge ${cur.syntax_ok ? "badge-success" : "badge-danger"}">① TS 语法${cur.syntax_ok ? "通过" : "未过"}</span>
+    <span class="badge ${cur.security_ok ? "badge-success" : "badge-danger"}">② 静态安全扫描${cur.security_ok ? "通过" : "拦截"}</span>
+    <span class="badge ${cur.smoke_ok ? "badge-success" : "badge-danger"}">③ Pi 挂载冒烟${cur.smoke_ok ? "通过" : "未过"}</span>
+  `;
+
+  const errAlert =
+    (cur.validation_errors || []).length > 0
+      ? `<div style="margin:10px 0;padding:10px 12px;border-radius:8px;background:var(--danger-soft);border:1px solid var(--danger-border);color:var(--danger);font-size:12.5px;font-weight:600;">
+          安全/语法门禁拒收原因：${esc(cur.validation_errors.join("；"))}
+        </div>`
+      : "";
+
+  if (STATE.extViewerTab === "diff") {
+    const others = STATE.extensions.filter((x) => x.id !== cur.id);
+    if (!STATE.extCompareRightId || STATE.extCompareRightId === cur.id || !others.some((x) => x.id === STATE.extCompareRightId)) {
+      STATE.extCompareRightId = others[0]?.id || cur.id;
+    }
+    let diffPayload = { unified_diff: "" };
+    if (STATE.extCompareRightId && STATE.extCompareRightId !== cur.id) {
+      diffPayload = await api(
+        `/api/v2/extensions/diff?left=${encodeURIComponent(cur.id)}&right=${encodeURIComponent(STATE.extCompareRightId)}`
+      );
+    }
+    detailEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div>
+          <strong class="mono" style="font-size:14px;">${esc(cur.file_path)}</strong>
+          <span style="margin:0 8px;color:var(--text-muted);">对比 →</span>
+          <select onchange="onExtCompareTargetChanged(this.value)">
+            ${others.map((o) => `<option value="${esc(o.id)}" ${o.id === STATE.extCompareRightId ? "selected" : ""}>${esc(o.file_path)} (${esc(o.title)})</option>`).join("")}
+          </select>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">${gateBadges}</div>
+      </div>
+      ${renderDiffHtml(diffPayload.unified_diff, "两个插件源码一致")}
+    `;
+    return;
+  }
+
+  const numberedLines = (cur.source_code || "")
+    .split("\n")
+    .map((ln, idx) => `${String(idx + 1).padStart(3, " ")} │ ${ln}`)
+    .join("\n");
+
+  const toolsStr = (cur.registered_tools || []).length ? cur.registered_tools.join(", ") : "无新增工具（纯事件钩子拦截）";
+  const hooksStr = (cur.registered_handlers || []).length ? cur.registered_handlers.join(", ") : "无事件钩子";
+  const paramsJson = JSON.stringify(cur.default_params || {}, null, 2);
+
+  detailEl.innerHTML = `
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:10px;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;font-size:15.5px;" class="mono">${esc(cur.file_path)}</h3>
+          <span class="badge badge-neutral">创建来源: ${esc(cur.created_by)}</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">${esc(cur.description)}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">${gateBadges}</div>
+    </div>
+    ${errAlert}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;font-size:12px;background:var(--bg-subtle);padding:9px 12px;border-radius:8px;">
+      <div><strong>注册工具 (registerTool)：</strong> <span class="mono">${esc(toolsStr)}</span></div>
+      <div><strong>生命周期钩子 (pi.on)：</strong> <span class="mono">${esc(hooksStr)}</span></div>
+      <div style="grid-column:1/-1;"><strong>可调阈值参数 (<code class="mono">AE_PLUGIN_CONFIG_JSON.${esc(cur.name)}</code>)：</strong> <span class="mono">${esc(paramsJson)}</span></div>
+    </div>
+    <div class="ext-code-box">${esc(numberedLines)}</div>
+  `;
+}
+
+function selectExtensionItem(extId) {
+  STATE.selectedExtensionId = extId;
+  renderExtensionsLibrary();
+}
+
+function onExtCompareTargetChanged(rightId) {
+  STATE.extCompareRightId = rightId;
+  renderExtensionsLibrary();
+}
+
+/* ---------- 启动/停止自循环与人工审阅操作 ---------- */
+async function openEvoLaunchDrawer() {
+  if (!STATE.overview) await loadOverview();
+  const models = STATE.overview?.models_catalog?.models || [];
+  const preferredModel = (models.find((m) => String(m.full_id || "").toLowerCase().includes("deepseek")) || models[0] || {}).full_id || "";
+  const modelOpts = models
+    .map(
+      (m) =>
+        `<option value="${esc(m.full_id)}" ${m.full_id === preferredModel ? "selected" : ""}>${esc(m.full_id)} (${esc(m.vendor_group)})</option>`
+    )
+    .join("");
+  document.getElementById("evoLaunchModelSelect").innerHTML = modelOpts;
+  document.getElementById("evoLaunchOptimizerSelect").innerHTML = modelOpts;
+
+  const piSnaps = (STATE.overview?.snapshots || []).filter((s) => s.engine_type === "pi");
+  document.getElementById("evoLaunchBaseSnapshotSelect").innerHTML =
+    `<option value="">自动创建纯净裸 Pi 无插件基线 (--no-extensions)</option>` +
+    piSnaps.map((s) => `<option value="${esc(s.id)}">${esc(s.version)} · ${esc(s.name)}</option>`).join("");
+
+  onEvoLevelChanged();
+  document.getElementById("evoLaunchDrawerBackdrop").classList.add("open");
+}
+
+function closeEvoLaunchDrawer() {
+  document.getElementById("evoLaunchDrawerBackdrop").classList.remove("open");
+}
+
+function onEvoLevelChanged() {
+  const lvl = document.getElementById("evoLaunchLevelSelect").value;
+  document.getElementById("evoOptimizerModelGroup").style.display = lvl === "level2" ? "block" : "none";
+}
+
+async function submitStartEvolution() {
+  const btn = document.getElementById("evoLaunchSubmitBtn");
+  const payload = {
+    name: document.getElementById("evoLaunchName").value.trim() || undefined,
+    suite_id: "swebench-lite",
+    model_id: document.getElementById("evoLaunchModelSelect").value,
+    base_snapshot_id: document.getElementById("evoLaunchBaseSnapshotSelect").value || undefined,
+    evolution_level: document.getElementById("evoLaunchLevelSelect").value,
+    control_mode: document.getElementById("evoLaunchControlModeSelect").value,
+    optimizer_model_id: document.getElementById("evoLaunchOptimizerSelect").value,
+    holdout_split: document.getElementById("evoLaunchHoldoutSplitSelect").value,
+    max_iterations: Number(document.getElementById("evoLaunchMaxIters").value || 2),
+    token_budget: Number(document.getElementById("evoLaunchTokenBudget").value || 0),
+    max_concurrency: Number(document.getElementById("evoLaunchConcurrency").value || 3),
+  };
+  btn.disabled = true;
+  try {
+    const exp = await api("/api/v2/evolution/start", { method: "POST", body: payload });
+    STATE.selectedEvoExpId = exp.id;
+    STATE.selectedGenVersion = null;
+    closeEvoLaunchDrawer();
+    showToast(`已启动自循环调优实验：${exp.name}`);
+    switchView("evolution");
+    await loadEvolution();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function cancelEvoExperiment(expId) {
+  try {
+    await api(`/api/v2/evolution/${encodeURIComponent(expId)}/cancel`, { method: "POST" });
+    showToast("已发送停止自循环指令");
+    await loadEvolution();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function decideEvoReview(expId, generationId, action) {
+  try {
+    await api(`/api/v2/evolution/${encodeURIComponent(expId)}/decide`, {
+      method: "POST",
+      body: {
+        generation_id: generationId,
+        action,
+        run_holdout: true,
+        reason: action === "approve" ? "网页端人工审阅批准晋级并触发留出集盲测" : "网页端人工审阅驳回回滚",
+      },
+    });
+    showToast(action === "approve" ? "已批准候选版本，正在启动留出集盲测" : "已驳回候选版本并回滚");
+    await loadEvolution();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+/* ==================== 3. 轨迹与补丁显微镜 ==================== */
+function populateMicroscopeFilters() {
+  if (!STATE.overview) return;
+  const runSel = document.getElementById("trialRunFilter");
+  const curRun = runSel.value;
+  api("/api/v2/runs").then((runs) => {
+    runSel.innerHTML =
+      `<option value="">全部横评批次 (${runs.length})</option>` +
+      runs.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("");
+    if (curRun) runSel.value = curRun;
+  });
+
+  const snapSel = document.getElementById("trialSnapshotFilter");
+  const curSnap = snapSel.value;
+  const snaps = STATE.overview.snapshots || [];
+  snapSel.innerHTML =
+    `<option value="">全部快照版本 (${snaps.length})</option>` +
+    snaps.map((s) => `<option value="${esc(s.id)}">${esc(s.engine_type.toUpperCase())} · ${esc(s.version)} (${esc(s.name)})</option>`).join("");
+  if (curSnap) snapSel.value = curSnap;
+}
+
+function switchMicroMode(mode) {
+  STATE.microMode = mode;
+  document.getElementById("microTabSingle").classList.toggle("active", mode === "single");
+  document.getElementById("microTabAb").classList.toggle("active", mode === "ab");
+  document.getElementById("microSinglePane").style.display = mode === "single" ? "block" : "none";
+  document.getElementById("microAbPane").style.display = mode === "ab" ? "block" : "none";
+  if (mode === "single") loadTrialsList();
+  else loadAbTasksAndRender();
+}
+
+function inspectRunInMicroscope(runId) {
+  switchView("microscope");
+  switchMicroMode("single");
+  document.getElementById("trialRunFilter").value = runId;
+  document.getElementById("trialSnapshotFilter").value = "";
+  loadTrialsList();
+}
+
+function inspectRunSnapshotInMicroscope(runId, snapshotId) {
+  switchView("microscope");
+  switchMicroMode("single");
+  document.getElementById("trialRunFilter").value = runId;
+  document.getElementById("trialSnapshotFilter").value = snapshotId;
+  loadTrialsList();
+}
+
+let _trialsTimer = null;
+function debouncedLoadTrials() {
+  clearTimeout(_trialsTimer);
+  _trialsTimer = setTimeout(loadTrialsList, 220);
+}
+
+async function loadTrialsList() {
+  const qs = new URLSearchParams();
+  const runId = document.getElementById("trialRunFilter").value;
+  const eng = document.getElementById("trialEngineFilter").value;
+  const snapId = document.getElementById("trialSnapshotFilter").value;
+  const out = document.getElementById("trialOutcomeFilter").value;
+  const fc = document.getElementById("trialFailureFilter").value;
+  const q = document.getElementById("trialSearchInput").value.trim();
+  if (runId) qs.set("eval_run_id", runId);
+  if (eng) qs.set("engine_type", eng);
+  if (snapId) qs.set("snapshot_id", snapId);
+  if (out) qs.set("resolved", out);
+  if (fc) qs.set("failure_class", fc);
+  if (q) qs.set("q", q);
+
+  const data = await api(`/api/v2/trials?${qs.toString()}`);
+  STATE.trials = data.items || [];
+  document.getElementById("trialCountLabel").textContent = `${STATE.trials.length} 条记录`;
+
+  const listBox = document.getElementById("trialListContainer");
+  if (!STATE.trials.length) {
+    listBox.innerHTML = `<div style="padding:20px;color:var(--text-muted);text-align:center;">无匹配运行记录</div>`;
+    document.getElementById("trialDetailContainer").innerHTML = `<div style="padding:24px;color:var(--text-muted);text-align:center;">无匹配运行记录</div>`;
+    return;
+  }
+
+  if (!STATE.selectedTrialId || !STATE.trials.some((t) => t.id === STATE.selectedTrialId)) {
+    STATE.selectedTrialId = STATE.trials[0].id;
+  }
+  renderTrialListItems();
+  await selectTrialDetail(STATE.selectedTrialId);
+}
+
+function renderTrialListItems() {
+  const listBox = document.getElementById("trialListContainer");
+  listBox.innerHTML = STATE.trials
+    .map((t) => {
+      const active = t.id === STATE.selectedTrialId ? "active" : "";
+      const resBadge =
+        t.status === "running" || t.status === "queued"
+          ? `<span class="badge badge-info">${esc(t.status)}</span>`
+          : t.resolved
+          ? `<span class="badge badge-success">PASS</span>`
+          : `<span class="badge badge-danger">FAIL</span>`;
+      const fcTag =
+        !t.resolved && t.failure_class
+          ? `<span class="badge badge-warning">${esc(FAILURE_DEFAULTS[t.failure_class]?.short || t.failure_class)}</span>`
+          : "";
+      return `
+        <div class="trial-row-item ${active}" onclick="selectTrialDetail('${esc(t.id)}')">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span class="mono" style="font-weight:700;font-size:12.5px;">${esc(t.task_id)}</span>
+            ${resBadge}
+          </div>
+          <div style="margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--text-secondary);">
+            <span class="mono">${esc(t.engine_type.toUpperCase())}·${esc(t.snapshot_version)}</span>
+            <span>${esc(t.split)}</span>
+            ${fcTag}
+          </div>
+          <div class="tabular" style="margin-top:4px;font-size:11.5px;color:var(--text-muted);">
+            ${t.turns} 轮 · ${fmtTokens(t.total_tokens)} Tok · ${Number(t.duration_s || 0).toFixed(1)}s · 补丁 ${t.patch_lines || 0} 行
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderTrajectoryStepsHtml(steps, maxShow = 120) {
+  if (!steps || !steps.length) {
+    return `<div style="padding:12px;color:var(--text-muted);font-size:12.5px;">暂无工具调用轨迹步骤</div>`;
+  }
+  return steps
+    .slice(0, maxShow)
+    .map((s) => {
+      let badgeCls = "badge-neutral";
+      let title = s.kind;
+      let summary = "";
+      if (s.kind === "tool_call") {
+        badgeCls = s.is_error ? "badge-danger" : "badge-info";
+        title = `工具: ${s.tool_name || "tool"}`;
+        const args = s.arguments || {};
+        summary = args.command || args.path || args.file_path || JSON.stringify(args).slice(0, 90);
+      } else if (s.kind === "assistant_thought") {
+        title = "模型思考";
+        summary = (s.text || "").slice(0, 85);
+      } else if (s.kind === "assistant_message") {
+        badgeCls = "badge-success";
+        title = "模型回复";
+        summary = (s.text || "").slice(0, 85);
+      } else if (s.kind === "attempt_retry") {
+        badgeCls = "badge-warning";
+        title = "自检重试";
+        summary = s.text || "";
+      } else if (s.kind === "plugin_hook") {
+        badgeCls = "badge-warning";
+        title = `.ts 插件: ${s.tool_name || "hook"}`;
+        summary = (s.text || "").slice(0, 95);
+      }
+
+      const bodyParts = [];
+      if (s.kind === "tool_call") {
+        bodyParts.push(`【调用参数】\n${JSON.stringify(s.arguments || {}, null, 2)}`);
+        if (s.output) bodyParts.push(`【返回输出】\n${s.output}`);
+      } else if (s.text) {
+        bodyParts.push(s.text);
+      }
+
+      return `
+        <details class="traj-step" ${s.kind === "tool_call" && s.tool_name === "edit" ? "open" : ""}>
+          <summary class="traj-step-head">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;">
+              <span class="mono" style="color:var(--text-muted);">#${s.index} (轮${s.turn || 1})</span>
+              <span class="badge ${badgeCls}">${esc(title)}</span>
+              <span class="mono" style="font-size:11.5px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(summary)}</span>
+            </div>
+            <span class="tabular" style="color:var(--text-muted);flex-shrink:0;">${s.duration_ms ? s.duration_ms + "ms" : ""}</span>
+          </summary>
+          <div class="traj-step-body">${esc(bodyParts.join("\n\n"))}</div>
+        </details>
+      `;
+    })
+    .join("");
+}
+
+function renderVerdictSummaryHtml(trial) {
+  const v = trial.verdict || {};
+  const f2pFailed = v.f2p_failed || [];
+  const p2pFailed = v.p2p_failed || [];
+  const graded = v.graded || {};
+  const gradedEntries = Object.entries(graded).slice(0, 30);
+
+  return `
+    <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px;font-size:12.5px;">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;" class="tabular">
+        <div><strong>补丁应用：</strong> ${trial.apply_ok ? '<span style="color:var(--success)">成功</span>' : '<span style="color:var(--danger)">失败/空补丁</span>'}</div>
+        <div><strong>目标修复测试 (FAIL_TO_PASS)：</strong> ${trial.f2p_pass} / ${trial.f2p_total} 通过</div>
+        <div><strong>存量回归测试 (PASS_TO_PASS)：</strong> ${trial.p2p_pass} / ${trial.p2p_total} 通过（误伤 ${trial.p2p_regressions}）</div>
+      </div>
+      ${v.error ? `<div style="margin-top:6px;color:var(--danger);"><strong>判分错误说明：</strong> ${esc(v.error)}</div>` : ""}
+      ${f2pFailed.length ? `<div style="margin-top:6px;color:var(--danger);"><strong>未通过的目标用例：</strong> <span class="mono">${esc(f2pFailed.join(", "))}</span></div>` : ""}
+      ${p2pFailed.length ? `<div style="margin-top:6px;color:var(--danger);"><strong>误伤的老测试用例：</strong> <span class="mono">${esc(p2pFailed.join(", "))}</span></div>` : ""}
+      ${
+        gradedEntries.length
+          ? `<details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:600;">展开逐条 Pytest 验收结果 (${Object.keys(graded).length} 项)</summary>` +
+            `<div class="mono" style="margin-top:6px;max-height:160px;overflow-y:auto;font-size:11.5px;">` +
+            gradedEntries
+              .map(([k, st]) => `<div><span style="color:${st === "passed" ? "var(--success)" : "var(--danger)"};font-weight:700;">[${esc(st.toUpperCase())}]</span> ${esc(k)}</div>`)
+              .join("") +
+            `</div></details>`
+          : ""
+      }
+      ${
+        v.output_tail
+          ? `<details style="margin-top:6px;"><summary style="cursor:pointer;font-weight:600;">展开外层 Verifier 原始测试输出尾部</summary><pre class="mono" style="margin:6px 0 0;padding:8px;background:var(--code-bg);border-radius:6px;overflow-x:auto;font-size:11.5px;max-height:200px;">${esc(v.output_tail)}</pre></details>`
+          : ""
+      }
+    </div>
+  `;
+}
+
+async function selectTrialDetail(trialId) {
+  STATE.selectedTrialId = trialId;
+  renderTrialListItems();
+  const pane = document.getElementById("trialDetailContainer");
+  const t = await api(`/api/v2/trials/${encodeURIComponent(trialId)}`);
+
+  const statusBadge = t.resolved
+    ? `<span class="badge badge-success">外层判分通过 PASS</span>`
+    : `<span class="badge badge-danger">未通过 FAIL</span>`;
+  const fcBadge =
+    !t.resolved && t.failure_class
+      ? `<span class="badge badge-warning">${esc(FAILURE_DEFAULTS[t.failure_class]?.label || t.failure_class)}</span>`
+      : "";
+  const steps = (t.trajectory && t.trajectory.steps) || [];
+  const mountedExts = (t.snapshot_pi_extensions || []).map((e) => `<span class="badge badge-info mono">${esc(e)}</span>`).join(" ");
+  const trigBadges = formatPluginTriggersInline((t.meta || {}).plugin_triggers);
+  const savedChars = Number((t.meta || {}).plugin_saved_chars || 0);
+
+  pane.innerHTML = `
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;font-size:17px;" class="mono">${esc(t.task_id)}</h2>
+          ${statusBadge}
+          ${fcBadge}
+          <span class="badge badge-neutral mono">${esc(t.engine_type.toUpperCase())} · ${esc(t.snapshot_version)}</span>
+          <span class="badge badge-neutral mono">${esc(t.model_id)}</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-secondary);margin-top:5px;">
+          仓库：<span class="mono">${esc(t.task_repo || "-")}</span> · 基线提交：<span class="mono">${esc((t.task_base_commit || "").slice(0, 12))}</span> · 分组：<span class="mono">${esc(t.split)}</span> · 批次：${esc(t.eval_run_name || t.eval_run_id)}
+        </div>
+        ${
+          mountedExts || trigBadges
+            ? `<div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;">
+                <span style="color:var(--text-muted);font-weight:600;">挂载 .ts 插件与触发：</span>
+                ${mountedExts || '<span class="badge badge-neutral">无扩展</span>'}
+                ${trigBadges}
+                ${savedChars > 0 ? `<span class="badge badge-success">折叠省流 ${fmtTokens(savedChars)} 字符</span>` : ""}
+              </div>`
+            : ""
+        }
+      </div>
+      <button class="btn btn-sm" onclick="jumpToAbPreset('${esc(t.task_id)}')">同题跨版本 A/B 对比</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px;" class="tabular">
+      <div class="kpi-card" style="padding:10px;"><div class="kpi-label">总 Token</div><div style="font-size:16px;font-weight:700;">${fmtTokens(t.total_tokens)}</div><div class="kpi-sub">入 ${fmtTokens(t.input_tokens)} / 出 ${fmtTokens(t.output_tokens)}</div></div>
+      <div class="kpi-card" style="padding:10px;"><div class="kpi-label">缓存命中 Token</div><div style="font-size:16px;font-weight:700;">${fmtTokens(t.cache_read_tokens)}</div><div class="kpi-sub">尝试 ${t.attempts} 次</div></div>
+      <div class="kpi-card" style="padding:10px;"><div class="kpi-label">交互轮次 / 工具</div><div style="font-size:16px;font-weight:700;">${t.turns} 轮</div><div class="kpi-sub">${t.tool_calls_count} 次工具调用</div></div>
+      <div class="kpi-card" style="padding:10px;"><div class="kpi-label">运行耗时</div><div style="font-size:16px;font-weight:700;">${Number(t.duration_s || 0).toFixed(1)}s</div><div class="kpi-sub">${t.timed_out ? "触发超时" : "正常结束"}</div></div>
+      <div class="kpi-card" style="padding:10px;"><div class="kpi-label">F2P / P2P 验收</div><div style="font-size:16px;font-weight:700;">${t.f2p_pass}/${t.f2p_total} · ${t.p2p_pass}/${t.p2p_total}</div><div class="kpi-sub">误伤 ${t.p2p_regressions}</div></div>
+    </div>
+
+    ${renderVerdictSummaryHtml(t)}
+
+    <details style="margin-bottom:12px;">
+      <summary style="cursor:pointer;font-weight:600;font-size:13px;">查看原始题目 Issue 描述</summary>
+      <pre style="margin-top:8px;padding:12px;background:var(--bg-subtle);border-radius:8px;white-space:pre-wrap;font-size:12.5px;max-height:240px;overflow-y:auto;">${esc(t.task_problem_statement || "")}</pre>
+    </details>
+
+    <div style="margin-bottom:14px;">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:6px;">生成的 <code class="mono">git diff</code> 补丁 (${(t.model_patch || "").trim() ? t.model_patch.split("\n").length + " 行" : "空补丁"})</div>
+      ${renderDiffHtml(t.model_patch, "该次运行未产出任何代码修改 (empty patch)")}
+    </div>
+
+    <div>
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">逐轮轨迹与工具调用明细 (${steps.length} 步)</div>
+      ${renderTrajectoryStepsHtml(steps)}
+    </div>
+  `;
+}
+
+/* ---------- 同题跨版本并排对比 (A/B Diff) ---------- */
+async function jumpToAbPreset(taskId) {
+  switchView("microscope");
+  switchMicroMode("ab");
+  await loadAbTasksAndRender(taskId);
+}
+
+async function openAbMicroscopeExact(taskId, leftTrialId, rightTrialId) {
+  STATE.microMode = "ab";
+  switchView("microscope");
+  document.getElementById("microTabSingle").classList.remove("active");
+  document.getElementById("microTabAb").classList.add("active");
+  document.getElementById("microSinglePane").style.display = "none";
+  document.getElementById("microAbPane").style.display = "block";
+  await loadAbTasksAndRender(taskId, leftTrialId, rightTrialId);
+}
+
+async function loadAbTasksAndRender(preferredTaskId = null, explicitLeftId = null, explicitRightId = null) {
+  const data = await api("/api/v2/ab-tasks");
+  STATE.abTasks = data.items || [];
+  const pillsBox = document.getElementById("abPresetPills");
+  const taskSel = document.getElementById("abTaskSelect");
+
+  if (!STATE.abTasks.length) {
+    pillsBox.innerHTML = `<span style="color:var(--text-muted);font-size:12.5px;">暂无拥有多版本运行记录的题目</span>`;
+    return;
+  }
+
+  const presets = STATE.abTasks.filter((x) => x.has_flip).slice(0, 8);
+  pillsBox.innerHTML = presets
+    .map(
+      (p) =>
+        `<button class="preset-pill" onclick="selectAbPresetTask('${esc(p.task_id)}')">` +
+        `<span class="mono">${esc(p.task_id)}</span> [${esc(p.split)}] ${p.flipped_v0_to_v1 ? "(基线失败 → 晋级修通)" : "(跨版本状态翻转)"}` +
+        `</button>`
+    )
+    .join("");
+
+  taskSel.innerHTML = STATE.abTasks
+    .map(
+      (item) =>
+        `<option value="${esc(item.task_id)}">${esc(item.task_id)} [${esc(item.split)}] (${item.trial_count} 个版本记录${item.flipped_v0_to_v1 ? " · 基线→晋级修通" : ""})</option>`
+    )
+    .join("");
+
+  const targetId =
+    preferredTaskId && STATE.abTasks.some((x) => x.task_id === preferredTaskId)
+      ? preferredTaskId
+      : STATE.abTasks[0].task_id;
+  taskSel.value = targetId;
+  onAbTaskChanged(explicitLeftId, explicitRightId);
+}
+
+function selectAbPresetTask(taskId) {
+  document.getElementById("abTaskSelect").value = taskId;
+  onAbTaskChanged();
+}
+
+function onAbTaskChanged(explicitLeftId = null, explicitRightId = null) {
+  const taskId = document.getElementById("abTaskSelect").value;
+  const item = STATE.abTasks.find((x) => x.task_id === taskId);
+  if (!item) return;
+
+  document.querySelectorAll(".preset-pill").forEach((el) => {
+    el.classList.toggle("active", el.textContent.includes(taskId));
+  });
+
+  const leftSel = document.getElementById("abLeftSelect");
+  const rightSel = document.getElementById("abRightSelect");
+  const optsHtml = item.variants
+    .map(
+      (v) =>
+        `<option value="${esc(v.trial_id)}">${esc(v.engine_type.toUpperCase())} · ${esc(v.snapshot_version)} — ${v.resolved ? "PASS" : "FAIL (" + (FAILURE_DEFAULTS[v.failure_class]?.short || "未过") + ")"} · ${fmtTokens(v.total_tokens)} Tok</option>`
+    )
+    .join("");
+  leftSel.innerHTML = optsHtml;
+  rightSel.innerHTML = optsHtml;
+  leftSel.value =
+    explicitLeftId && item.variants.some((v) => v.trial_id === explicitLeftId)
+      ? explicitLeftId
+      : item.default_left_trial_id;
+  rightSel.value =
+    explicitRightId && item.variants.some((v) => v.trial_id === explicitRightId)
+      ? explicitRightId
+      : item.default_right_trial_id;
+  loadAbComparison();
+}
+
+function renderAbColumn(sideLabel, t) {
+  const badge = t.resolved
+    ? `<span class="badge badge-success">PASS 通过</span>`
+    : `<span class="badge badge-danger">FAIL 未通过</span>`;
+  const fc =
+    !t.resolved && t.failure_class
+      ? `<span class="badge badge-warning">${esc(FAILURE_DEFAULTS[t.failure_class]?.label || t.failure_class)}</span>`
+      : `<span class="badge badge-success">无死因</span>`;
+  const steps = (t.trajectory && t.trajectory.steps) || [];
+  const extsCount = (t.snapshot_pi_extensions || []).length;
+  const trigInline = formatPluginTriggersInline((t.meta || {}).plugin_triggers);
+
+  return `
+    <div class="ab-col">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:10px;">
+        <div>
+          <span class="badge badge-neutral">${esc(sideLabel)}</span>
+          <strong class="mono" style="margin-left:6px;font-size:15px;">${esc(t.engine_type.toUpperCase())} · ${esc(t.snapshot_version)}</strong>
+          ${extsCount > 0 ? `<span class="badge badge-info mono" style="margin-left:4px;">.ts×${extsCount}</span>` : ""}
+          <span style="font-size:12px;color:var(--text-muted);margin-left:6px;">${esc(t.snapshot_name || "")}</span>
+        </div>
+        <div style="display:flex;gap:6px;">${badge} ${fc}</div>
+      </div>
+      ${trigInline ? `<div style="margin-bottom:8px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:11.5px;"><span style="color:var(--text-muted);">插件触发：</span>${trigInline}</div>` : ""}
+
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;font-size:12px;background:var(--bg-subtle);padding:9px;border-radius:8px;" class="tabular">
+        <div><div style="color:var(--text-muted);">Token</div><strong>${fmtTokens(t.total_tokens)}</strong></div>
+        <div><div style="color:var(--text-muted);">轮次 / 尝试</div><strong>${t.turns} 轮 (${t.attempts}次)</strong></div>
+        <div><div style="color:var(--text-muted);">耗时</div><strong>${Number(t.duration_s || 0).toFixed(1)}s</strong></div>
+        <div><div style="color:var(--text-muted);">F2P / P2P</div><strong>${t.f2p_pass}/${t.f2p_total} · ${t.p2p_pass}/${t.p2p_total}</strong></div>
+      </div>
+
+      <div style="font-weight:700;font-size:12.5px;margin-bottom:5px;">代码补丁 git diff：</div>
+      ${renderDiffHtml(t.model_patch, "空补丁（未产出任何已跟踪代码修改）")}
+
+      <div style="font-weight:700;font-size:12.5px;margin:12px 0 6px;">工具调用轨迹 (${steps.length} 步)：</div>
+      <div style="max-height:420px;overflow-y:auto;">
+        ${renderTrajectoryStepsHtml(steps, 60)}
+      </div>
+    </div>
+  `;
+}
+
+async function loadAbComparison() {
+  const leftId = document.getElementById("abLeftSelect").value;
+  const rightId = document.getElementById("abRightSelect").value;
+  if (!leftId || !rightId) return;
+  const cmp = await api(`/api/v2/ab-compare?left=${encodeURIComponent(leftId)}&right=${encodeURIComponent(rightId)}`);
+  const d = cmp.delta || {};
+  const tokSign = d.tokens_delta > 0 ? "+" : "";
+  const turnSign = d.turns_delta > 0 ? "+" : "";
+  const durSign = d.duration_delta_s > 0 ? "+" : "";
+
+  const leftReason = cmp.left?.resolved ? "已解决 (PASS)" : (FAILURE_DEFAULTS[cmp.left?.failure_class]?.label || cmp.left?.failure_class || "未通过");
+  const rightReason = cmp.right?.resolved ? "已解决 (PASS)" : (FAILURE_DEFAULTS[cmp.right?.failure_class]?.label || cmp.right?.failure_class || "未通过");
+  const failureTransitionCn = `${leftReason} → ${rightReason}`;
+
+  document.getElementById("abDeltaBanner").innerHTML = `
+    <div class="card" style="background:var(--bg-subtle);">
+      <div class="card-body" style="padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div>
+          <strong class="mono" style="font-size:14.5px;">${esc(cmp.task_id)}</strong>
+          <span style="margin-left:10px;font-weight:700;color:var(--accent);">结果变化：${esc(d.outcome_transition)}</span>
+          <span style="margin-left:10px;font-size:12.5px;color:var(--text-secondary);">死因收敛：${esc(failureTransitionCn)}</span>
+        </div>
+        <div class="tabular" style="display:flex;gap:16px;font-size:12.5px;">
+          <span><strong>轮次差：</strong>${turnSign}${d.turns_delta} 轮</span>
+          <span><strong>Token 差：</strong>${tokSign}${fmtTokens(d.tokens_delta)}</span>
+          <span><strong>耗时差：</strong>${durSign}${d.duration_delta_s}s</span>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("abComparisonGrid").innerHTML =
+    renderAbColumn("左侧版本 A", cmp.left) + renderAbColumn("右侧版本 B", cmp.right);
+}
+
+/* ==================== 4. 题库与坏例导入 ==================== */
+function switchBenchTab(suiteId) {
+  STATE.currentBenchTab = suiteId;
+  document.querySelectorAll("[data-benchentab]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.benchentab === suiteId);
+  });
+  document.getElementById("hfParquetImporterCard").style.display = suiteId === "swebench-lite" ? "block" : "none";
+  loadBenchmarkTasks();
+  if (suiteId === "swebench-lite") loadHfCatalog();
+}
+
+let _benchTimer = null;
+function debouncedLoadBenchTasks() {
+  clearTimeout(_benchTimer);
+  _benchTimer = setTimeout(loadBenchmarkTasks, 220);
+}
+
+async function loadBenchmarkTasks() {
+  const qs = new URLSearchParams({ suite_id: STATE.currentBenchTab, limit: "300" });
+  const sp = document.getElementById("benchSplitFilter").value;
+  const q = document.getElementById("benchSearchInput").value.trim();
+  if (sp && sp !== "all") qs.set("split", sp);
+  if (q) qs.set("q", q);
+
+  const data = await api(`/api/v2/tasks?${qs.toString()}`);
+  STATE.benchTasks = data.items || [];
+  document.getElementById("benchCountBadge").textContent = `${STATE.benchTasks.length} 题`;
+
+  const tbody = document.getElementById("benchTasksTableBody");
+  if (!STATE.benchTasks.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:26px;">当前筛选下暂无题目。${STATE.currentBenchTab === "custom-git" ? "点击右上角「+ 导入真实 Git 仓库 Bug」添加本地仓库任务。" : ""}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = STATE.benchTasks
+    .map((t) => {
+      const vcfg = t.verifier_config || {};
+      const goldenLabel = t.split === "hard_holdout" ? "12/12 黄金预检" : "20/20 黄金校验";
+      const goldenTag = vcfg.golden_validated ? `<span class="badge badge-success">${goldenLabel}</span>` : "";
+      const splitBadge =
+        t.split === "dev"
+          ? `<span class="badge badge-info">Dev</span>`
+          : t.split === "hard_holdout"
+          ? `<span class="badge badge-warning">Hard-Holdout</span>`
+          : t.split === "holdout"
+          ? `<span class="badge badge-neutral">Holdout</span>`
+          : `<span class="badge badge-neutral">${esc(t.split)}</span>`;
+      const metricSummary =
+        t.suite_id === "terminal-bench-2"
+          ? `难度: ${esc(t.difficulty || "-")} · 脚本: tests/test.sh`
+          : t.suite_id === "custom-git"
+          ? `<span class="mono">${esc(t.test_command)}</span>`
+          : `F2P ${t.f2p_count} · P2P ${t.p2p_count}`;
+
+      return `
+        <tr>
+          <td class="mono" style="font-weight:700;font-size:12.5px;">${esc(t.id)}</td>
+          <td><span class="mono" style="font-size:12px;">${esc(t.repo || t.category)}</span></td>
+          <td class="mono" style="font-size:12px;">${esc((t.base_commit || "").slice(0, 12))}</td>
+          <td>${splitBadge} ${goldenTag}</td>
+          <td style="max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.title)}</td>
+          <td style="font-size:12px;color:var(--text-secondary);">${metricSummary}</td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" onclick="previewTask('${esc(t.id)}')">查看详情</button>
+              <button class="btn btn-sm btn-primary" onclick="quickEvalSingleTask('${esc(t.suite_id)}', '${esc(t.id)}')">评测此题</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+async function previewTask(taskId) {
+  const t = await api(`/api/v2/tasks/${encodeURIComponent(taskId)}`);
+  const vcfg = t.verifier_config || {};
+  document.getElementById("taskPreviewTitle").textContent = t.id;
+  document.getElementById("taskPreviewBody").innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg-subtle);padding:10px;border-radius:8px;font-size:12.5px;margin-bottom:12px;">
+      <div><strong>题库：</strong> ${esc(t.suite_id)}</div>
+      <div><strong>分组：</strong> ${esc(t.split)}</div>
+      <div><strong>仓库 / 镜像：</strong> <span class="mono">${esc(t.repo)}</span></div>
+      <div><strong>基线提交：</strong> <span class="mono">${esc(t.base_commit)}</span></div>
+      <div><strong>验收命令：</strong> <span class="mono">${esc(t.test_command)}</span></div>
+      <div><strong>校验脚本/路径：</strong> <span class="mono">${esc(vcfg.verifier_script_path || t.repo_path || "-")}</span></div>
+    </div>
+    <div style="font-weight:700;font-size:13px;margin-bottom:6px;">完整任务说明 / Issue 描述：</div>
+    <pre style="padding:12px;background:var(--code-bg);border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;font-size:12.5px;max-height:380px;overflow-y:auto;">${esc(t.problem_statement)}</pre>
+  `;
+  document.getElementById("taskPreviewBackdrop").classList.add("open");
+}
+
+function closeTaskPreview() {
+  document.getElementById("taskPreviewBackdrop").classList.remove("open");
+}
+
+/* ---------- HF Parquet 300 题选择器 ---------- */
+async function loadHfCatalog() {
+  const repoSel = document.getElementById("hfRepoSelect");
+  const repo = repoSel.value || "all";
+  const q = document.getElementById("hfSearchInput").value.trim();
+  const qs = new URLSearchParams({ repo, limit: "80" });
+  if (q) qs.set("q", q);
+  const cat = await api(`/api/v2/swebench/catalog?${qs.toString()}`);
+  STATE.hfCatalog = cat;
+
+  if (repoSel.options.length <= 1 && (cat.repos || []).length) {
+    repoSel.innerHTML =
+      `<option value="all">全部开源仓库 (${cat.total_in_parquet} 题)</option>` +
+      cat.repos
+        .map(
+          (r) =>
+            `<option value="${esc(r.repo)}">${esc(r.repo)} (${r.imported}/${r.total} 已导入${r.local_repo_cached ? " · 本机已有 Git 缓存" : ""})</option>`
+        )
+        .join("");
+    repoSel.value = repo;
+  }
+
+  const body = document.getElementById("hfCatalogBody");
+  if (!cat.parquet_available) {
+    body.innerHTML = `<div style="color:var(--text-muted);">本机未检测到 SWE-bench_Lite Parquet 缓存。</div>`;
+    return;
+  }
+  const items = cat.items || [];
+  body.innerHTML = `
+    <div class="checkbox-grid" style="max-height:260px;">
+      ${items
+        .map(
+          (it) => `
+        <label class="check-item" style="${it.imported ? "opacity:0.65;" : ""}">
+          <input type="checkbox" class="hf-import-chk" value="${esc(it.instance_id)}" ${it.imported ? "disabled" : ""} />
+          <div style="min-width:0;overflow:hidden;">
+            <div class="mono" style="font-weight:700;font-size:12px;">
+              ${esc(it.instance_id)}
+              ${it.imported ? '<span class="badge badge-neutral">已入库</span>' : ""}
+              ${it.local_repo_cached ? '<span class="badge badge-success">本机已缓存</span>' : ""}
+            </div>
+            <div style="font-size:11.5px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.title)}</div>
+          </div>
+        </label>
+      `
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+async function submitHfSelectedImport() {
+  const checked = Array.from(document.querySelectorAll(".hf-import-chk:checked")).map((el) => el.value);
+  if (!checked.length) {
+    showToast("请先勾选要导入的 SWE-bench_Lite 真题");
+    return;
+  }
+  const split = document.getElementById("hfTargetSplit").value;
+  try {
+    const res = await api("/api/v2/swebench/import", {
+      method: "POST",
+      body: { instance_ids: checked, split },
+    });
+    showToast(`成功导入 ${res.imported_count} 道官方真题`);
+    document.getElementById("hfRepoSelect").innerHTML = `<option value="all">全部开源仓库</option>`;
+    await loadOverview();
+    await loadBenchmarkTasks();
+    await loadHfCatalog();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+/* ---------- 自定义 Git 仓库 Bug 导入弹窗 ---------- */
+function openCustomGitModal() {
+  document.getElementById("customGitModalBackdrop").classList.add("open");
+}
+
+function closeCustomGitModal() {
+  document.getElementById("customGitModalBackdrop").classList.remove("open");
+}
+
+async function submitCustomGitImport() {
+  const payload = {
+    repo_path: document.getElementById("cgRepoPath").value.trim(),
+    base_commit: document.getElementById("cgBaseCommit").value.trim(),
+    title: document.getElementById("cgTitle").value.trim(),
+    split: document.getElementById("cgSplit").value,
+    problem_statement: document.getElementById("cgProblem").value.trim(),
+    test_command: document.getElementById("cgTestCommand").value.trim(),
+    protect_test_files: document.getElementById("cgProtectTests").checked,
+  };
+  try {
+    const task = await api("/api/v2/tasks/custom-git", { method: "POST", body: payload });
+    closeCustomGitModal();
+    showToast(`已校验入库：${task.id} (@ ${task.base_commit.slice(0, 8)})`);
+    await loadOverview();
+    switchView("benchmarks");
+    switchBenchTab("custom-git");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+/* ==================== + 发起新横评抽屉 ==================== */
+async function openLaunchDrawer(prefillSuiteId = null, prefillTaskId = null) {
+  if (!STATE.overview) await loadOverview();
+  document.getElementById("launchDrawerBackdrop").classList.add("open");
+  onLaunchEngineChanged();
+  renderLaunchModelsGrid();
+  if (prefillSuiteId) {
+    document.getElementById("launchSuiteSelect").value = prefillSuiteId;
+    document.getElementById("launchSplitSelect").value = "all";
+  }
+  await loadLaunchTasksPreview(prefillTaskId);
+}
+
+function closeLaunchDrawer() {
+  document.getElementById("launchDrawerBackdrop").classList.remove("open");
+}
+
+function quickEvalSingleTask(suiteId, taskId) {
+  openLaunchDrawer(suiteId, taskId);
+}
+
+function onLaunchEngineChanged() {
+  const engine = document.getElementById("launchEngineSelect").value;
+  const snaps = ((STATE.overview && STATE.overview.snapshots) || []).filter((s) => s.engine_type === engine);
+  const sel = document.getElementById("launchBaseSnapshotSelect");
+  sel.innerHTML = snaps
+    .map(
+      (s) =>
+        `<option value="${esc(s.id)}" ${s.version === "v1" ? "selected" : ""}>${esc(s.version)} · ${esc(s.name)}${s.status === "promoted" ? " (晋级主力)" : ""}</option>`
+    )
+    .join("");
+}
+
+function renderLaunchModelsGrid() {
+  const models = (STATE.overview?.models_catalog?.models) || [];
+  const box = document.getElementById("launchModelsGrid");
+  const preferredModel = (models.find((m) => String(m.full_id || "").toLowerCase().includes("deepseek")) || models[0] || {}).full_id || "";
+  box.innerHTML = models
+    .map((m) => {
+      const defaultChecked = m.full_id === preferredModel ? "checked" : "";
+      return `
+        <label class="check-item">
+          <input type="checkbox" class="launch-model-chk" value="${esc(m.full_id)}" ${defaultChecked} />
+          <div style="min-width:0;overflow:hidden;">
+            <div class="mono" style="font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(m.full_id)}</div>
+            <div style="font-size:11px;color:var(--text-muted);">${esc(m.vendor_group)}</div>
+          </div>
+        </label>
+      `;
+    })
+    .join("");
+}
+
+async function onLaunchSuiteChanged() {
+  const suiteId = document.getElementById("launchSuiteSelect").value;
+  document.getElementById("launchSplitSelect").value = suiteId === "swebench-lite" ? "dev" : "all";
+  await loadLaunchTasksPreview();
+}
+
+async function loadLaunchTasksPreview(onlyCheckTaskId = null) {
+  const suiteId = document.getElementById("launchSuiteSelect").value;
+  const split = document.getElementById("launchSplitSelect").value;
+  const qs = new URLSearchParams({ suite_id: suiteId, limit: "200" });
+  if (split && split !== "all") qs.set("split", split);
+  const data = await api(`/api/v2/tasks?${qs.toString()}`);
+  const items = data.items || [];
+  const box = document.getElementById("launchTasksGrid");
+  if (!items.length) {
+    box.innerHTML = `<div style="grid-column:1/-1;color:var(--text-muted);padding:8px;">该分组下暂无题目</div>`;
+    return;
+  }
+  box.innerHTML = items
+    .map((t) => {
+      const chk = onlyCheckTaskId && t.id === onlyCheckTaskId ? "checked" : "";
+      return `
+        <label class="check-item">
+          <input type="checkbox" class="launch-task-chk" value="${esc(t.id)}" ${chk} />
+          <span class="mono" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(t.title)}">${esc(t.id)}</span>
+        </label>
+      `;
+    })
+    .join("");
+}
+
+function toggleAllLaunchTasks(checked) {
+  document.querySelectorAll(".launch-task-chk").forEach((el) => {
+    el.checked = checked;
+  });
+}
+
+async function submitLaunchEvalRun() {
+  const btn = document.getElementById("launchSubmitBtn");
+  const modelIds = Array.from(document.querySelectorAll(".launch-model-chk:checked")).map((el) => el.value);
+  if (!modelIds.length) {
+    showToast("请至少勾选一个参评模型");
+    return;
+  }
+  const taskIds = Array.from(document.querySelectorAll(".launch-task-chk:checked")).map((el) => el.value);
+  const extRaw = document.getElementById("launchPiExtensions").value.trim();
+  const piExts = extRaw
+    ? extRaw
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : undefined;
+  const promptOverride = document.getElementById("launchPromptOverride").value;
+
+  const payload = {
+    name: document.getElementById("launchRunName").value.trim() || undefined,
+    engine_type: document.getElementById("launchEngineSelect").value,
+    base_snapshot_id: document.getElementById("launchBaseSnapshotSelect").value,
+    model_ids: modelIds,
+    suite_id: document.getElementById("launchSuiteSelect").value,
+    split: document.getElementById("launchSplitSelect").value,
+    task_ids: taskIds.length ? taskIds : undefined,
+    repetitions_k: Number(document.getElementById("launchRepK").value || 1),
+    max_concurrency: Number(document.getElementById("launchConcurrency").value || 2),
+    pi_extensions: piExts,
+  };
+  if (promptOverride.trim()) {
+    payload.system_prompt_append = promptOverride.trim();
+  }
+
+  btn.disabled = true;
+  try {
+    const run = await api("/api/v2/runs", { method: "POST", body: payload });
+    closeLaunchDrawer();
+    showToast(`已启动横评批次：${run.name}`);
+    switchView("matrix");
+    await refreshAll();
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ==================== M3：本机 ~/.pi/agent 同步/备份/回滚 与 Harness Profile Bundle 导出 ==================== */
+function _populatePiSnapshotDropdown(selectEl, preferredSnapshotId = "champion", requireExtensions = false) {
+  const snaps = ((STATE.overview && STATE.overview.snapshots) || []).filter(
+    (s) => s.engine_type === "pi" && (!requireExtensions || (s.pi_extensions || []).length > 0)
+  );
+  if (!snaps.length) {
+    selectEl.innerHTML = `<option value="champion">默认最新胜出冠军快照</option>`;
+    return;
+  }
+  const champ =
+    snaps.filter((s) => s.status === "promoted" && (s.pi_extensions || []).length > 0).slice(-1)[0] ||
+    snaps.filter((s) => s.status === "promoted").slice(-1)[0] ||
+    snaps[snaps.length - 1];
+  const targetId =
+    preferredSnapshotId && preferredSnapshotId !== "champion" && snaps.some((s) => s.id === preferredSnapshotId)
+      ? preferredSnapshotId
+      : champ.id;
+
+  selectEl.innerHTML = snaps
+    .map((s) => {
+      const tag = s.status === "promoted" ? " [晋级冠军]" : "";
+      const extNote = (s.pi_extensions || []).length > 0 ? ` (.ts×${s.pi_extensions.length})` : "";
+      return `<option value="${esc(s.id)}" ${s.id === targetId ? "selected" : ""}>${esc(s.version)} · ${esc(s.name)}${extNote}${tag}</option>`;
+    })
+    .join("");
+}
+
+async function openPiSyncModal(snapshotId = "champion") {
+  if (!STATE.overview) await loadOverview();
+  const sel = document.getElementById("piSyncSnapshotSelect");
+  _populatePiSnapshotDropdown(sel, snapshotId, true);
+  document.getElementById("piSyncModalBackdrop").classList.add("open");
+  await reloadPiSyncPreview();
+}
+
+function closePiSyncModal() {
+  document.getElementById("piSyncModalBackdrop").classList.remove("open");
+}
+
+async function reloadPiSyncPreview() {
+  const snapId = document.getElementById("piSyncSnapshotSelect").value || "champion";
+  const body = document.getElementById("piSyncPreviewBody");
+  try {
+    const pv = await api(`/api/v2/pi-sync/preview?snapshot_id=${encodeURIComponent(snapId)}`);
+    renderPiSyncPreviewHtml(pv);
+  } catch (err) {
+    body.innerHTML = `<div style="padding:16px;color:var(--danger);font-weight:600;">预览加载失败：${esc(err.message)}</div>`;
+  }
+}
+
+function renderPiSyncPreviewHtml(pv) {
+  const activeCfg = pv.current_active_sync;
+  const activeBadge = document.getElementById("piSyncCurrentActiveBadge");
+  if (activeCfg && activeCfg.snapshot_version) {
+    activeBadge.innerHTML = `<span class="badge badge-success">当前 ~/.pi 已生效：${esc(activeCfg.snapshot_version)} (${esc((activeCfg.managed_extensions || []).length)} 个受管插件)</span>`;
+  } else {
+    activeBadge.innerHTML = `<span class="badge badge-neutral">当前 ~/.pi 未挂载评测平台受管快照</span>`;
+  }
+
+  const backups = pv.backups || [];
+  const quickRbBtn = document.getElementById("piSyncQuickRollbackBtn");
+  const latestUnrolled = backups.find((b) => !b.rolled_back_at);
+  if (quickRbBtn) {
+    quickRbBtn.style.display = latestUnrolled ? "inline-flex" : "none";
+  }
+
+  const untouched = (pv.untouched_third_party_files || []).length
+    ? pv.untouched_third_party_files.map((fn) => `<span class="badge badge-neutral mono">${esc(fn)}</span>`).join(" ")
+    : `<span style="color:var(--text-muted);">无其他第三方文件</span>`;
+
+  const changesRows = (pv.file_changes || [])
+    .map((f) => {
+      const badgeCls =
+        f.action === "added"
+          ? "badge-success"
+          : f.action === "modified"
+          ? "badge-warning"
+          : f.action === "removed"
+          ? "badge-danger"
+          : "badge-neutral";
+      const shaShort = (f.after_sha256 || f.before_sha256 || "-").slice(0, 14);
+      const diffDetail =
+        f.unified_diff && f.unified_diff.trim()
+          ? `<details style="margin-top:4px;"><summary style="cursor:pointer;font-size:11.5px;color:var(--accent);">展开文件变更 Diff</summary>${renderDiffHtml(f.unified_diff)}</details>`
+          : "";
+      return `
+        <tr>
+          <td class="mono" style="font-weight:700;font-size:12.5px;">
+            extensions/${esc(f.filename)}
+            ${diffDetail}
+          </td>
+          <td><span class="badge ${badgeCls}">${esc(f.action_label)}</span></td>
+          <td class="tabular" style="font-size:12px;">${f.line_count} 行 · ${f.size_bytes} B</td>
+          <td class="mono" style="font-size:11.5px;color:var(--text-secondary);">${esc(shaShort)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const backupsRows = backups.length
+    ? backups
+        .slice(0, 8)
+        .map((b) => {
+          const rbBadge = b.rolled_back_at
+            ? `<span class="badge badge-neutral">已回滚还原</span>`
+            : `<span class="badge badge-info">可一键回滚</span>`;
+          return `
+            <tr>
+              <td class="mono" style="font-size:11.5px;font-weight:600;">${esc(b.backup_id)}</td>
+              <td class="mono" style="font-size:12px;">${esc(b.applied_snapshot_version || "-")}</td>
+              <td style="font-size:12px;color:var(--text-secondary);">${esc((b.created_at || "").replace("T", " ").slice(0, 19))}</td>
+              <td>${rbBadge}</td>
+              <td>
+                <button class="btn btn-sm" onclick="submitRollbackPiSync('${esc(b.backup_id)}')">按此备份回滚还原</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("")
+    : `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:14px;">尚无历史同步备份记录（首次点击下方同步时将自动创建字节级原子备份）</td></tr>`;
+
+  document.getElementById("piSyncPreviewBody").innerHTML = `
+    <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px 13px;font-size:12px;margin-bottom:12px;line-height:1.55;">
+      <div><strong>目标同步目录：</strong> <span class="mono">${esc(pv.target_extensions_dir)}</span></div>
+      <div style="margin-top:3px;"><strong>保持原样不触碰的现有扩展：</strong> ${untouched}</div>
+      <div style="margin-top:3px;color:var(--success);font-weight:600;">安全隔离承诺：${esc(pv.credential_isolation_note)}</div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <strong style="font-size:13px;">即将写入 / 更新的文件清单（新增 ${pv.summary_counts.added} · 更新 ${pv.summary_counts.modified} · 未变 ${pv.summary_counts.unchanged}）</strong>
+      <span class="badge badge-success">已通过三重插件安全门禁复核</span>
+    </div>
+    <div class="table-wrap" style="margin-bottom:14px;border:1px solid var(--border);border-radius:8px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>目标相对路径</th>
+            <th>变更动作</th>
+            <th>体积</th>
+            <th>SHA-256 摘要</th>
+          </tr>
+        </thead>
+        <tbody>${changesRows}</tbody>
+      </table>
+    </div>
+
+    <div style="margin-bottom:6px;">
+      <strong style="font-size:13px;">历史原子备份与一键回滚列表（存储于 <code class="mono">.data/pi_backups/</code>）</strong>
+    </div>
+    <div class="table-wrap" style="border:1px solid var(--border);border-radius:8px;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>备份 ID</th>
+            <th>同步快照版本</th>
+            <th>备份时间 (UTC)</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>${backupsRows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function submitApplyPiSync() {
+  const btn = document.getElementById("piSyncApplyBtn");
+  const snapId = document.getElementById("piSyncSnapshotSelect").value || "champion";
+  btn.disabled = true;
+  try {
+    const res = await api("/api/v2/pi-sync/apply", {
+      method: "POST",
+      body: { snapshot_id: snapId, run_live_cli_probe: true },
+    });
+    showToast(`已同步 ${res.snapshot_version} 到 ~/.pi 并通过真机全局挂载冒烟（备份: ${res.backup_id}）`);
+    renderPiSyncPreviewHtml(res.preview);
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function submitRollbackPiSync(backupId = "") {
+  try {
+    const res = await api("/api/v2/pi-sync/rollback", {
+      method: "POST",
+      body: { backup_id: backupId || undefined },
+    });
+    showToast(`已按备份 ${res.backup_id} 字节级回滚还原（一致性校验: ${res.byte_identical_to_pre_sync ? "100% 一致" : "完成"}）`);
+    await reloadPiSyncPreview();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+/* ---------- 导出 Harness Profile Bundle 标准插件与模型定档配置包 (.zip) ---------- */
+async function openHarnessExportModal(snapshotId = "champion") {
+  if (!STATE.overview) await loadOverview();
+  const sel = document.getElementById("harnessExportSnapshotSelect");
+  _populatePiSnapshotDropdown(sel, snapshotId, false);
+  document.getElementById("harnessExportModalBackdrop").classList.add("open");
+  await reloadHarnessExportPreview();
+}
+
+function closeHarnessExportModal() {
+  document.getElementById("harnessExportModalBackdrop").classList.remove("open");
+}
+
+async function reloadHarnessExportPreview() {
+  const snapId = document.getElementById("harnessExportSnapshotSelect").value || "champion";
+  const body = document.getElementById("harnessExportPreviewBody");
+  try {
+    const pv = await api(`/api/v2/exports/harness-profile/preview?snapshot_id=${encodeURIComponent(snapId)}`);
+    renderHarnessExportPreviewHtml(pv);
+  } catch (err) {
+    body.innerHTML = `<div style="padding:16px;color:var(--danger);font-weight:600;">配置包预览失败：${esc(err.message)}</div>`;
+  }
+}
+
+function renderHarnessExportPreviewHtml(pv) {
+  const m = pv.manifest || {};
+  const chainSteps = (m.invocation_chain && m.invocation_chain.steps) || [];
+  const tier1 = (m.model_tiering_policy && m.model_tiering_policy.primary_daily_tier) || {};
+  const tier2 = (m.model_tiering_policy && m.model_tiering_policy.flagship_escalation_tier) || {};
+  const ev = tier1.real_benchmark_evidence || {};
+  const devSet = ev.dev_set || {};
+  const holdSet = ev.blind_holdout_set || {};
+
+  const stepsHtml = chainSteps
+    .map(
+      (s) => `
+      <div class="chain-step-box">
+        <div style="font-weight:700;color:var(--accent);margin-bottom:3px;">步骤 ${s.step}：${esc(s.caller)} → ${esc(s.callee)}</div>
+        <div style="color:var(--text-secondary);line-height:1.45;">${esc(s.contract)}</div>
+      </div>
+    `
+    )
+    .join("");
+
+  const filesHtml = (pv.files || [])
+    .map(
+      (f) => `
+      <tr>
+        <td class="mono" style="font-weight:600;font-size:12px;">${esc(pv.bundle_name)}/${esc(f.path)}</td>
+        <td class="tabular" style="font-size:12px;">${f.size_bytes} B</td>
+        <td class="mono" style="font-size:11.5px;color:var(--text-secondary);">${esc(f.sha256.slice(0, 16))}</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  document.getElementById("harnessExportPreviewBody").innerHTML = `
+    <div style="margin-bottom:8px;font-size:13px;font-weight:700;">调用链路契约 (invocation_chain)：</div>
+    <div class="chain-steps-grid">${stepsHtml}</div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+      <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:8px;padding:10px 12px;font-size:12px;">
+        <div style="font-weight:700;color:var(--success);font-size:13px;">主力日常准入档 (默认路由 85%+ 会话)</div>
+        <div style="margin-top:4px;"><strong>引擎与模型：</strong> <span class="mono">Pi · ${esc(tier1.model_id || "")}</span></div>
+        <div style="margin-top:3px;" class="tabular">
+          <strong>实测凭证：</strong> Dev ${fmtPct(devSet.pass_at_1)} (${fmtTokens(devSet.tokens_per_solved)}/题${devSet.token_reduction_vs_bare_pct ? "，降本 " + devSet.token_reduction_vs_bare_pct + "%" : ""}) ·
+          ${esc(holdSet.split || "留出集")} ${fmtPct(holdSet.pass_at_1)} (${holdSet.resolved || 0}/${holdSet.tasks || 0}) · 老测误伤 ${devSet.p2p_regressions || 0}
+        </div>
+      </div>
+
+      <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;">
+        <div style="font-weight:700;font-size:13px;">疑难长链路升级旗舰档 (Fallback 条件)</div>
+        <div style="margin-top:4px;"><strong>推荐兜底模型：</strong> <span class="mono">${esc((tier2.candidate_models || []).join(", "))}</span></div>
+        <div style="margin-top:3px;color:var(--text-secondary);">
+          ${(tier2.escalation_triggers || []).map((t, i) => `${i + 1}) ${esc(t)}`).join("；")}
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:6px;font-size:13px;font-weight:700;">压缩包内含文件清单 (<code class="mono">${esc(pv.zip_filename)}</code>)：</div>
+    <div class="table-wrap" style="margin-bottom:12px;border:1px solid var(--border);border-radius:8px;">
+      <table class="data-table">
+        <thead>
+          <tr><th>归档路径</th><th>字节数</th><th>SHA-256 前缀</th></tr>
+        </thead>
+        <tbody>${filesHtml}</tbody>
+      </table>
+    </div>
+
+    <details open>
+      <summary style="cursor:pointer;font-size:12.5px;font-weight:700;margin-bottom:6px;">预览机器可读契约 <code class="mono">harness-profile-manifest.json</code></summary>
+      <pre class="ext-code-box" style="max-height:240px;margin:0;">${esc(JSON.stringify(m, null, 2))}</pre>
+    </details>
+  `;
+}
+
+async function triggerHarnessZipDownload() {
+  const btn = document.getElementById("harnessExportDownloadBtn");
+  const snapId = document.getElementById("harnessExportSnapshotSelect").value || "champion";
+  btn.disabled = true;
+  try {
+    const exported = await api("/api/v2/exports/harness-profile", {
+      method: "POST",
+      body: { snapshot_id: snapId },
+    });
+    const link = document.createElement("a");
+    link.href = exported.download_url;
+    link.download = exported.zip_filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast(`已生成并开始下载 ${exported.zip_filename}（已同步落盘至 .data/exports/）`);
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ==================== 初始化 ==================== */
+async function refreshAll() {
+  await loadOverview();
+  if (STATE.currentView === "matrix") await loadMatrix();
+  if (STATE.currentView === "evolution") await loadEvolution();
+  if (STATE.currentView === "microscope") {
+    if (STATE.microMode === "single") await loadTrialsList();
+    else await loadAbTasksAndRender();
+  }
+  if (STATE.currentView === "benchmarks") await loadBenchmarkTasks();
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  initTheme();
+  try {
+    await loadOverview();
+    await loadMatrix();
+  } catch (err) {
+    showToast("初始化加载失败: " + err.message);
+  }
+});

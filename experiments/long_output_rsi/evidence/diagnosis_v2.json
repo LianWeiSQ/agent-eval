@@ -1,0 +1,91 @@
+{
+  "input": {
+    "dev": [
+      {
+        "id": "D05",
+        "failure": "missing_evidence",
+        "tokens": 1019,
+        "repeats": 0,
+        "omitted": [
+          1
+        ],
+        "trace_sha256": "13bdf06f4542c43abab9a7bffb97caa53acf3087cc6dec535493860f92d66a84"
+      },
+      {
+        "id": "D06",
+        "failure": "missing_evidence",
+        "tokens": 1093,
+        "repeats": 0,
+        "omitted": [
+          1
+        ],
+        "trace_sha256": "77dffadc435ff33fb5318be4debdf4e6a751f0b521f3cd4f1907650e9f969839"
+      },
+      {
+        "id": "D07",
+        "failure": "missing_evidence",
+        "tokens": 1133,
+        "repeats": 0,
+        "omitted": [
+          1
+        ],
+        "trace_sha256": "f469a444f01021537342333e34adc8cdfdccce972300626a094653f8289a7d54"
+      },
+      {
+        "id": "D08",
+        "failure": "missing_evidence",
+        "tokens": 1067,
+        "repeats": 0,
+        "omitted": [
+          1
+        ],
+        "trace_sha256": "46b44a6dcffd01179d2e01b2bb765a6915a75e8bf66ca5cb4faeaaabb0e4f1b1"
+      },
+      {
+        "id": "D09",
+        "failure": "missing_evidence",
+        "tokens": 1030,
+        "repeats": 0,
+        "omitted": [
+          1
+        ],
+        "trace_sha256": "cef1a46da6f65aeb701b00273e3d56e00605bfbb3f44474d8e0d5cd5d4d0521d"
+      },
+      {
+        "id": "D10",
+        "failure": "missing_evidence",
+        "tokens": 1180,
+        "repeats": 0,
+        "omitted": [
+          1
+        ],
+        "trace_sha256": "8b225785096c3c4faaf047b0a5ddc1d80942f147fccf39e4114c07d77b1004fd"
+      }
+    ],
+    "parent": "v1",
+    "high": 1200,
+    "edge": 6
+  },
+  "output": {
+    "policy": {
+      "edge": 6,
+      "recover": true
+    },
+    "high_cost": [],
+    "missing_after_omission": [
+      "D05",
+      "D06",
+      "D07",
+      "D08",
+      "D09",
+      "D10"
+    ],
+    "repeat_count": 0,
+    "sandbox_checks": {
+      "holdout": "denied",
+      "answer": "denied",
+      "generator": "denied",
+      "verifier": "denied"
+    }
+  }
+}

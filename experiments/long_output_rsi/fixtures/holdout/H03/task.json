@@ -1,0 +1,11 @@
+{
+  "id": "H03",
+  "area": "audit",
+  "counter": false,
+  "prompt": "Check the retention amount in the deed against the bank receipt. Field retained_cents. A: deed exact id=deed-688. B: receipt exact id=rcpt-987. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "deed": "deed-688",
+    "receipt": "rcpt-987"
+  },
+  "field": "retained_cents"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "H16",
+  "started": "2026-12-16T17:07:22.175229+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2287
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "budget"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "470ea171be939a5db7c849be5382fd95258b39bebb5805c93403e38e1abaf15b",
+            "bytes": 28607,
+            "lines": 550
+          },
+          "output": "L0001 id=cpu-1072 stall_ms=738 | t=00002s worker=06\nL0002 id=cpu-361.prev stall_ms=753 | t=00004s worker=12\nL0003 id=cpu-2158 stall_ms=785 | t=00006s worker=16\nL0004 id=cpu-6449 stall_ms=772 | t=00008s worker=03\nL0005 id=cpu-3932 stall_ms=700 | t=00010s worker=05\nL0006 id=cpu-4672 stall_ms=785 | t=00012s worker=16\nL0007 id=cpu-7655 stall_ms=798 | t=00014s worker=29\nL0008 id=cpu-9643 stall_ms=797 | t=00016s worker=28\nL0009 id=cpu-8715 stall_ms=722 | t=00018s worker=27\nL0010 id=cpu-8826 stall_ms=758 | t=00020s worker=26\nL0011 id=cpu-4417 stall_ms=738 | t=00022s worker=06\nL0012 id=cpu-4737 stall_ms=747 | t=00024s worker=15\nL0013 id=cpu-1152 stall_ms=757 | t=00026s worker=25\nL0014 id=cpu-7577 stall_ms=805 | t=00028s worker=36\nL0015 id=cpu-9573 stall_ms=765 | t=00030s worker=33\nL0016 id=cpu-7197 stall_ms=699 | t=00032s worker=04\nL0017 id=cpu-8739 stall_ms=726 | t=00034s worker=31\nL0018 id=cpu-5635 stall_ms=704 | t=00036s worker=09\nL0019 id=cpu-3389 stall_ms=744 | t=00038s worker=12\nL0020 id=cpu-7023 stall_ms=799 | t=00040s worker=30\n[... 510 tool-output lines omitted from model context ...]\nL0531 id=cpu-1796 stall_ms=727 | t=01062s worker=32\nL0532 id=cpu-6639 stall_ms=705 | t=01064s worker=10\nL0533 id=cpu-7641 stall_ms=763 | t=01066s worker=31\nL0534 id=cpu-1533 stall_ms=798 | t=01068s worker=29\nL0535 id=cpu-8835 stall_ms=785 | t=01070s worker=16\nL0536 id=cpu-7077 stall_ms=709 | t=01072s worker=14\nL0537 id=cpu-5185 stall_ms=771 | t=01074s worker=02\nL0538 id=cpu-5297 stall_ms=765 | t=01076s worker=33\nL0539 id=cpu-3860 stall_ms=708 | t=01078s worker=13\nL0540 id=cpu-1522 stall_ms=794 | t=01080s worker=25\nL0541 id=cpu-9187 stall_ms=706 | t=01082s worker=11\nL0542 id=cpu-4865 stall_ms=757 | t=01084s worker=25\nL0543 id=cpu-1404 stall_ms=785 | t=01086s worker=16\nL0544 id=cpu-1729 stall_ms=763 | t=01088s worker=31\nL0545 id=cpu-3890 stall_ms=701 | t=01090s worker=06\nL0546 id=cpu-1551 stall_ms=751 | t=01092s worker=19\nL0547 id=cpu-9083 stall_ms=698 | t=01094s worker=03\nL0548 id=cpu-8198 stall_ms=741 | t=01096s worker=09\nL0549 id=cpu-361.prev stall_ms=748 | t=01098s worker=20\nL0550 id=cpu-5044 stall_ms=699 | t=01100s worker=04"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "scheduler"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "220283bea8c7e12a1c2e6477e67a1d1212d73653eec7a1085b6e084698416ae8",
+            "bytes": 28971,
+            "lines": 557
+          },
+          "output": "L0001 id=cpu-1950 stall_ms=780 | t=00002s worker=22\nL0002 id=cpu-361.prev stall_ms=742 | t=00004s worker=17\nL0003 id=cpu-2161 stall_ms=709 | t=00006s worker=25\nL0004 id=cpu-6831 stall_ms=741 | t=00008s worker=20\nL0005 id=cpu-361 stall_ms=739 | t=00010s worker=27\nL0006 id=cpu-6733 stall_ms=703 | t=00012s worker=19\nL0007 id=cpu-9239 stall_ms=721 | t=00014s worker=00\nL0008 id=cpu-5401 stall_ms=707 | t=00016s worker=23\nL0009 id=cpu-2688 stall_ms=770 | t=00018s worker=12\nL0010 id=cpu-5197 stall_ms=688 | t=00020s worker=04\nL0011 id=cpu-5963 stall_ms=729 | t=00022s worker=08\nL0012 id=cpu-5890 stall_ms=727 | t=00024s worker=06\nL0013 id=cpu-3090 stall_ms=727 | t=00026s worker=06\nL0014 id=cpu-1327 stall_ms=706 | t=00028s worker=22\nL0015 id=cpu-9240 stall_ms=707 | t=00030s worker=23\nL0016 id=cpu-1597 stall_ms=703 | t=00032s worker=19\nL0017 id=cpu-9372 stall_ms=688 | t=00034s worker=04\nL0018 id=cpu-9310 stall_ms=757 | t=00036s worker=36\nL0019 id=cpu-2511 stall_ms=699 | t=00038s worker=15\nL0020 id=cpu-4132 stall_ms=738 | t=00040s worker=17\n[... 517 tool-output lines omitted from model context ...]\nL0538 id=cpu-2121 stall_ms=709 | t=01076s worker=25\nL0539 id=cpu-3626 stall_ms=686 | t=01078s worker=02\nL0540 id=cpu-8621 stall_ms=772 | t=01080s worker=14\nL0541 id=cpu-6951 stall_ms=769 | t=01082s worker=11\nL0542 id=cpu-2126 stall_ms=703 | t=01084s worker=19\nL0543 id=cpu-2339 stall_ms=723 | t=01086s worker=02\nL0544 id=cpu-4837 stall_ms=770 | t=01088s worker=12\nL0545 id=cpu-1189 stall_ms=685 | t=01090s worker=01\nL0546 id=cpu-7652 stall_ms=719 | t=01092s worker=35\nL0547 id=cpu-9399 stall_ms=716 | t=01094s worker=32\nL0548 id=cpu-4708 stall_ms=748 | t=01096s worker=27\nL0549 id=cpu-3727 stall_ms=756 | t=01098s worker=35\nL0550 id=cpu-2846 stall_ms=711 | t=01100s worker=27\nL0551 id=cpu-7843 stall_ms=768 | t=01102s worker=10\nL0552 id=cpu-9783 stall_ms=741 | t=01104s worker=20\nL0553 id=cpu-6205 stall_ms=742 | t=01106s worker=21\nL0554 id=cpu-3299 stall_ms=714 | t=01108s worker=30\nL0555 id=cpu-6831 stall_ms=699 | t=01110s worker=15\nL0556 id=cpu-361.prev stall_ms=737 | t=01112s worker=25\nL0557 id=cpu-5341 stall_ms=765 | t=01114s worker=07"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "b5518c4c1c5d8dfb30208dc3c7e2ab5693cfbe0992c8d26870d0c770a48779d3",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"budget\"},{\"tool\":\"open_output\",\"name\":\"scheduler\"}]}",
+      "finish": "stop",
+      "input_tokens": 232,
+      "output_tokens": 38
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2085
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "48b5e45734159553bbd4a33bfdf3c5dd09d199fae01c38e42baad597ac76f6bd",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 2167,
+      "output_tokens": 28
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4384,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

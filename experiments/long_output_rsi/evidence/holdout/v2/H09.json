@@ -1,0 +1,106 @@
+{
+  "id": "H09",
+  "started": "2026-12-16T17:08:34.316377+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2878
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "conditions"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "132ae10130fa07b552bf558bf5ad17bb98acbfd51b869d52943f45a46e9b54e5",
+            "bytes": 29437,
+            "lines": 545
+          },
+          "output": "ref_id=132ae10130fa lines=545 bytes=29437 block starts: L0001 id=art-2991; L0161 id=art-4399; L0321 id=art-4702; L0481 id=art-5751\nL0001 id=art-2991 warranty_d=741 | page=01 entry=0001\nL0002 id=art-393.prev warranty_d=733 | page=01 entry=0002\nL0003 id=art-9184 warranty_d=736 | page=01 entry=0003\nL0004 id=art-5568 warranty_d=765 | page=01 entry=0004\nL0005 id=art-6621 warranty_d=681 | page=01 entry=0005\nL0006 id=art-3744 warranty_d=779 | page=01 entry=0006\n[... 533 tool-output lines omitted from model context ...]\nL0540 id=art-3275 warranty_d=748 | page=27 entry=0540\nL0541 id=art-5515 warranty_d=750 | page=28 entry=0541\nL0542 id=art-6676 warranty_d=750 | page=28 entry=0542\nL0543 id=art-8949 warranty_d=676 | page=28 entry=0543\nL0544 id=art-393.prev warranty_d=728 | page=28 entry=0544\nL0545 id=art-5428 warranty_d=745 | page=28 entry=0545"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "schedule"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "1388aa184f81f18902260f0876073dc1065267849464643742be0d3d9b0c66c9",
+            "bytes": 30367,
+            "lines": 552
+          },
+          "output": "ref_id=1388aa184f81 lines=552 bytes=30367 block starts: L0001 id=item-5293; L0161 id=item-1728; L0321 id=item-9750; L0481 id=item-4901\nL0001 id=item-5293 warranty_d=745 | page=01 entry=0001\nL0002 id=item-714.prev warranty_d=728 | page=01 entry=0002\nL0003 id=item-5989 warranty_d=707 | page=01 entry=0003\nL0004 id=item-6195 warranty_d=720 | page=01 entry=0004\nL0005 id=item-9300 warranty_d=737 | page=01 entry=0005\nL0006 id=item-6583 warranty_d=676 | page=01 entry=0006\n[... 540 tool-output lines omitted from model context ...]\nL0547 id=item-2411 warranty_d=737 | page=28 entry=0547\nL0548 id=item-714 warranty_d=725 | page=28 entry=0548\nL0549 id=item-4461 warranty_d=718 | page=28 entry=0549\nL0550 id=item-5750 warranty_d=684 | page=28 entry=0550\nL0551 id=item-714.prev warranty_d=723 | page=28 entry=0551\nL0552 id=item-8342 warranty_d=699 | page=28 entry=0552"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "af14fb1ee64b2b5ad6d569849e86170c7717476a7cd361fec2b5e7ee385b8db4",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"conditions\"},{\"tool\":\"open_output\",\"name\":\"schedule\"}]}",
+      "finish": "stop",
+      "input_tokens": 323,
+      "output_tokens": 41
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2911
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "132ae10130fa",
+            "pattern": "id=art-393"
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "conditions",
+          "output": "L0002 id=art-393.prev warranty_d=733 | page=01 entry=0002\nL0014 id=art-393 warranty_d=730 | page=01 entry=0014\nL0397 id=art-3931 warranty_d=694 | page=20 entry=0397\nL0544 id=art-393.prev warranty_d=728 | page=28 entry=0544"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "443670ab0563c57fb9136620108a14080a88a531be7fb8af2e75c853fd03537e",
+      "reply": "{\"calls\":[{\"tool\":\"search_output\",\"ref_id\":\"132ae10130fa\",\"pattern\":\"id=art-393\"}]}",
+      "finish": "stop",
+      "input_tokens": 1047,
+      "output_tokens": 59
+    },
+    {
+      "step_id": 3,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2800
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "741815795d416f61983d25643c7c88948aa6c74772047e8662dc1eac310f2cdd",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0014\",\"value\":730},\"B\":{\"line\":\"L0548\",\"value\":725},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 1205,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 8614,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "D07",
+  "area": "load",
+  "counter": true,
+  "prompt": "Check socket failures against the tolerance in the pressure plan. Field socket_errors. A: pressure_plan exact id=shard-238. B: worker_log exact id=shard-238. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "pressure_plan": "shard-238",
+    "worker_log": "shard-238"
+  },
+  "field": "socket_errors"
+}

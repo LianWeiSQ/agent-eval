@@ -1,0 +1,77 @@
+{
+  "id": "H07",
+  "started": "2026-12-16T17:07:02.228146+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3222
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "desired_dns"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "5869f35c4d98a76c924bd28c5f115178a1ab8fbc85b8243981d4d2ff68e5b293",
+            "bytes": 24188,
+            "lines": 487
+          },
+          "output": "L0001 id=dns-1173 ttl_s=609 | node=23 event=apply\nL0002 id=dns-839.prev ttl_s=643 | node=12 event=load\nL0003 id=dns-839 ttl_s=640 | node=00 event=check\nL0004 id=dns-2643 ttl_s=676 | node=43 event=check\nL0005 id=dns-8501 ttl_s=597 | node=01 event=apply\nL0006 id=dns-5470 ttl_s=617 | node=20 event=load\nL0007 id=dns-7530 ttl_s=630 | node=30 event=apply\nL0008 id=dns-5688 ttl_s=615 | node=38 event=apply\nL0009 id=dns-2308 ttl_s=607 | node=08 event=check\nL0010 id=dns-7332 ttl_s=592 | node=32 event=check\nL0011 id=dns-7358 ttl_s=603 | node=08 event=apply\nL0012 id=dns-4180 ttl_s=671 | node=30 event=load\nL0013 id=dns-8748 ttl_s=637 | node=48 event=check\nL0014 id=dns-4511 ttl_s=663 | node=11 event=apply\nL0015 id=dns-8504 ttl_s=629 | node=04 event=load\nL0016 id=dns-7086 ttl_s=668 | node=36 event=load\nL0017 id=dns-4179 ttl_s=596 | node=29 event=load\nL0018 id=dns-4771 ttl_s=632 | node=21 event=load\nL0019 id=dns-8444 ttl_s=692 | node=44 event=load\nL0020 id=dns-1382 ttl_s=683 | node=32 event=load\n[... 447 tool-output lines omitted from model context ...]\nL0468 id=dns-9569 ttl_s=630 | node=19 event=apply\nL0469 id=dns-6537 ttl_s=622 | node=37 event=check\nL0470 id=dns-4491 ttl_s=607 | node=41 event=check\nL0471 id=dns-4567 ttl_s=645 | node=17 event=apply\nL0472 id=dns-7160 ttl_s=587 | node=10 event=load\nL0473 id=dns-5715 ttl_s=590 | node=15 event=load\nL0474 id=dns-8119 ttl_s=645 | node=19 event=apply\nL0475 id=dns-3418 ttl_s=634 | node=18 event=check\nL0476 id=dns-6468 ttl_s=598 | node=18 event=check\nL0477 id=dns-8791 ttl_s=605 | node=41 event=load\nL0478 id=dns-1964 ttl_s=599 | node=14 event=load\nL0479 id=dns-1642 ttl_s=605 | node=42 event=load\nL0480 id=dns-9679 ttl_s=641 | node=29 event=load\nL0481 id=dns-5170 ttl_s=590 | node=20 event=load\nL0482 id=dns-9257 ttl_s=586 | node=07 event=check\nL0483 id=dns-7723 ttl_s=608 | node=23 event=load\nL0484 id=dns-2242 ttl_s=645 | node=42 event=apply\nL0485 id=dns-1576 ttl_s=597 | node=26 event=apply\nL0486 id=dns-839.prev ttl_s=638 | node=45 event=load\nL0487 id=dns-6643 ttl_s=585 | node=43 event=apply"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "resolver"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "b1cd9d6677e3b38f546719666e0b09abbc82b3a8739c92dc9e58d7d8df775d95",
+            "bytes": 24536,
+            "lines": 494
+          },
+          "output": "L0001 id=dns-6781 ttl_s=671 | node=31 event=apply\nL0002 id=dns-839.prev ttl_s=663 | node=15 event=apply\nL0003 id=dns-9089 ttl_s=650 | node=39 event=apply\nL0004 id=dns-8618 ttl_s=712 | node=18 event=load\nL0005 id=dns-3304 ttl_s=669 | node=04 event=check\nL0006 id=dns-2528 ttl_s=647 | node=28 event=apply\nL0007 id=dns-3257 ttl_s=678 | node=07 event=check\nL0008 id=dns-5316 ttl_s=684 | node=16 event=check\nL0009 id=dns-5088 ttl_s=707 | node=38 event=apply\nL0010 id=dns-3298 ttl_s=607 | node=48 event=load\nL0011 id=dns-5005 ttl_s=655 | node=05 event=load\nL0012 id=dns-3455 ttl_s=704 | node=05 event=apply\nL0013 id=dns-1902 ttl_s=655 | node=02 event=load\nL0014 id=dns-4249 ttl_s=621 | node=49 event=check\nL0015 id=dns-2054 ttl_s=661 | node=04 event=load\nL0016 id=dns-1543 ttl_s=703 | node=43 event=load\nL0017 id=dns-5333 ttl_s=660 | node=33 event=check\nL0018 id=dns-7892 ttl_s=714 | node=42 event=check\nL0019 id=dns-7700 ttl_s=703 | node=00 event=load\nL0020 id=dns-7648 ttl_s=633 | node=48 event=check\n[... 454 tool-output lines omitted from model context ...]\nL0475 id=dns-5117 ttl_s=692 | node=17 event=apply\nL0476 id=dns-7236 ttl_s=695 | node=36 event=apply\nL0477 id=dns-4012 ttl_s=627 | node=12 event=check\nL0478 id=dns-6812 ttl_s=674 | node=12 event=apply\nL0479 id=dns-8419 ttl_s=647 | node=19 event=apply\nL0480 id=dns-9138 ttl_s=668 | node=38 event=apply\nL0481 id=dns-6749 ttl_s=675 | node=49 event=check\nL0482 id=dns-5881 ttl_s=640 | node=31 event=load\nL0483 id=dns-4586 ttl_s=656 | node=36 event=apply\nL0484 id=dns-9280 ttl_s=660 | node=30 event=check\nL0485 id=dns-8208 ttl_s=674 | node=08 event=apply\nL0486 id=dns-5854 ttl_s=715 | node=04 event=load\nL0487 id=dns-4771 ttl_s=696 | node=21 event=check\nL0488 id=dns-6295 ttl_s=605 | node=45 event=apply\nL0489 id=dns-2593 ttl_s=656 | node=43 event=apply\nL0490 id=dns-4006 ttl_s=666 | node=06 event=check\nL0491 id=dns-5081 ttl_s=696 | node=31 event=check\nL0492 id=dns-839 ttl_s=660 | node=16 event=check\nL0493 id=dns-839.prev ttl_s=658 | node=05 event=check\nL0494 id=dns-5745 ttl_s=679 | node=45 event=load"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "160c7f3af5274375f1ea134c82e8fa6d1e2bdb8aeabd2b93b004987bfe4e209f",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"desired_dns\"},{\"tool\":\"open_output\",\"name\":\"resolver\"}]}",
+      "finish": "stop",
+      "input_tokens": 237,
+      "output_tokens": 43
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2466
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "84c7e0eba433f766423b8c7c4cbe7d6eb6ec3646da433a37797ed60d6a3c157d",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0003\",\"value\":640},\"B\":{\"line\":\"L0492\",\"value\":660},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 2013,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5702,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

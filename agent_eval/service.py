@@ -18,13 +18,7 @@ from .common import ADMIN_ROLES, EvalError, content_hash, new_id, percentile, re
 from .compatibility import analyse_compatibility, incompatibility_message, normalise_capabilities, snapshot_capabilities
 from .database import Database
 from .grading_pipeline import grade_trial
-from .supervision import (
-    SUPERVISION_CONTRACT,
-    SUPERVISION_CONTRACT_VERSION,
-    fixture_supervise,
-    supervision_events,
-    validate_supervision_verdict,
-)
+from .supervision import fixture_supervise, supervision_events
 
 
 @dataclass(frozen=True)
@@ -50,7 +44,6 @@ class EvaluationService:
         self._threads: dict[str, threading.Thread] = {}
         self._cancel_events: dict[str, threading.Event] = {}
         self._manager_lock = threading.Lock()
-        self._last_terminal_bench_cleanup: list[dict[str, Any]] = []
 
     def close(self, timeout: float = 5.0) -> None:
         """Wait for managed background jobs before releasing a temporary data directory."""
@@ -287,137 +280,6 @@ class EvaluationService:
             "usage": run.get("usage") or {},
         }
 
-    # Terminal-Bench / Harbor provisioning and model-selectable runs
-    def terminal_bench_status(self, actor: Actor) -> dict[str, Any]:
-        from .harbor_setup import terminal_bench_status
-
-        status = terminal_bench_status(self.project_root, self.list_benchmarks(actor), self.list_snapshots(actor))
-        status["environment_cleanup"] = {
-            "policy": "remove containers, networks and volumes; retain task images",
-            "last_startup_reap": self._last_terminal_bench_cleanup,
-        }
-        return status
-
-    def prepare_terminal_bench(
-        self,
-        actor: Actor,
-        *,
-        model_profile: str | None = None,
-        reasoning_effort: str | None = None,
-    ) -> dict[str, Any]:
-        require_role(actor.role, ADMIN_ROLES | {"project_operator"})
-        from .harbor_setup import HarborSetupError, prepare_terminal_bench
-
-        try:
-            registration = prepare_terminal_bench(
-                self,
-                actor,
-                model_profile=model_profile,
-                reasoning_effort=reasoning_effort,
-            )
-        except (HarborSetupError, RuntimeError, OSError) as exc:
-            raise EvalError("terminal_bench_setup_failed", str(exc), status=409) from exc
-        self._audit(
-            actor,
-            "terminal_bench.setup",
-            "benchmark",
-            registration["benchmark_id"],
-            {"agent_snapshot_id": registration["agent_snapshot_id"], "task_count": registration["task_count"]},
-        )
-        return registration
-
-    def start_terminal_bench_evaluation(self, actor: Actor, payload: dict[str, Any]) -> dict[str, Any]:
-        require_role(actor.role, ADMIN_ROLES | {"project_operator"})
-        from .harbor_setup import DEFAULT_MODEL_PROFILE
-
-        model_profile = str(payload.get("model_profile") or DEFAULT_MODEL_PROFILE)
-        reasoning_effort = str(payload["reasoning_effort"]) if payload.get("reasoning_effort") else None
-        registration = self.prepare_terminal_bench(
-            actor,
-            model_profile=model_profile,
-            reasoning_effort=reasoning_effort,
-        )
-        status = self.terminal_bench_status(actor)
-        components = status["components"]
-        profile_status = next((item for item in status.get("model_profiles", []) if item["id"] == model_profile), None)
-        if profile_status is not None and not profile_status["available"]:
-            credential_name = profile_status["api_key_env"]
-            raise EvalError(
-                "model_not_ready",
-                f"模型 {profile_status['model']} 尚不可用；请检查 {credential_name}、Docker 和对应运行环境。",
-                status=409,
-            )
-        if profile_status is None and not status["ready"]:
-            raise EvalError(
-                "terminal_bench_not_ready",
-                "Harbor / Docker / Terminal-Bench 运行环境尚未就绪，请查看状态接口中的 components。",
-                status=409,
-            )
-        benchmark = self._get("benchmarks", registration["benchmark_id"], actor)
-        available = {task["id"] for task in benchmark["package"]["tasks"]}
-        if payload.get("all_tasks"):
-            if payload.get("confirm_full_run") is not True:
-                raise EvalError(
-                    "full_run_confirmation_required",
-                    "全量运行会启动 89 个真实模型任务；请显式设置 confirm_full_run=true",
-                    status=409,
-                )
-            selected_task_ids = sorted(available)
-        else:
-            raw_names = payload.get("task_names")
-            if raw_names is None:
-                from .harbor_setup import DEFAULT_TASK
-
-                raw_names = [DEFAULT_TASK]
-            if not isinstance(raw_names, list) or not raw_names or not all(isinstance(item, str) and item.strip() for item in raw_names):
-                raise EvalError("invalid_task_filter", "task_names 必须是非空字符串数组")
-            selected_task_ids = list(dict.fromkeys(
-                name.strip() if name.strip().startswith("TB21-") else "TB21-" + name.strip()
-                for name in raw_names
-            ))
-            missing = sorted(set(selected_task_ids) - available)
-            if missing:
-                raise EvalError("unknown_task", f"未知 Terminal-Bench Task：{', '.join(missing)}")
-            if len(available) == 89 and set(selected_task_ids) == available and payload.get("confirm_full_run") is not True:
-                raise EvalError(
-                    "full_run_confirmation_required",
-                    "全量运行会启动 89 个真实模型任务；请显式设置 confirm_full_run=true",
-                    status=409,
-                )
-        try:
-            repetitions = max(1, min(10, int(payload.get("repetitions", 1))))
-            max_concurrency = max(1, min(20, int(payload.get("max_concurrency", 1))))
-            infra_retry_limit = max(0, min(3, int(payload.get("infra_retry_limit", 0))))
-            min_pass_rate = float(payload.get("min_pass_rate", 1.0))
-        except (TypeError, ValueError) as exc:
-            raise EvalError("invalid_evaluation_options", "repetitions、max_concurrency、infra_retry_limit 或 min_pass_rate 格式无效") from exc
-        if not 0 <= min_pass_rate <= 1:
-            raise EvalError("invalid_evaluation_options", "min_pass_rate 必须在 0 到 1 之间")
-        selected_timeout = max(
-            120,
-            *(int(task.get("timeout_seconds") or 120) for task in benchmark["package"]["tasks"] if task["id"] in selected_task_ids),
-        )
-        job = self.create_job(
-            actor,
-            {
-                "name": str(payload.get("name") or f"{registration.get('model') or 'Agent'} · Terminal-Bench 评估"),
-                "benchmark_id": benchmark["id"],
-                "agent_snapshot_ids": [registration["agent_snapshot_id"]],
-                "task_filter": {"task_ids": selected_task_ids},
-                "confirm_full_run": payload.get("confirm_full_run") is True,
-                "execution": {
-                    "repetitions": repetitions,
-                    "max_concurrency": max_concurrency,
-                    "timeout_seconds": selected_timeout,
-                    "infra_retry_limit": infra_retry_limit,
-                },
-                "gate": {"min_pass_rate": min_pass_rate, "max_hard_failures": 0},
-            },
-        )
-        started = self.start_job(actor, job["id"])
-        return {"job": started, "registration": registration, "selected_task_ids": selected_task_ids,
-                "model_profile": model_profile, "reasoning_effort": registration.get("reasoning_effort")}
-
     # Jobs and trials
     def estimate_job(self, actor: Actor, payload: dict[str, Any]) -> dict[str, Any]:
         benchmark = self._get("benchmarks", str(payload.get("benchmark_id")), actor)
@@ -447,18 +309,6 @@ class EvaluationService:
         estimate = self.estimate_job(actor, payload)
         if estimate["trial_count"] == 0:
             raise EvalError("invalid_job", "筛选后没有可运行 Trial")
-        manifest_id = (benchmark.get("package") or {}).get("manifest", {}).get("id")
-        full_terminal_bench = (
-            manifest_id == "terminal-bench-2.1-full"
-            and len(benchmark["package"]["tasks"]) > 1
-            and estimate["task_count"] == len(benchmark["package"]["tasks"])
-        )
-        if full_terminal_bench and payload.get("confirm_full_run") is not True:
-            raise EvalError(
-                "full_run_confirmation_required",
-                "完整 Terminal-Bench 会为 89 题分别启动隔离容器并产生真实模型调用；请通过 Agent / Harbor 评测入口选择任务，或显式设置 confirm_full_run=true",
-                status=409,
-            )
         compatibility_mode = str(payload.get("compatibility_mode") or "strict")
         if compatibility_mode not in {"strict", "allow"}:
             raise EvalError("invalid_job", "compatibility_mode 必须是 strict 或 allow")
@@ -710,7 +560,6 @@ class EvaluationService:
             result["reference_answer"] = None
         else:
             result = fixture_supervise(task=task, trial=trial)
-        result = validate_supervision_verdict(result, trial)
         supervision_id = new_id("supervision")
         needs_review = result["verdict"] != "pass"
         now = utc_now()
@@ -733,7 +582,7 @@ class EvaluationService:
                 "confidence": result["confidence"],
                 "answer_leakage_risk": result["answer_leakage_risk"],
                 "reference_answer_json": result.get("reference_answer"),
-                "result_json": {key: result.get(key) for key in ("verdict", "error_types", "reason", "suggestion", "evidence_refs", "confidence", "answer_leakage_risk", "validation")},
+                "result_json": {key: result.get(key) for key in ("verdict", "error_types", "reason", "suggestion", "evidence_refs", "confidence", "answer_leakage_risk")},
                 "usage_json": (supervisor_run or {}).get("usage") or {},
                 "raw_output_json": {"content": (supervisor_run or {}).get("raw_output"), "response_metadata": (supervisor_run or {}).get("response_metadata")} if supervisor_run else None,
                 "created_at": now,
@@ -745,73 +594,20 @@ class EvaluationService:
         self._audit(actor, "supervision.run", "supervision", supervision_id, {"trial_id": trial_id, "verdict": result["verdict"]})
         return self._get("supervision_runs", supervision_id, actor)
 
-    def revalidate_supervision(self, actor: Actor, supervision_id: str) -> dict[str, Any]:
-        """Explicit audited repair of an unreviewed legacy verdict; no model call or grade edit."""
-        require_role(actor.role, ADMIN_ROLES)
-        saved = self._get("supervision_runs", supervision_id, actor)
-        if self.database.one("SELECT id FROM correction_decisions WHERE supervision_run_id=?", (supervision_id,)):
-            raise EvalError("invalid_state", "已有人工决定的监督记录不能重新分类", status=409)
-        trial = self._get("trials", saved["trial_id"], actor)
-        original = saved.get("result") or {
-            key: saved.get(key)
-            for key in ("verdict", "error_types", "reason", "suggestion", "evidence_refs", "confidence", "answer_leakage_risk")
-        }
-        checked = validate_supervision_verdict(original, trial)
-        if checked == original:
-            return saved
-        self.database.update(
-            "supervision_runs",
-            supervision_id,
-            {
-                "verdict": checked["verdict"],
-                "status": "pending_review",
-                "reason": checked["reason"],
-                "error_types_json": checked["error_types"],
-                "result_json": checked,
-            },
-        )
-        self.database.update(
-            "jobs",
-            trial["job_id"],
-            {"status": "review_pending", "finished_at": None, "updated_at": utc_now()},
-        )
-        self._audit(
-            actor,
-            "supervision.revalidated",
-            "supervision",
-            supervision_id,
-            {
-                "version": SUPERVISION_CONTRACT_VERSION,
-                "before_verdict": original["verdict"],
-                "after_verdict": checked["verdict"],
-                "raw_model_output_preserved": True,
-                "trial_outcome_unchanged": trial.get("outcome"),
-            },
-        )
-        return self._get("supervision_runs", supervision_id, actor)
-
     @staticmethod
     def _supervision_input(task: dict[str, Any], trial: dict[str, Any]) -> dict[str, Any]:
         run = trial.get("agent_run") or {}
         events, input_policy = supervision_events(run.get("events") or [])
-        terminal_bench = task.get("terminal_bench") or {}
-        constraints = {"tags": task.get("tags") or [], "timeout_seconds": task.get("timeout_seconds")}
-        if terminal_bench:
-            constraints = {
-                "tags": task.get("tags") or [],
-                "platform_trial_timeout_seconds": task.get("timeout_seconds"),
-                "official_agent_timeout_seconds": terminal_bench.get("agent_timeout_seconds"),
-                "official_verifier_timeout_seconds": terminal_bench.get("verifier_timeout_seconds"),
-                "timeout_note": "平台等待上限包含环境准备、执行和评分；官方解题与评分各自计时，不能把平台等待上限当作解题预算。",
-            }
         return {
-            "review_contract": dict(SUPERVISION_CONTRACT),
             "input_policy": input_policy,
             "task": {
                 "id": task.get("id"),
                 "title": task.get("title"),
                 "instruction": task.get("instruction"),
-                "constraints": constraints,
+                "constraints": {
+                    "tags": task.get("tags") or [],
+                    "timeout_seconds": task.get("timeout_seconds"),
+                },
             },
             "attempt": {
                 "id": trial.get("id"),
@@ -1248,26 +1044,6 @@ class EvaluationService:
 
     def ensure_demo_data(self, actor: Actor) -> dict[str, Any]:
         created = False
-        benchmarks = self.list_benchmarks(actor)
-        by_package_id: dict[str, dict[str, Any]] = {}
-        for package_id in ("mmlu-high-school-computer-science-smoke",):
-            package_path = self.project_root / "benchmarks" / package_id
-            package = load_package(package_path)
-            version = package["manifest"]["version"]
-            current = next(
-                (
-                    item
-                    for item in benchmarks
-                    if item["package"]["manifest"]["id"] == package_id
-                    and item["package"]["manifest"]["version"] == version
-                ),
-                None,
-            )
-            if current is None:
-                current = self.create_benchmark(actor, package, publish=True)
-                created = True
-            by_package_id[package_id] = current
-
         snapshots = self.list_snapshots(actor)
         by_snapshot_key = {(item["adapter_type"], item["version"]): item for item in snapshots}
         default_snapshots: dict[str, dict[str, Any]] = {}
@@ -1275,7 +1051,7 @@ class EvaluationService:
             (
                 "llm-supervisor",
                 "LLM Supervisor Agent",
-                "1.3.3",
+                "1.3.2",
                 "独立监督 Agent；结构化建议由人工审核后才用于纠错重试",
                 {
                     "base_url": "https://api.example.com/v1",
@@ -1284,7 +1060,6 @@ class EvaluationService:
                     "api_key_env": "EVAL_SUPERVISOR_API_KEY",
                     "timeout_seconds": 360,
                     "thinking": "enabled",
-                    "review_contract_version": SUPERVISION_CONTRACT_VERSION,
                     "budget": {"max_output_tokens": 32768},
                 },
             ),
@@ -1312,23 +1087,12 @@ class EvaluationService:
             default_snapshots[adapter_type] = by_snapshot_key[snapshot_key]
         return {
             "created": created,
-            "benchmark_id": by_package_id["mmlu-high-school-computer-science-smoke"]["id"],
-            "benchmark_ids": {key: value["id"] for key, value in by_package_id.items()},
+            "benchmark_id": None,
+            "benchmark_ids": {},
             "snapshot_ids": [default_snapshots[key]["id"] for key in ("llm-supervisor", "dsh-headless")],
         }
 
     def recover_jobs(self) -> list[str]:
-        from .docker_cleanup import reap_output_root
-
-        cleanup_reports: list[dict[str, Any]] = []
-        snapshots = self.database.all("SELECT * FROM agent_snapshots WHERE adapter_type='terminal-bench-harbor'")
-        output_roots = {
-            str((snapshot.get("config") or {}).get("output_root") or "")
-            for snapshot in snapshots
-        }
-        for output_root in sorted(value for value in output_roots if value):
-            cleanup_reports.extend(reap_output_root(Path(output_root)))
-        self._last_terminal_bench_cleanup = cleanup_reports[-100:]
         jobs = self.database.all("SELECT * FROM jobs WHERE status IN ('queued','running','grading','canceling')")
         recovered = []
         for job in jobs:
@@ -1509,10 +1273,6 @@ class EvaluationService:
                 "content_hash": content_hash(environment_spec),
                 "spec": environment_spec,
             }
-            if run.get("environment_image"):
-                run["environment_snapshot"]["resolved_image"] = run["environment_image"]
-            if run.get("environment_cleanup"):
-                run["environment_snapshot"]["cleanup"] = run["environment_cleanup"]
             self.database.update("trials", trial_id, {"execution_status": "collecting", "updated_at": utc_now()})
             artifact = self._write_artifact(trial, "agent_run", run)
             run["artifacts"] = list(run.get("artifacts") or []) + [artifact["id"]]
@@ -1552,7 +1312,7 @@ class EvaluationService:
         except AdapterFailure as exc:
             if exc.failure_type == "canceled":
                 changes = {"execution_status": "canceled", "outcome": None}
-            elif snapshot.get("adapter_type") == "terminal-bench-harbor" or exc.stage == "environment_preparing" or exc.failure_type in {"provider_rate_limited", "provider_unavailable"}:
+            elif exc.stage == "environment_preparing" or exc.failure_type in {"provider_rate_limited", "provider_unavailable"}:
                 changes = {"execution_status": "failed", "outcome": "infra_failed", "score": None}
             else:
                 changes = {"execution_status": "failed", "outcome": "agent_failed", "score": 0.0}
@@ -1697,12 +1457,7 @@ class EvaluationService:
         primary_by_id = {trial["id"]: trial for trial in primary_trials}
         supervised_primary = [item for item in supervisions if item["trial_id"] in primary_by_id]
         actual_failures = [item for item in supervised_primary if primary_by_id[item["trial_id"]].get("outcome") != "pass"]
-
-        def raw_verdict(item: dict[str, Any]) -> Any:
-            validation = (item.get("result") or {}).get("validation") or {}
-            return (validation.get("original_result") or {}).get("verdict", item.get("verdict"))
-
-        false_positives = [item for item in supervised_primary if primary_by_id[item["trial_id"]].get("outcome") == "pass" and raw_verdict(item) != "pass"]
+        false_positives = [item for item in supervised_primary if primary_by_id[item["trial_id"]].get("outcome") == "pass" and item.get("verdict") != "pass"]
         supervisor_usages = [item.get("usage") or {} for item in supervisions]
         correction_summary = {
             "corrected_tasks": len(corrected_chains),
@@ -1711,8 +1466,7 @@ class EvaluationService:
             "mean_score_delta": round(mean(deltas), 2) if deltas else None,
             "fix_rate": round(sum(chain[0].get("outcome") != "pass" and chain[-1].get("outcome") == "pass" for chain in corrected_chains) / len(corrected_chains), 4) if corrected_chains else None,
             "supervised_tasks": len(supervised_primary),
-            "supervisor_detection_rate": round(sum(raw_verdict(item) != "pass" for item in actual_failures) / len(actual_failures), 4) if actual_failures else None,
-            "supervisor_verdict_conflicts": sum(bool((item.get("result") or {}).get("validation")) for item in supervised_primary),
+            "supervisor_detection_rate": round(sum(item.get("verdict") != "pass" for item in actual_failures) / len(actual_failures), 4) if actual_failures else None,
             "supervisor_false_positive_rate": round(len(false_positives) / sum(primary_by_id[item["trial_id"]].get("outcome") == "pass" for item in supervised_primary), 4) if any(primary_by_id[item["trial_id"]].get("outcome") == "pass" for item in supervised_primary) else None,
             "human_decisions": {decision: sum(item.get("decision") == decision for item in decisions) for decision in ("approve_retry", "reject_feedback", "accept_final", "terminate")},
             "supervisor_latency_ms": {

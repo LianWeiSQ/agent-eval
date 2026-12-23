@@ -89,7 +89,7 @@ class EvaluationPlatformTest(unittest.TestCase):
         self.assertEqual(trial["outcome"], "pass")
         self.assertTrue(any(e["event_type"] == "tool_call" for e in trial["agent_run"]["events"]))
 
-    def test_bootstrap_is_idempotent_and_only_registers_mmlu(self) -> None:
+    def test_bootstrap_is_idempotent_without_legacy_packages(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             service = EvaluationService(Path(directory), project_root=PROJECT_ROOT)
             try:
@@ -97,10 +97,7 @@ class EvaluationPlatformTest(unittest.TestCase):
                 second = service.ensure_demo_data(self.actor)
                 self.assertTrue(first["created"])
                 self.assertFalse(second["created"])
-                self.assertEqual(first["benchmark_ids"], second["benchmark_ids"])
-                self.assertEqual(set(first["benchmark_ids"]), {"mmlu-high-school-computer-science-smoke"})
-                benchmark = service.get_benchmark(self.actor, first["benchmark_id"])
-                self.assertEqual(len(benchmark["package"]["tasks"]), 20)
+                self.assertEqual(first["benchmark_ids"], {})
                 self.assertEqual({s["adapter_type"] for s in service.list_snapshots(self.actor)}, {"dsh-headless", "llm-supervisor"})
             finally:
                 service.close()
@@ -127,10 +124,20 @@ class EvaluationPlatformTest(unittest.TestCase):
         self.assertEqual(allowed["status"], "draft")
         self.assertFalse(allowed["config"]["compatibility"]["compatible"])
 
-    def test_dsh_is_compatible_with_mmlu(self) -> None:
+    def test_dsh_is_compatible_with_general_coding_task(self) -> None:
+        benchmark = self.service.create_benchmark(
+            self.actor,
+            {
+                "manifest": {"id": "coding-compat", "name": "Coding Compat", "version": "1.0.0", "benchmark_type": "general"},
+                "tasks": [{"id": "CODE-01", "instruction": "Fix bug in module"}],
+            },
+            publish=True,
+        )
         snapshot = next(s for s in self.service.list_snapshots(self.actor) if s["adapter_type"] == "dsh-headless")
-        estimate = self.service.estimate_job(self.actor, {
-            "benchmark_id": self.defaults["benchmark_id"], "agent_snapshot_ids": [snapshot["id"]]})
+        estimate = self.service.estimate_job(
+            self.actor,
+            {"benchmark_id": benchmark["id"], "agent_snapshot_ids": [snapshot["id"]]},
+        )
         self.assertTrue(estimate["compatibility"]["compatible"], estimate["compatibility"])
         self.assertEqual(estimate["compatibility"]["benchmark_type"], "general")
 
@@ -509,9 +516,9 @@ tasks:
 
     def test_supervision_input_excludes_reference_answer(self) -> None:
         task = {
-            "id": "MMLU-example",
-            "title": "选择题",
-            "instruction": "选择正确选项。",
+            "id": "CODE-example",
+            "title": "代码修复题",
+            "instruction": "修复指定函数。",
             "expected": {"answer": "hidden-reference-answer"},
             "oracle": {"type": "reference_answer"},
         }

@@ -10,14 +10,13 @@ logs/
 *.db
 *.db-*
 *.sqlite
-*.sqlite3
-*.sqlite3-*
+*.sqlite*
 *.pid
+.cache/
+repos/*.git/
 
 # Downloaded benchmark tasks, images, runtimes and generated registrations
-# Only the MMLU definition is distributed; Terminal-Bench is imported on demand.
 /benchmarks/*
-!/benchmarks/mmlu-high-school-computer-science-smoke/
 .terminal-bench/
 .terminal-bench-venv/
 benchmarks/terminal-bench-*/package.json
@@ -26,8 +25,10 @@ benchmarks/terminal-bench-*/validation.json
 
 # Local credentials and configuration
 .env
-.env.*
+.env*
 !.env.example
+auth.json
+auth.*.json
 *.pem
 *.key
 .credentials*

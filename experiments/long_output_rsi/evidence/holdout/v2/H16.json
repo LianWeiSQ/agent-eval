@@ -1,0 +1,106 @@
+{
+  "id": "H16",
+  "started": "2026-12-16T17:09:02.604267+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3031
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "budget"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "470ea171be939a5db7c849be5382fd95258b39bebb5805c93403e38e1abaf15b",
+            "bytes": 28607,
+            "lines": 550
+          },
+          "output": "ref_id=470ea171be93 lines=550 bytes=28607 block starts: L0001 id=cpu-1072; L0161 id=cpu-5484; L0321 id=cpu-6338; L0481 id=cpu-1592\nL0001 id=cpu-1072 stall_ms=738 | t=00002s worker=06\nL0002 id=cpu-361.prev stall_ms=753 | t=00004s worker=12\nL0003 id=cpu-2158 stall_ms=785 | t=00006s worker=16\nL0004 id=cpu-6449 stall_ms=772 | t=00008s worker=03\nL0005 id=cpu-3932 stall_ms=700 | t=00010s worker=05\nL0006 id=cpu-4672 stall_ms=785 | t=00012s worker=16\n[... 538 tool-output lines omitted from model context ...]\nL0545 id=cpu-3890 stall_ms=701 | t=01090s worker=06\nL0546 id=cpu-1551 stall_ms=751 | t=01092s worker=19\nL0547 id=cpu-9083 stall_ms=698 | t=01094s worker=03\nL0548 id=cpu-8198 stall_ms=741 | t=01096s worker=09\nL0549 id=cpu-361.prev stall_ms=748 | t=01098s worker=20\nL0550 id=cpu-5044 stall_ms=699 | t=01100s worker=04"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "scheduler"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "220283bea8c7e12a1c2e6477e67a1d1212d73653eec7a1085b6e084698416ae8",
+            "bytes": 28971,
+            "lines": 557
+          },
+          "output": "ref_id=220283bea8c7 lines=557 bytes=28971 block starts: L0001 id=cpu-1950; L0161 id=cpu-1991; L0321 id=cpu-6981; L0481 id=cpu-8512\nL0001 id=cpu-1950 stall_ms=780 | t=00002s worker=22\nL0002 id=cpu-361.prev stall_ms=742 | t=00004s worker=17\nL0003 id=cpu-2161 stall_ms=709 | t=00006s worker=25\nL0004 id=cpu-6831 stall_ms=741 | t=00008s worker=20\nL0005 id=cpu-361 stall_ms=739 | t=00010s worker=27\nL0006 id=cpu-6733 stall_ms=703 | t=00012s worker=19\n[... 545 tool-output lines omitted from model context ...]\nL0552 id=cpu-9783 stall_ms=741 | t=01104s worker=20\nL0553 id=cpu-6205 stall_ms=742 | t=01106s worker=21\nL0554 id=cpu-3299 stall_ms=714 | t=01108s worker=30\nL0555 id=cpu-6831 stall_ms=699 | t=01110s worker=15\nL0556 id=cpu-361.prev stall_ms=737 | t=01112s worker=25\nL0557 id=cpu-5341 stall_ms=765 | t=01114s worker=07"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "7974f26e5bce718af38c5af7068cd2cb74509f4ac94dbda1aa4088c60ffb21b6",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"budget\"},{\"tool\":\"open_output\",\"name\":\"scheduler\"}]}",
+      "finish": "stop",
+      "input_tokens": 321,
+      "output_tokens": 39
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3270
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "470ea171be93",
+            "pattern": "id=cpu-361 "
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "budget",
+          "output": "L0314 id=cpu-361 stall_ms=750 | t=00628s worker=35"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "9b25d833cdb147a801293de433e603306045c79deee5ed150718c4700a009557",
+      "reply": "{\"calls\":[{\"tool\":\"search_output\",\"ref_id\":\"470ea171be93\",\"pattern\":\"id=cpu-361 \"}]}",
+      "finish": "stop",
+      "input_tokens": 1085,
+      "output_tokens": 93
+    },
+    {
+      "step_id": 3,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2263
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "ce001410fdfdc159ccfc434ecf5ab702d649627372aaa622305c50b99aeeec02",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0314\",\"value\":750},\"B\":{\"line\":\"L0005\",\"value\":739},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 1178,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 8577,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "D06",
+  "started": "2026-12-16T17:04:32.139613+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3785
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "0dea9cc69aabaf450da17039d14a3ef0b58abcdcf7ca68dd4aaddb411cee451c",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"master_agreement\"},{\"tool\":\"open_output\",\"name\":\"signed_addendum\"}]}{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 208,
+      "output_tokens": 93
+    }
+  ],
+  "exit": "invalid_json",
+  "latency_ms": 3789,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "sha_after": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "frozen_sha": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb"
+}

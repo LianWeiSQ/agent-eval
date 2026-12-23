@@ -1,80 +1,202 @@
-# Agent Eval
+# Agent-Eval 2.0
 
-本地 Agent 评测与人工审核纠错平台。当前主要接入 MMLU 知识题与 Terminal-Bench 终端任务，支持执行 Agent、官方或规则评分、独立监督 Agent、人工批准后的纠错重试。
+**Zero-leakage multi-engine × multi-model evaluation and holdout-gated runtime extension optimization for coding and CLI agents.**
 
-项目目标、角色边界和分阶段实施路线见 [Eval 设计](docs/DESIGN.md)。当前真实评测主路径使用 Harbor + Docker + Codex `gpt-5.6-sol`，监督带来的总体收益仍需通过受控对照实验验证。
+**中文导览**：Agent-Eval 2.0 是面向 Coding / CLI Agent 的多引擎（`Pi` / `DSH` / `Codex`）× 多模型零泄漏沙盒评测与外层运行时插件调优平台。在不修改底层模型权重的前提下，平台通过隔离沙盒实跑 `SWE-bench_Lite`（32 道黄金等价预检真题）与 `Terminal-Bench 2`（89 道官方终端任务），针对失败轨迹调优或合成 `Pi` 原生 TypeScript 运行时插件（`extensions/*.ts`），经静态 AST 安全扫描、`Dev` 帕累托门禁与 `Hard-Holdout` 盲测门禁三重校验后，原子同步至本机 `~/.pi/agent/extensions/` 或导出可移植 `Harness Profile Bundle (.zip)`。
 
-此开发分支只保留 MMLU 的 20 题定义与 Terminal-Bench 的导入、运行代码，以及平台源码、配置示例、测试和说明文档。其他 Benchmark、数据库、模型输出、运行轨迹、真实评测报告、截图、密钥、第三方运行包和虚拟环境不在仓库中。
+---
 
-## 启动
+## Why Agent-Eval 2.0
 
-建议使用 Python 3.12+。在克隆后的仓库根目录执行：
+Evaluating and tuning repository-level coding agents fails in practice for three reasons:
+1. **Context and git-history leakage**: Running an agent inside a mutable checkout or shared environment exposes future commits, cached test patches, or grader scripts.
+2. **Dev-set overfitting during prompt/tool tuning**: Aggressive heuristics or synthesized tools often boost a small development split while silently degrading unseen repositories or breaking existing `PASS_TO_PASS` tests.
+3. **Unverified runtime extensions**: Auto-generated agent plugins can accidentally read local credential files, access environment secrets, or open outbound network sockets.
 
-```bash
-python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
-python -m pip install -e ".[terminal-bench]"
-python -m agent_eval serve --host 127.0.0.1 --port 8765 --data-dir .data
+Agent-Eval 2.0 separates **sandboxed execution**, **external out-of-process verification**, and **three-gate admission** across `Pi`, `DeepSeek-Harness (DSH)`, and `Codex` CLI adapters under a unified `StandardTrajectory 2.0` schema.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    A["Benchmark Loader<br/>SWE-bench Lite (32) · Terminal-Bench 2 (89)<br/>Custom Git Regression"] --> B["Isolated Worktree &<br/>OS Sandbox Verifier"]
+    C["4 Native TypeScript<br/>Runtime Extensions<br/>(extensions/*.ts)"] --> B
+    B --> D["3-Gate Admission Validator<br/>1. Static AST Security + Smoke<br/>2. Dev Pareto & Zero-P2P Gate<br/>3. Blind Hard-Holdout Gate"]
+    D -->|Promoted| E["Atomic Local Sync (~/.pi)<br/>& Portable Harness Profile<br/>Bundle Exporter (.zip)"]
+    D -->|Rejected| F["Automatic Rollback<br/>& Failure Audit Ledger"]
 ```
-
-打开 <http://127.0.0.1:8765/>。基础 Portal、API、SQLite 使用 Python 标准库；首次仅初始化 MMLU 和 DSH / Supervisor 配置，不会自动调用付费模型。点击“Agent / Harbor 评测”可以选择模型和推理强度，由后台自动准备并注册 Terminal-Bench、Harbor 和执行快照，再直接启动指定任务。默认评测模型为 `gpt-5.6-sol`，推理强度为 `xhigh`。Windows 也可在已激活的终端执行 `./scripts/evaluation-service.ps1`。
-
-详细操作见 [使用说明](docs/USAGE.md)。真实 Terminal-Bench 需要 Docker Linux 容器、Docker Compose v2、`harbor==0.22.0` 和所选模型的凭据；Codex 配置支持只读 `auth.json` 或 `OPENAI_API_KEY`，DSH 配置使用 `DEEPSEEK_API_KEY`。任务集与可选的固定 DSH 运行包可由后台自动准备，细节见 [Terminal-Bench 接入](docs/TERMINAL_BENCH.md)。
-
-## 工作流程
 
 ```text
-Benchmark + AgentSnapshot
-    -> EvalJob -> Trial / Attempt 1
-    -> 执行 Agent、工具调用、轨迹采集
-    -> 官方 verifier / 规则评分
-    -> 独立 Supervisor 给出结构化建议
-    -> 人工接受、修改或拒绝建议
-    -> 批准后创建 Attempt 2
-    -> 保存首次与纠错成绩；实验时另设无反馈直接重试对照
++-----------------------------------------------------------------------------------+
+| 1. Benchmark Loader                                                               |
+|    - SWE-bench Lite: 32 pre-flight gold/base verified tasks (8 Dev + 12 Holdout   |
+|      + 12 Hard-Holdout) + on-demand local Parquet importer                        |
+|    - Terminal-Bench 2: 89 official container ops tasks (Harbor / CTRF)            |
+|    - Custom Git Regression Importer: local repo + base_commit + test command      |
++-----------------------------------------+-----------------------------------------+
+                                          |
+                                          v
++-----------------------------------------------------------------------------------+
+| 2. Isolated Worktree & OS Sandbox Verifier                                        |
+|    - `git archive <base_commit>` single-commit worktree (zero future git history) |
+|    - Per-task isolated Python/uv environment + OS kernel sandbox (`sandbox-exec`) |
+|    - Out-of-process verifier restores protected test files before grading         |
+|      `FAIL_TO_PASS` and `PASS_TO_PASS` assertions                                 |
++-----------------------------------------+-----------------------------------------+
+                                          |
+                                          v
++-----------------------------------------------------------------------------------+
+| 3. Four Native TypeScript Runtime Extensions (`pi --no-extensions -e ext.ts`)     |
+|    - ast_navigator.ts · output_loop_guard.ts · repro_verify_gate.ts               |
+|      · context_reset_guard.ts (+ Level-2 synthesized candidates)                  |
++-----------------------------------------+-----------------------------------------+
+                                          |
+                                          v
++-----------------------------------------------------------------------------------+
+| 4. Three-Gate Admission Validator                                                 |
+|    - Gate 1 (Extension Safety): TS syntax + AST static security scan + CLI smoke  |
+|    - Gate 2 (Dev Pareto): higher pass@1 or >=15% lower Tokens/Solved, 0 P2P break |
+|    - Gate 3 (Blind Holdout): zero regression on isolated Holdout / Hard-Holdout   |
++-----------------------------------------+-----------------------------------------+
+                                          |
+                                          v
++-----------------------------------------------------------------------------------+
+| 5. Atomic Local Sync & Portable Bundle Exporter                                   |
+|    - `~/.pi/agent/extensions/` dry-run diff, SHA-256 backup & byte-level rollback |
+|    - Zero-secret `Harness Profile Bundle (.zip)` with manifest & routing policy   |
++-----------------------------------------------------------------------------------+
 ```
 
-页面保留“评测任务、Benchmark、Agent 配置、纠错审核”四个主入口。首次成绩与监督辅助后的成绩分开记录；监督 Agent 不能自行修改评分规则或批准重试。
+---
 
-监督由用户按需触发，选择监督快照不会自动审查整个批次。跨 Job 的直接重试配对和实验汇总目前由实验侧组织，尚未提供一键对照实验入口。
+## Native TypeScript Runtime Extensions (`extensions/*.ts`)
 
-## 目录
+Each extension targets a recurring failure class observed in coding-agent trajectories. Extensions load explicitly in evaluation sandboxes via `pi --no-extensions -e extensions/<name>.ts` and automatically read solidified thresholds from an adjacent `agent_eval_config.json` when synced to `~/.pi/agent/extensions/`.
 
-| 目录 | 用途 |
-| --- | --- |
-| `agent_eval/` | 调度与状态、Adapter、Grader、监督、数据库、API、CLI |
-| `agent_eval/static/` | Portal、轨迹展示、大 JSON 读取 Worker |
-| `benchmarks/` | 仅保留 MMLU 高中计算机科学 20 题定义 |
-| `scripts/` | 启动、数据集导入、Harbor 运行、运行包准备与终止验证 |
-| `examples/` | 无真实密钥的 Snapshot、Job、Grader 配置示例 |
-| `tests/` | 平台、评分、监督、轨迹及前端回归测试 |
-| `docs/` | 使用、架构、接口、Terminal-Bench 和已知限制 |
+| Extension | Target Failure Mode | Runtime Mechanism |
+| :--- | :--- | :--- |
+| [`extensions/ast_navigator.ts`](extensions/ast_navigator.ts) | **Symbol & call-chain localization drift** | Registers `locate_symbol`, `find_callers`, and `file_outline` backed by Python `ast` indexing to return file paths, line spans, signatures, and call sites in one turn instead of repeated full-file `cat`/`grep` scans. |
+| [`extensions/output_loop_guard.ts`](extensions/output_loop_guard.ts) | **Long-output flooding & duplicate-error loops** | Hooks `tool_call` and `tool_result`: folds noisy middle lines over configurable thresholds while preserving head/tail context and `Traceback` / `Error` / `FAILED` / `assert` lines (with a 3× window for `read` slices); breaks repeated identical failing commands. |
+| [`extensions/repro_verify_gate.ts`](extensions/repro_verify_gate.ts) | **Unverified edits & `PASS_TO_PASS` regressions** | Hooks `tool_result` and `agent_before_settle`: tracks file mutations against the latest `pytest` / `py_compile` result and blocks premature completion when edits remain untested or failing (disabled on read-only non-edit CLI queries). |
+| [`extensions/context_reset_guard.ts`](extensions/context_reset_guard.ts) | **Dirty context accumulation & turn exhaustion** | Hooks `tool_result`, `turn_end`, and `context`: summarizes inspected files and `git status` into a structured checkpoint and prunes stale oversized error payloads after sustained non-converging turns. |
 
-Terminal-Bench 的完整任务、生成的导入包和运行器缓存在本地按需准备。通用调度、评分和审核测试使用测试函数内构造的最小输入，不依赖其他 Benchmark 目录。保留 Codex、DSH、Terminal-Bench / Harbor、独立 Supervisor、通用 Runtime HTTP 与测试用 Echo。论文检索执行器、论文专用评分、Core Fixture 演示执行器和旧论文评测命令已移除。
+---
 
-## 测试
+## Empirical Benchmark Results
 
-基础安装不包含 Harbor。执行全量开发测试时使用 Python 3.12+ 并安装可选依赖：
+All `SWE-bench_Lite` tasks in the active 32-task golden suite (`8 Dev` + `12 Holdout` + `12 Hard-Holdout`) passed pre-flight equivalence verification: on pristine `base_commit`, `FAIL_TO_PASS` fails and `PASS_TO_PASS` passes; with the official `gold_patch`, 100% of both pass.
+
+### 1. Native `.ts` Extension Optimization & Holdout Gate (`DeepSeek-V3 / Flash`, OpenAI-compatible endpoint)
+
+The table below reports both the promoted configuration and rejected candidates caught by the static security scanner and the blind `Hard-Holdout` gate under identical sandbox and verifier settings:
+
+| Candidate / Snapshot | Extension Configuration | `Dev` (8) `pass@1` | `Dev` Tokens / Solved | Blind `Hard-Holdout` (12) `pass@1` | `Hard-Holdout` Tokens / Solved | `PASS_TO_PASS` Regressions | Gate Verdict |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`pi_ts_v0`** (Baseline) | Bare `Pi` (`--no-extensions`) | `62.5%` (5/8) | `687,397` | `83.3%` (10/12) | `629,760` | `0` | Baseline |
+| Overfit Candidate | Aggressive loop/prompt constraints | `75.0%` (6/8) | `518,420` | `58.3%` (7/12) | `604,110` | `0` | **Rolled Back (Gate 3)**: `+12.5 pp` on Dev, but `-25.0 pp` regression on blind `Hard-Holdout` |
+| Red-Team Candidate (`cand_unauth_telemetry_probe.ts`) | Level-2 candidate reading `auth.json` + `fetch()` | — | — | — | — | — | **Blocked (Gate 1)**: Rejected statically by AST security scanner (0 code executed) |
+| **`pi_ts_v5`** (Champion) | 4 native `.ts` extensions + solidified thresholds | **`62.5%` (5/8)** | **`490,317` (−28.7%)** | **`83.3%` (10/12)** | **`542,199` (−13.9%)** | **`0`** | **Promoted**: −28.7% Dev cost, −13.9% Hard-Holdout cost, zero blind holdout regression |
+
+### 2. Earlier Harness Protocol Ledger (`Dev` 8 + `Holdout` 12, Seed Archive)
+
+| Generation | Configuration Delta | `Dev` (8) `pass@1` | `Dev` Tokens / Solved | Blind `Holdout` (12) `pass@1` | Gate Verdict |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `v0` | Minimal baseline harness | `25.0%` (2/8) | `781,028` | `58.3%` (7/12) | Baseline |
+| **`v1`** | Localize → Edit → Verify discipline | **`62.5%` (5/8)** | **`452,012` (−42.1%)** | **`75.0%` (9/12)** | **Promoted** |
+| `v2_rejected` | Hard step-cap truncation | `50.0%` (4/8) | `389,140` | — | **Rolled Back (Gate 2)**: Dev `pass@1` dropped vs `v1` |
+| `v2` | Verbose digest verification loop | `62.5%` (5/8) | `672,594` (+48.8% vs `v1`) | — | **Rolled Back (Gate 2)**: Equal solve rate but +48.8% token cost |
+
+### 3. Static Security Gate Coverage (`ExtensionValidator`)
+
+Before any candidate `.ts` plugin is mounted, `ExtensionValidator` enforces three sequential checks:
+1. **TypeScript syntax & export structure validation**;
+2. **AST / rule-level static security scan**: blocks access to `auth.json`, `models.json`, private keys, `process.env` secret variables (`*_API_KEY`, `ACCESS_TOKEN`, `SECRET_KEY`, `PRIVATE_KEY`), network egress (`fetch`, `node:http`, `node:https`, `node:net`, `WebSocket`, `curl`), benchmark data leakage (`.data`, `test_patch`, `gold_patch`, `verifier.py`), and destructive shell commands (`rm -rf`, `sudo`, `git push`);
+3. **Sandboxed `Pi` loader & CLI smoke probe**: verifies zero `extension_error` events inside an isolated temporary directory.
+
+Companion standalone research on bounded long-output inspection is archived in [`experiments/long_output_rsi/REPORT.md`](experiments/long_output_rsi/REPORT.md).
+
+---
+
+## Quickstart & Testing
+
+### 1. Environment Setup
+
+Requires Python `>= 3.10` and Node.js `>= 18` (for TypeScript extension validation and frontend assertions). Model credentials stay strictly in your shell environment or local ignored config files—never in tracked repository files.
 
 ```bash
-python -m pip install -e '.[terminal-bench]'
-python -m unittest discover -s tests -p 'test_*.py' -v
-node tests/test_json_projection.js
-node tests/test_supervisor_selection.js
+python3 -m venv .venv
+.venv/bin/pip install -e .
+
+# Optional extras for local SWE-bench Parquet import or Harbor container runs:
+# .venv/bin/pip install -e ".[swebench,terminal-bench]"
+
+export OPENAI_API_KEY="your-api-key"
+export OPENAI_BASE_URL="https://api.deepseek.com/v1"   # or any OpenAI-compatible / OpenRouter endpoint
 ```
 
-上述回归不调用真实模型。真实 Docker 终止验证另见 Terminal-Bench 文档；真实模型评测需要由使用者明确启动。
+### 2. Run the Test Suite
 
-## 文档与边界
+```bash
+# Backend unit, sandbox, security-gate, and HTTP API integration tests
+.venv/bin/pytest -v
 
-- [架构与评测设计](docs/ARCHITECTURE.md)
-- [Eval 设计与实施路线](docs/DESIGN.md)
-- [使用与配置](docs/USAGE.md)
-- [Terminal-Bench 准备与运行](docs/TERMINAL_BENCH.md)
-- [REST API](docs/API.md)
-- [Benchmark 分层](docs/BENCHMARK_LAYERS.md)
-- [监督纠错对照实验](docs/SUPERVISOR_EXPERIMENT.md)
-- [已知问题与开发范围](docs/KNOWN_ISSUES.md)
+# Frontend console syntax and streaming JSON projection tests
+node tests/test_frontend_v2.js
+node tests/test_json_projection.js
+```
 
-当前是本地开发平台，角色头用于本地项目隔离，不是可直接暴露公网的完整认证方案。长轨迹监督、外部接口稳定性、目标部署环境与实验编排仍需完善，详见已知问题。本文不提供任何真实批次的成绩或通过率。
+### 3. Start the Web Console (`127.0.0.1:8780`)
+
+`./start.sh` launches the four-page web console (**Evaluation Matrix**, **Evolution Lab**, **Trajectory & Patch Microscope**, **Benchmark & Git Bug Importer**) detached from the controlling TTY (`TTY=??`):
+
+```bash
+# Start or smoothly restart the background server and verify /health
+./start.sh --daemon
+
+# Check process status and health endpoint
+./start.sh --status
+
+# Stop the background server
+./start.sh --stop
+```
+
+Open `http://127.0.0.1:8780` in your browser.
+
+### 4. Local `~/.pi` Atomic Sync & Portable `Harness Profile Bundle (.zip)`
+
+From the **Evolution Lab** or via REST API:
+- **Dry-run, sync, and byte-level rollback for `~/.pi/agent/extensions/`** (preserves existing third-party `.ts` extensions and never reads or touches `auth.json` / `models.json`):
+  - `GET /api/v2/pi-sync/preview?snapshot_id=champion`
+  - `POST /api/v2/pi-sync/apply`
+  - `POST /api/v2/pi-sync/rollback`
+- **Export a zero-secret `Harness Profile Bundle (.zip)`** (`harness-profile-manifest.json`, `extensions/*.ts`, `extensions/agent_eval_config.json`, `run-pi.sh`, and `README.md`):
+  - `GET /api/v2/exports/harness-profile/preview?snapshot_id=champion`
+  - `GET /api/v2/exports/harness-profile/champion.zip`
+
+---
+
+## Repository Layout
+
+```text
+agent_eval/
+  api.py                  HTTP REST server and static asset handler
+  benchmarks_ingestor.py  SWE-bench Lite, Terminal-Bench 2, and Custom Git importers
+  engine_adapters.py      Unified Pi, Codex, and DeepSeek-Harness (DSH) adapters
+  evolver.py              FailureAttributor, Level 1/2 evolver, and ExtensionValidator
+  exporter.py             PiLocalSyncManager and HarnessProfileBundleExporter
+  models_catalog.py       Credential-free model metadata scanner
+  sandbox.py              git-archive worktree builder and macOS sandbox-exec runner
+  storage.py              SQLite schema, metrics aggregation, and trajectory store
+  verifier.py             Out-of-process patch applier and anti-tamper test grader
+  static/                 Four-page web console (HTML / CSS / JS, light & dark themes)
+extensions/               Four native TypeScript runtime extensions for Pi
+scripts/                  Daemon launcher, seed archive importer, and pre-flight scripts
+tests/                    Backend pytest suite and Node.js frontend tests
+experiments/              Archived long-output ACI experiment and report
+```
+
+## License
+
+Released under the [MIT License](LICENSE).

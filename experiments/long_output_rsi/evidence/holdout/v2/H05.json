@@ -1,0 +1,77 @@
+{
+  "id": "H05",
+  "started": "2026-12-16T17:08:28.765004+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2135
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "soak_limit"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a2164c30b768966a2ddec257877e5db87ec3ea5e671cec247de8623065e55e33",
+            "bytes": 35119,
+            "lines": 627
+          },
+          "output": "ref_id=a2164c30b768 lines=627 bytes=35119 block starts: L0001 id=lane-7629; L0161 id=lane-1345; L0321 id=lane-1232; L0481 id=lane-7755\nL0001 id=lane-7629 peak_depth=1826 | t=00002s worker=31\nL0002 id=lane-589.prev peak_depth=1853 | t=00004s worker=20\nL0003 id=lane-7790 peak_depth=1902 | t=00006s worker=33\nL0004 id=lane-1283 peak_depth=1898 | t=00008s worker=29\nL0005 id=lane-2563 peak_depth=1874 | t=00010s worker=05\nL0006 id=lane-7366 peak_depth=1857 | t=00012s worker=25\n[... 615 tool-output lines omitted from model context ...]\nL0622 id=lane-1833 peak_depth=1806 | t=01244s worker=11\nL0623 id=lane-589 peak_depth=1850 | t=01246s worker=31\nL0624 id=lane-6302 peak_depth=1904 | t=01248s worker=35\nL0625 id=lane-7113 peak_depth=1814 | t=01250s worker=19\nL0626 id=lane-589.prev peak_depth=1848 | t=01252s worker=33\nL0627 id=lane-2347 peak_depth=1868 | t=01254s worker=36"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "queue"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "3eb47b9c24eb4543dfea065f8b705eb652d5520a9dcff6e98093b9b7c74ddabb",
+            "bytes": 35511,
+            "lines": 634
+          },
+          "output": "ref_id=3eb47b9c24eb lines=634 bytes=35511 block starts: L0001 id=lane-8658; L0161 id=lane-9798; L0321 id=lane-7972; L0481 id=lane-9037\nL0001 id=lane-8658 peak_depth=1791 | t=00002s worker=08\nL0002 id=lane-589.prev peak_depth=1841 | t=00004s worker=00\nL0003 id=lane-9641 peak_depth=1868 | t=00006s worker=11\nL0004 id=lane-3592 peak_depth=1869 | t=00008s worker=12\nL0005 id=lane-3988 peak_depth=1854 | t=00010s worker=34\nL0006 id=lane-5549 peak_depth=1792 | t=00012s worker=09\n[... 622 tool-output lines omitted from model context ...]\nL0629 id=lane-3174 peak_depth=1792 | t=01258s worker=09\nL0630 id=lane-2321 peak_depth=1807 | t=01260s worker=24\nL0631 id=lane-9522 peak_depth=1882 | t=01262s worker=25\nL0632 id=lane-589 peak_depth=1838 | t=01264s worker=26\nL0633 id=lane-589.prev peak_depth=1836 | t=01266s worker=24\nL0634 id=lane-4552 peak_depth=1877 | t=01268s worker=20"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "6a532b4754c3db933d6a9d16b7844c5acf64c109d8f208813fd62fc15bb16761",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"soak_limit\"},{\"tool\":\"open_output\",\"name\":\"queue\"}]}",
+      "finish": "stop",
+      "input_tokens": 325,
+      "output_tokens": 43
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2136
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "4351b8640bdd77ba81ff2e5f8cb5a4acb44fd8aa60b248412d2151c1ce7ec8d0",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0623\",\"value\":1850},\"B\":{\"line\":\"L0632\",\"value\":1838},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 1119,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4287,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

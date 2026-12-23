@@ -1,0 +1,106 @@
+{
+  "id": "D07",
+  "started": "2026-12-16T17:06:32.447143+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 4288
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "pressure_plan"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "5481921a759a76eca677569a91643fb16543b0e5b9e3bfcff0bd520b66f99846",
+            "bytes": 27038,
+            "lines": 487
+          },
+          "output": "ref_id=5481921a759a lines=487 bytes=27038 block starts: L0001 id=shard-4619; L0161 id=shard-9508; L0321 id=shard-4543; L0481 id=shard-6440\nL0001 t=00002s worker=16 id=shard-4619 socket_errors=1\nL0002 t=00004s worker=11 id=shard-238.prev socket_errors=10\nL0003 t=00006s worker=15 id=shard-8021 socket_errors=41\nL0004 t=00008s worker=33 id=shard-6924 socket_errors=22\nL0005 t=00010s worker=06 id=shard-238 socket_errors=7\nL0006 t=00012s worker=11 id=shard-1727 socket_errors=37\n[... 475 tool-output lines omitted from model context ...]\nL0482 t=00964s worker=14 id=shard-9572 socket_errors=1\nL0483 t=00966s worker=02 id=shard-4608 socket_errors=1\nL0484 t=00968s worker=29 id=shard-4965 socket_errors=1\nL0485 t=00970s worker=29 id=shard-1862 socket_errors=18\nL0486 t=00972s worker=36 id=shard-238.prev socket_errors=5\nL0487 t=00974s worker=21 id=shard-7901 socket_errors=1"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "worker_log"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "f4e941c5e80606e314cdd9cdb5f4ddf32a8d630039b0ee1ea38a5144ca2dbf12",
+            "bytes": 27460,
+            "lines": 494
+          },
+          "output": "ref_id=f4e941c5e806 lines=494 bytes=27460 block starts: L0001 id=shard-1417; L0161 id=shard-3579; L0321 id=shard-7733; L0481 id=shard-4679\nL0001 t=00002s worker=03 id=shard-1417 socket_errors=3\nL0002 t=00004s worker=01 id=shard-238.prev socket_errors=21\nL0003 t=00006s worker=22 id=shard-8550 socket_errors=1\nL0004 t=00008s worker=31 id=shard-1818 socket_errors=31\nL0005 t=00010s worker=26 id=shard-8803 socket_errors=1\nL0006 t=00012s worker=00 id=shard-7432 socket_errors=1\n[... 482 tool-output lines omitted from model context ...]\nL0489 t=00978s worker=18 id=shard-8670 socket_errors=1\nL0490 t=00980s worker=31 id=shard-7599 socket_errors=68\nL0491 t=00982s worker=25 id=shard-5886 socket_errors=62\nL0492 t=00984s worker=07 id=shard-1353 socket_errors=7\nL0493 t=00986s worker=18 id=shard-238.prev socket_errors=16\nL0494 t=00988s worker=33 id=shard-8445 socket_errors=33"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "b83bce77fbc177aabc097b4362f0448c2979dfb8d0852c3c00c7a3aa8cdb9721",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"pressure_plan\"},{\"tool\":\"open_output\",\"name\":\"worker_log\"}]}",
+      "finish": "stop",
+      "input_tokens": 330,
+      "output_tokens": 43
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2627
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "f4e941c5e806",
+            "pattern": "id=shard-238"
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "worker_log",
+          "output": "L0002 t=00004s worker=01 id=shard-238.prev socket_errors=21\nL0328 t=00656s worker=18 id=shard-238 socket_errors=18\nL0493 t=00986s worker=18 id=shard-238.prev socket_errors=16"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "e9e273421a1e2b581ecc0c92b7e951e69648f5206acf7885693aa4f18c6545d0",
+      "reply": "{\"calls\":[{\"tool\":\"search_output\",\"ref_id\":\"f4e941c5e806\",\"pattern\":\"id=shard-238\"}]}",
+      "finish": "stop",
+      "input_tokens": 1108,
+      "output_tokens": 67
+    },
+    {
+      "step_id": 3,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2900
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "576a6c35bbac5bf3ad14c86acbce57201c2504e4bfee42cf8ac8fbc19a2fe229",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0005\",\"value\":7},\"B\":{\"line\":\"L0328\",\"value\":18},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 1255,
+      "output_tokens": 65
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 9841,
+  "split": "dev",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

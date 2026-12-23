@@ -1,0 +1,11 @@
+{
+  "id": "H02",
+  "area": "load",
+  "counter": false,
+  "prompt": "Check the eviction count after a batch against the simulator budget. Field evictions. A: quota exact id=trial-562. B: simulator exact id=trial-562. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "quota": "trial-562",
+    "simulator": "trial-562"
+  },
+  "field": "evictions"
+}

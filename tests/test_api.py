@@ -1,158 +1,196 @@
+"""Agent-Eval 2.0 HTTP REST API 与四页静态控制台完整集成测试。"""
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 import threading
-import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
-from unittest.mock import patch
 
-from agent_eval.api import ApiHandler, EvaluationHTTPServer
-from agent_eval.service import Actor, EvaluationService
+from agent_eval.api import ApiV2Handler, EvaluationHTTPServer
+from agent_eval.eval_engine import AgentEvalPlatform
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
-class EvaluationApiTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory()
-        self.service = EvaluationService(Path(self.temp.name), project_root=PROJECT_ROOT)
-        self.service.ensure_demo_data(Actor())
-        handler = type("TestApiHandler", (ApiHandler,), {"service": self.service, "log_message": lambda *args: None})
-        self.server = EvaluationHTTPServer(("127.0.0.1", 0), handler)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
+class AgentEvalV2ApiTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.platform = AgentEvalPlatform(Path(cls.temp.name), auto_seed=True)
+        handler = type(
+            "TestApiV2Handler",
+            (ApiV2Handler,),
+            {"platform": cls.platform, "log_message": lambda *args: None},
+        )
+        cls.server = EvaluationHTTPServer(("127.0.0.1", 0), handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
 
-    def tearDown(self) -> None:
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join(timeout=2)
-        self.temp.cleanup()
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+        cls.platform.close()
+        cls.temp.cleanup()
 
-    def test_second_server_cannot_silently_share_the_same_port(self) -> None:
-        with self.assertRaises(OSError):
-            duplicate = EvaluationHTTPServer(self.server.server_address, ApiHandler)
-            duplicate.server_close()
+    def _get(self, path: str) -> dict:
+        with urllib.request.urlopen(self.base_url + path, timeout=15) as resp:
+            self.assertEqual(resp.status, 200)
+            body = json.loads(resp.read().decode("utf-8"))
+        self.assertTrue(body["ok"])
+        return body["data"]
 
-    def test_job_summary_omits_raw_trajectories_but_full_evidence_is_preserved(self) -> None:
-        actor = Actor()
-        benchmark = self.service.create_benchmark(actor, {
-            "manifest": {"id": "compact-job", "name": "Compact Job", "version": "1.0.0"},
-            "tasks": [{"id": "one", "instruction": "Say done"}],
-        }, publish=True)
-        snapshot = self.service.create_snapshot(actor, {"name": "Compact Echo", "version": "1", "adapter_type": "echo", "config": {}})
-        job = self.service.create_job(actor, {"benchmark_id": benchmark["id"], "agent_snapshot_ids": [snapshot["id"]]})
-        self.service.start_job(actor, job["id"])
-        self.service.close()
-        trial = self.service.list_trials(actor, job_id=job["id"])[0]
-        run = {"events": [{"payload": {"text": "x" * 2_000_000}}]}
-        self.service.database.update("trials", trial["id"], {"agent_run_json": run})
-        with urllib.request.urlopen(self.base_url + f"/api/v1/jobs/{job['id']}?view=summary") as response:
-            raw = response.read()
-        summary = json.loads(raw)["data"]
-        self.assertLess(len(raw), 10000)
-        self.assertEqual(summary["detail_view"], "summary")
-        self.assertEqual(summary["trials"][0]["id"], trial["id"])
-        self.assertEqual(summary["trials"][0]["outcome"], trial["outcome"])
-        self.assertNotIn("agent_run", summary["trials"][0])
-        self.assertNotIn("grades", summary["trials"][0])
-        self.assertNotIn("report", summary)
-        self.assertEqual(self.service.get_job(actor, job["id"])["trials"][0]["agent_run"], run)
+    def _post(self, path: str, payload: dict, expected_status: int = 201) -> dict:
+        req = urllib.request.Request(
+            self.base_url + path,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            self.assertEqual(resp.status, expected_status)
+            body = json.loads(resp.read().decode("utf-8"))
+        self.assertTrue(body["ok"])
+        return body["data"]
 
-    def test_health_dashboard_and_portal(self) -> None:
-        with urllib.request.urlopen(self.base_url + "/health") as response:
-            health = json.loads(response.read().decode("utf-8"))["data"]
-        with urllib.request.urlopen(self.base_url + "/api/v1/dashboard") as response:
-            dashboard = json.loads(response.read().decode("utf-8"))["data"]
-        with urllib.request.urlopen(self.base_url + "/") as response:
-            portal = response.read().decode("utf-8")
+    def test_health_and_four_page_console_assets(self) -> None:
+        health = self._get("/health")
         self.assertEqual(health["status"], "ok")
-        self.assertEqual(health["supervision_contract_version"], "task-completion-v2")
-        self.assertEqual(dashboard["counts"]["benchmarks"], 1)
-        self.assertEqual(dashboard["counts"]["snapshots"], 2)
-        self.assertIn("Agent Eval 评测", portal)
-        self.assertIn("执行轨迹", portal)
-        self.assertIn("Agent / Harbor 评测", portal)
-        snapshots = self.service.list_snapshots(Actor())
-        supervisor = next(item for item in snapshots if item["adapter_type"] == "llm-supervisor")
-        self.assertEqual(supervisor["version"], "1.3.3")
-        self.assertEqual(supervisor["config"]["api_key_env"], "EVAL_SUPERVISOR_API_KEY")
-        self.assertEqual(supervisor["config"]["review_contract_version"], "task-completion-v2")
-        dsh = next(item for item in snapshots if item["adapter_type"] == "dsh-headless")
-        self.assertEqual(dsh["version"], "1.2.0")
-        self.assertEqual(dsh["config"]["command"][1:], ["--profile", "headless", "--patch", "{patch_file}", "{instruction}"])
-        self.assertEqual(dsh["config"]["patch_file"], "examples/dsh-eval-session.patch.yml")
+        self.assertEqual(health["version"], "2.0.0")
 
-    def test_terminal_bench_backend_routes_expose_status_setup_and_direct_start(self) -> None:
-        with patch.object(self.service, "terminal_bench_status", return_value={"ready": True}) as status:
-            with urllib.request.urlopen(self.base_url + "/api/v1/terminal-bench/status") as response:
-                self.assertTrue(json.loads(response.read())["data"]["ready"])
-            status.assert_called_once()
-        registration = {"benchmark_id": "bench-1", "agent_snapshot_id": "asnap-1"}
-        with patch.object(self.service, "prepare_terminal_bench", return_value=registration) as prepare:
-            request = urllib.request.Request(self.base_url + "/api/v1/terminal-bench/setup", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(request) as response:
-                self.assertEqual(json.loads(response.read())["data"], registration)
-            prepare.assert_called_once()
-        started = {"job": {"id": "job-1", "status": "queued"}, "selected_task_ids": ["TB21-example"]}
-        with patch.object(self.service, "start_terminal_bench_evaluation", return_value=started) as start:
-            payload = json.dumps({"task_names": ["example"]}).encode()
-            request = urllib.request.Request(self.base_url + "/api/v1/terminal-bench/evaluations", data=payload, headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(request) as response:
-                self.assertEqual(json.loads(response.read())["data"], started)
-            start.assert_called_once_with(Actor(), {"task_names": ["example"]})
+        for asset_path, expected_marker in (
+            ("/", "横评矩阵台"),
+            ("/styles.css", "--bg-elevated"),
+            ("/app.js", "loadAbComparison"),
+        ):
+            with urllib.request.urlopen(self.base_url + asset_path, timeout=10) as resp:
+                self.assertEqual(resp.status, 200)
+                text = resp.read().decode("utf-8")
+                self.assertIn(expected_marker, text)
+                self.assertNotIn("mmlu", text.lower())
 
-    def test_agent_try_api_returns_observable_result(self) -> None:
-        snapshot = self.service.create_snapshot(Actor(), {"name": "Echo Playground", "version": "1.0.0", "adapter_type": "echo", "config": {}})
-        request = urllib.request.Request(
-            self.base_url + f"/api/v1/agent-snapshots/{snapshot['id']}/try",
-            data=json.dumps({"instruction": "你好"}, ensure_ascii=False).encode("utf-8"),
-            headers={"Content-Type": "application/json", "X-Role": "project_admin"},
-            method="POST",
+    def test_overview_and_models_expose_zero_secrets(self) -> None:
+        overview = self._get("/api/v2/overview")
+        models = self._get("/api/v2/models")
+        raw_overview = json.dumps(overview, ensure_ascii=False)
+        raw_models = json.dumps(models, ensure_ascii=False)
+
+        for secret_marker in ("apiKey", "api_key", "Bearer ", "sk-", "auth.json", "appSecret"):
+            self.assertNotIn(secret_marker, raw_overview)
+            self.assertNotIn(secret_marker, raw_models)
+
+        self.assertGreaterEqual(overview["counts"]["suites"], 3)
+        self.assertGreaterEqual(overview["counts"]["trial_results"], 68)
+        engine_types = {e["engine_type"] for e in overview["engines"]}
+        self.assertEqual(engine_types, {"pi", "codex", "dsh"})
+
+    def test_migrated_matrix_and_four_generation_evolution_ledger(self) -> None:
+        matrix = self._get("/api/v2/matrix?suite_id=swebench-lite&split=dev")
+        rows = matrix["rows"]
+        self.assertEqual(len(rows), 4)
+        by_ver = {r["snapshot_version"]: r for r in rows}
+        self.assertAlmostEqual(by_ver["v0"]["pass_at_1"], 0.25)
+        self.assertAlmostEqual(by_ver["v1"]["pass_at_1"], 0.625)
+        self.assertAlmostEqual(by_ver["v2_rejected"]["pass_at_1"], 0.50)
+        self.assertAlmostEqual(by_ver["v2"]["pass_at_1"], 0.625)
+        self.assertEqual(by_ver["v1"]["admission_tier"]["code"], "tier_a_admitted")
+        self.assertEqual(by_ver["v2"]["admission_tier"]["code"], "tier_b_cost_watch")
+
+        evo = self._get("/api/v2/evolution")
+        self.assertEqual(len(evo["experiments"]), 1)
+        exp = evo["experiments"][0]
+        self.assertEqual([g["version_label"] for g in exp["generations"]], ["v0", "v1", "v2_rejected", "v2"])
+        self.assertEqual(len(exp["m2_extension_slots"]), 4)
+
+    def test_microscope_trial_detail_and_ab_cross_version_diff(self) -> None:
+        ab_list = self._get("/api/v2/ab-tasks")
+        self.assertGreaterEqual(ab_list["total"], 20)
+        req_item = next(x for x in ab_list["items"] if x["task_id"] == "psf__requests-3362")
+        self.assertTrue(req_item["flipped_v0_to_v1"])
+
+        cmp_data = self._get(
+            f"/api/v2/ab-compare?left={req_item['default_left_trial_id']}&right={req_item['default_right_trial_id']}"
         )
-        with urllib.request.urlopen(request) as response:
-            result = json.loads(response.read().decode("utf-8"))["data"]
-        self.assertEqual(result["final_output"]["content"], "你好")
-        self.assertFalse(result["evidence"]["network_used"])
+        self.assertEqual(cmp_data["delta"]["outcome_transition"], "FAIL → PASS")
+        self.assertFalse(cmp_data["left"]["resolved"])
+        self.assertTrue(cmp_data["right"]["resolved"])
+        self.assertGreater(len(cmp_data["right"]["trajectory"]["steps"]), 10)
+        self.assertIn("stream_decode_response_unicode", cmp_data["right"]["model_patch"])
 
-    def test_supervision_and_trace_api(self) -> None:
-        actor = Actor()
-        benchmark = self.service.create_benchmark(actor, {
-            "manifest": {"id": "unit-supervision-api", "name": "Supervision API", "version": "1", "benchmark_type": "general"},
-            "tasks": [{"id": "unit-supervision", "instruction": "return expected", "expected_output": {"answer": "expected"},
-                "graders": [{"id": "unit-rule", "type": "rule", "config": {"contains": ["expected"]}}]}],
-        }, publish=True)
-        snapshot = self.service.create_snapshot(actor, {"name": "Unit Correction Echo", "version": "1", "adapter_type": "echo", "config": {
-            "fixed_output": "wrong", "corrected_output": "expected", "fixture_events": [
-                {"event_type": "tool_call", "payload": {"name": "unit_read", "arguments": {}}}]}})
-        job = self.service.create_job(actor, {"benchmark_id": benchmark["id"], "agent_snapshot_ids": [snapshot["id"]]})
-        self.service.start_job(actor, job["id"])
-        deadline = time.monotonic() + 5
-        trial = None
-        while time.monotonic() < deadline:
-            trials = self.service.list_trials(actor, job_id=job["id"])
-            if trials and trials[0]["outcome"] is not None:
-                trial = trials[0]
-                break
-            time.sleep(0.02)
-        self.assertIsNotNone(trial)
-        request = urllib.request.Request(
-            self.base_url + f"/api/v1/trials/{trial['id']}/supervise",
-            data=b"{}",
-            headers={"Content-Type": "application/json", "X-Role": "project_admin"},
-            method="POST",
-        )
-        with urllib.request.urlopen(request) as response:
-            supervision = json.loads(response.read().decode("utf-8"))["data"]
-        self.assertEqual(supervision["verdict"], "fail")
-        with urllib.request.urlopen(self.base_url + f"/api/v1/trials/{trial['id']}/trace?view=detail") as response:
-            trace = json.loads(response.read().decode("utf-8"))["data"]
-        self.assertEqual(trace["actions"]["pending_supervision_id"], supervision["id"])
-        self.assertIn("tool_call", {node["type"] for node in trace["nodes"]})
+    def test_suites_public_tasks_never_leak_test_or_gold_patches(self) -> None:
+        suites = {s["id"]: s for s in self._get("/api/v2/suites")}
+        self.assertGreaterEqual(suites["swebench-lite"]["task_count"], 20)
+        self.assertEqual(suites["terminal-bench-2"]["task_count"], 89)
+
+        tasks_resp = self._get("/api/v2/tasks?suite_id=swebench-lite")
+        for task in tasks_resp["items"]:
+            self.assertNotIn("test_patch", task)
+            self.assertNotIn("gold_patch", task)
+            self.assertTrue(task["has_test_patch"])
+
+        tb2_resp = self._get("/api/v2/tasks?suite_id=terminal-bench-2&limit=10")
+        self.assertEqual(len(tb2_resp["items"]), 10)
+
+    def test_hf_parquet_catalog_and_import_and_custom_git_importer(self) -> None:
+        cat = self._get("/api/v2/swebench/catalog?repo=psf/requests&limit=10")
+        if cat["parquet_available"]:
+            unimported = [x["instance_id"] for x in cat["items"] if not x["imported"]]
+            if unimported:
+                imported = self._post(
+                    "/api/v2/swebench/import",
+                    {"instance_ids": [unimported[0]], "split": "regression"},
+                )
+                self.assertEqual(imported["imported_count"], 1)
+
+        # 测试自定义 Git 仓库 Bug 导入（含校验成功与非法 commit 拦截）
+        with tempfile.TemporaryDirectory() as repo_tmp:
+            rdir = Path(repo_tmp)
+            (rdir / "app.py").write_text("def add(a, b):\n    return a - b\n", encoding="utf-8")
+            (rdir / "test_app.py").write_text("from app import add\ndef test_add():\n    assert add(2, 3) == 5\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=rdir, check=True)
+            subprocess.run(["git", "config", "user.email", "t@local"], cwd=rdir, check=True)
+            subprocess.run(["git", "config", "user.name", "tester"], cwd=rdir, check=True)
+            subprocess.run(["git", "add", "-A"], cwd=rdir, check=True)
+            subprocess.run(["git", "commit", "-qm", "buggy base"], cwd=rdir, check=True)
+            sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=rdir, text=True).strip()
+
+            created_task = self._post(
+                "/api/v2/tasks/custom-git",
+                {
+                    "repo_path": str(rdir),
+                    "base_commit": sha[:8],
+                    "problem_statement": "add(2, 3) returns -1 instead of 5",
+                    "test_command": "pytest -q test_app.py",
+                    "split": "dev",
+                },
+            )
+            self.assertEqual(created_task["base_commit"], sha)
+            self.assertEqual(created_task["suite_id"], "custom-git")
+
+            # 非法 commit 必须返回 400
+            bad_req = urllib.request.Request(
+                self.base_url + "/api/v2/tasks/custom-git",
+                data=json.dumps(
+                    {
+                        "repo_path": str(rdir),
+                        "base_commit": "deadbeef9999999",
+                        "problem_statement": "bug",
+                        "test_command": "pytest",
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(bad_req, timeout=10)
+            self.assertEqual(ctx.exception.code, 400)
 
 
 if __name__ == "__main__":

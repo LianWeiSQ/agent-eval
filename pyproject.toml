@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-evaluation"
-version = "1.0.0"
-description = "Agent evaluation control plane, runner, graders, API, CLI and Portal"
+version = "2.0.0"
+description = "Agent-Eval 2.0: Coding / CLI Agent multi-model x multi-engine evaluation, admission gate and Pi self-evolution platform"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-terminal-bench = ["harbor==0.22.0", "PyYAML>=6,<7"]
+terminal-bench = ["harbor==0.22.0"]
+swebench = ["pyarrow>=15.0.0"]
 
 [project.scripts]
 agent-eval = "agent_eval.cli:main"
@@ -20,4 +21,8 @@ agent-eval = "agent_eval.cli:main"
 include = ["agent_eval*"]
 
 [tool.setuptools.package-data]
-agent_eval = ["static/*.html", "static/*.js", "dsh_process_guard.js"]
+agent_eval = ["static/*.html", "static/*.js", "static/*.css", "dsh_process_guard.js", "aci_assets/*.py"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

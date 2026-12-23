@@ -1,0 +1,77 @@
+{
+  "id": "D02",
+  "started": "2026-12-16T17:05:32.261044+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2010
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "invoice"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "c6e0f727e93d045b4e382647a82e361802ee278e1818971c36f267520d01113d",
+            "bytes": 29167,
+            "lines": 540
+          },
+          "output": "L0001 page=01 entry=0001 id=INV-7087 net_cents=198355\nL0002 page=01 entry=0002 id=INV-219.prev net_cents=198325\nL0003 page=01 entry=0003 id=INV-7013 net_cents=198268\nL0004 page=01 entry=0004 id=INV-4273 net_cents=198319\nL0005 page=01 entry=0005 id=INV-6712 net_cents=198290\nL0006 page=01 entry=0006 id=INV-9369 net_cents=198355\nL0007 page=01 entry=0007 id=INV-6168 net_cents=198271\nL0008 page=01 entry=0008 id=INV-6552 net_cents=198363\nL0009 page=01 entry=0009 id=INV-9440 net_cents=198286\nL0010 page=01 entry=0010 id=INV-7472 net_cents=198285\nL0011 page=01 entry=0011 id=INV-2658 net_cents=198372\nL0012 page=01 entry=0012 id=INV-3417 net_cents=198333\nL0013 page=01 entry=0013 id=INV-6582 net_cents=198368\nL0014 page=01 entry=0014 id=INV-4474 net_cents=198290\nL0015 page=01 entry=0015 id=INV-9333 net_cents=198360\nL0016 page=01 entry=0016 id=INV-3389 net_cents=198372\nL0017 page=01 entry=0017 id=INV-8893 net_cents=198346\nL0018 page=01 entry=0018 id=INV-9766 net_cents=198368\nL0019 page=01 entry=0019 id=INV-7489 net_cents=198373\nL0020 page=01 entry=0020 id=INV-1356 net_cents=198371\n[... 500 tool-output lines omitted from model context ...]\nL0521 page=27 entry=0521 id=INV-2780 net_cents=198350\nL0522 page=27 entry=0522 id=INV-5078 net_cents=198365\nL0523 page=27 entry=0523 id=INV-3680 net_cents=198296\nL0524 page=27 entry=0524 id=INV-3972 net_cents=198346\nL0525 page=27 entry=0525 id=INV-5683 net_cents=198355\nL0526 page=27 entry=0526 id=INV-3635 net_cents=198278\nL0527 page=27 entry=0527 id=INV-6942 net_cents=198290\nL0528 page=27 entry=0528 id=INV-2672 net_cents=198330\nL0529 page=27 entry=0529 id=INV-9722 net_cents=198324\nL0530 page=27 entry=0530 id=INV-7684 net_cents=198372\nL0531 page=27 entry=0531 id=INV-5429 net_cents=198377\nL0532 page=27 entry=0532 id=INV-7508 net_cents=198343\nL0533 page=27 entry=0533 id=INV-2559 net_cents=198317\nL0534 page=27 entry=0534 id=INV-2730 net_cents=198326\nL0535 page=27 entry=0535 id=INV-9041 net_cents=198276\nL0536 page=27 entry=0536 id=INV-219 net_cents=198322\nL0537 page=27 entry=0537 id=INV-6125 net_cents=198371\nL0538 page=27 entry=0538 id=INV-9255 net_cents=198280\nL0539 page=27 entry=0539 id=INV-219.prev net_cents=198320\nL0540 page=27 entry=0540 id=INV-9617 net_cents=198344"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "ledger"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a53bb19e18ae91139a5d614839f03dc6bb199782299d4cc2c3e62bb380a0d58a",
+            "bytes": 29545,
+            "lines": 547
+          },
+          "output": "L0001 page=01 entry=0001 id=PAY-1631 net_cents=198348\nL0002 page=01 entry=0002 id=PAY-311.prev net_cents=198325\nL0003 page=01 entry=0003 id=PAY-8657 net_cents=198367\nL0004 page=01 entry=0004 id=PAY-311 net_cents=198322\nL0005 page=01 entry=0005 id=PAY-4479 net_cents=198372\nL0006 page=01 entry=0006 id=PAY-3828 net_cents=198346\nL0007 page=01 entry=0007 id=PAY-5563 net_cents=198321\nL0008 page=01 entry=0008 id=PAY-3112 net_cents=198357\nL0009 page=01 entry=0009 id=PAY-9320 net_cents=198363\nL0010 page=01 entry=0010 id=PAY-4348 net_cents=198299\nL0011 page=01 entry=0011 id=PAY-3380 net_cents=198348\nL0012 page=01 entry=0012 id=PAY-2030 net_cents=198359\nL0013 page=01 entry=0013 id=PAY-3349 net_cents=198305\nL0014 page=01 entry=0014 id=PAY-8740 net_cents=198294\nL0015 page=01 entry=0015 id=PAY-4597 net_cents=198360\nL0016 page=01 entry=0016 id=PAY-3830 net_cents=198278\nL0017 page=01 entry=0017 id=PAY-8393 net_cents=198302\nL0018 page=01 entry=0018 id=PAY-4970 net_cents=198371\nL0019 page=01 entry=0019 id=PAY-2930 net_cents=198296\nL0020 page=01 entry=0020 id=PAY-6568 net_cents=198341\n[... 507 tool-output lines omitted from model context ...]\nL0528 page=27 entry=0528 id=PAY-3942 net_cents=198374\nL0529 page=27 entry=0529 id=PAY-3496 net_cents=198282\nL0530 page=27 entry=0530 id=PAY-7115 net_cents=198352\nL0531 page=27 entry=0531 id=PAY-2436 net_cents=198331\nL0532 page=27 entry=0532 id=PAY-9437 net_cents=198315\nL0533 page=27 entry=0533 id=PAY-3652 net_cents=198269\nL0534 page=27 entry=0534 id=PAY-1413 net_cents=198347\nL0535 page=27 entry=0535 id=PAY-6221 net_cents=198348\nL0536 page=27 entry=0536 id=PAY-4759 net_cents=198310\nL0537 page=27 entry=0537 id=PAY-4710 net_cents=198350\nL0538 page=27 entry=0538 id=PAY-5116 net_cents=198326\nL0539 page=27 entry=0539 id=PAY-7111 net_cents=198331\nL0540 page=27 entry=0540 id=PAY-7413 net_cents=198370\nL0541 page=28 entry=0541 id=PAY-6162 net_cents=198377\nL0542 page=28 entry=0542 id=PAY-6539 net_cents=198376\nL0543 page=28 entry=0543 id=PAY-3014 net_cents=198315\nL0544 page=28 entry=0544 id=PAY-9364 net_cents=198314\nL0545 page=28 entry=0545 id=PAY-8325 net_cents=198360\nL0546 page=28 entry=0546 id=PAY-311.prev net_cents=198320\nL0547 page=28 entry=0547 id=PAY-1989 net_cents=198340"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "eec7c2db2925c03dec66b9cdc1b160be3f1c02e93d7cadba403b15a9efc4b16b",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"invoice\"},{\"tool\":\"open_output\",\"name\":\"ledger\"}]}",
+      "finish": "stop",
+      "input_tokens": 239,
+      "output_tokens": 27
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3025
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "b23701cece88c27e0a1470725445fa0c4e11371cbd80f5298b84de51ace3350a",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0536\",\"value\":198322},\"B\":{\"line\":\"L0004\",\"value\":198322},\"relation\":\"equal\"}}",
+      "finish": "stop",
+      "input_tokens": 2173,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5049,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

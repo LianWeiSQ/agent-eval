@@ -1,0 +1,11 @@
+{
+  "id": "H05",
+  "area": "load",
+  "counter": false,
+  "prompt": "Compare peak queue depth with the soak limit. Field peak_depth. A: soak_limit exact id=lane-589. B: queue exact id=lane-589. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "soak_limit": "lane-589",
+    "queue": "lane-589"
+  },
+  "field": "peak_depth"
+}

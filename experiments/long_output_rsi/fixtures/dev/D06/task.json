@@ -1,0 +1,11 @@
+{
+  "id": "D06",
+  "area": "audit",
+  "counter": false,
+  "prompt": "Compare renewal grace days in the master agreement and signed addendum. Field grace_days. A: agreement exact id=sec-731. B: addendum exact id=amend-422. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "agreement": "sec-731",
+    "addendum": "amend-422"
+  },
+  "field": "grace_days"
+}

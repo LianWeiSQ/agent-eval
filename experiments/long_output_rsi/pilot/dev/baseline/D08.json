@@ -1,0 +1,30 @@
+{
+  "id": "D08",
+  "started": "2026-12-16T17:04:35.997437+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 6374
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "e15babb1ed0e30b75d35b87ebd8136e4a48d840c7f0715ebb30f2e9fc9c428ef",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"STD-454\"},{\"tool\":\"open_output\",\"name\":\"BATCH-171\"}]}{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 201,
+      "output_tokens": 235
+    }
+  ],
+  "exit": "invalid_json",
+  "latency_ms": 6379,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "sha_after": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "frozen_sha": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb"
+}

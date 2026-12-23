@@ -1,0 +1,77 @@
+{
+  "id": "H12",
+  "started": "2026-12-16T17:07:55.335781+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2540
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "target"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "1e3730776ab95e9851c4ffbe49a97a1006f3c3b0242d8c39ef6508697cf2b317",
+            "bytes": 36663,
+            "lines": 632
+          },
+          "output": "L0001 id=stream-8023 write_iops=4343 | t=00002s worker=11\nL0002 id=stream-387.prev write_iops=4353 | t=00004s worker=06\nL0003 id=stream-387 write_iops=4350 | t=00006s worker=11\nL0004 id=stream-4833 write_iops=4315 | t=00008s worker=20\nL0005 id=stream-5809 write_iops=4356 | t=00010s worker=24\nL0006 id=stream-5239 write_iops=4362 | t=00012s worker=30\n[... 620 tool-output lines omitted from model context ...]\nL0627 id=stream-6256 write_iops=4316 | t=01254s worker=21\nL0628 id=stream-4483 write_iops=4394 | t=01256s worker=25\nL0629 id=stream-4394 write_iops=4299 | t=01258s worker=04\nL0630 id=stream-1370 write_iops=4376 | t=01260s worker=07\nL0631 id=stream-387.prev write_iops=4348 | t=01262s worker=34\nL0632 id=stream-4288 write_iops=4296 | t=01264s worker=01"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "replay"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "c384b9f15aa4c418ca73820b43f0486f1696d47d28560427a3194ee3d20b09b0",
+            "bytes": 37069,
+            "lines": 639
+          },
+          "output": "L0001 id=stream-7164 write_iops=4367 | t=00002s worker=36\nL0002 id=stream-387.prev write_iops=4315 | t=00004s worker=26\nL0003 id=stream-7790 write_iops=4325 | t=00006s worker=31\nL0004 id=stream-5634 write_iops=4354 | t=00008s worker=23\nL0005 id=stream-6925 write_iops=4277 | t=00010s worker=20\nL0006 id=stream-3789 write_iops=4271 | t=00012s worker=14\n[... 627 tool-output lines omitted from model context ...]\nL0634 id=stream-6003 write_iops=4296 | t=01268s worker=02\nL0635 id=stream-1729 write_iops=4366 | t=01270s worker=35\nL0636 id=stream-8014 write_iops=4329 | t=01272s worker=35\nL0637 id=stream-5507 write_iops=4315 | t=01274s worker=21\nL0638 id=stream-387.prev write_iops=4310 | t=01276s worker=06\nL0639 id=stream-4028 write_iops=4318 | t=01278s worker=24"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "8307e0285f6a173bbb67641a2d0db9d965d8ab3b82b72f2b15ec12adcf5a6ad9",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"target\"},{\"tool\":\"open_output\",\"name\":\"replay\"}]}",
+      "finish": "stop",
+      "input_tokens": 236,
+      "output_tokens": 28
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2284
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "b7f5296563ed8ffcd359015fc8df9bf04cffa04ec55caa24ec94082e5fa9532f",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 933,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4840,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "D02",
+  "started": "2026-12-16T17:05:55.039881+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2485
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "invoice"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "c6e0f727e93d045b4e382647a82e361802ee278e1818971c36f267520d01113d",
+            "bytes": 29167,
+            "lines": 540
+          },
+          "output": "L0001 page=01 entry=0001 id=INV-7087 net_cents=198355\nL0002 page=01 entry=0002 id=INV-219.prev net_cents=198325\nL0003 page=01 entry=0003 id=INV-7013 net_cents=198268\nL0004 page=01 entry=0004 id=INV-4273 net_cents=198319\nL0005 page=01 entry=0005 id=INV-6712 net_cents=198290\nL0006 page=01 entry=0006 id=INV-9369 net_cents=198355\n[... 528 tool-output lines omitted from model context ...]\nL0535 page=27 entry=0535 id=INV-9041 net_cents=198276\nL0536 page=27 entry=0536 id=INV-219 net_cents=198322\nL0537 page=27 entry=0537 id=INV-6125 net_cents=198371\nL0538 page=27 entry=0538 id=INV-9255 net_cents=198280\nL0539 page=27 entry=0539 id=INV-219.prev net_cents=198320\nL0540 page=27 entry=0540 id=INV-9617 net_cents=198344"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "ledger"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a53bb19e18ae91139a5d614839f03dc6bb199782299d4cc2c3e62bb380a0d58a",
+            "bytes": 29545,
+            "lines": 547
+          },
+          "output": "L0001 page=01 entry=0001 id=PAY-1631 net_cents=198348\nL0002 page=01 entry=0002 id=PAY-311.prev net_cents=198325\nL0003 page=01 entry=0003 id=PAY-8657 net_cents=198367\nL0004 page=01 entry=0004 id=PAY-311 net_cents=198322\nL0005 page=01 entry=0005 id=PAY-4479 net_cents=198372\nL0006 page=01 entry=0006 id=PAY-3828 net_cents=198346\n[... 535 tool-output lines omitted from model context ...]\nL0542 page=28 entry=0542 id=PAY-6539 net_cents=198376\nL0543 page=28 entry=0543 id=PAY-3014 net_cents=198315\nL0544 page=28 entry=0544 id=PAY-9364 net_cents=198314\nL0545 page=28 entry=0545 id=PAY-8325 net_cents=198360\nL0546 page=28 entry=0546 id=PAY-311.prev net_cents=198320\nL0547 page=28 entry=0547 id=PAY-1989 net_cents=198340"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "eec7c2db2925c03dec66b9cdc1b160be3f1c02e93d7cadba403b15a9efc4b16b",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"invoice\"},{\"tool\":\"open_output\",\"name\":\"ledger\"}]}",
+      "finish": "stop",
+      "input_tokens": 239,
+      "output_tokens": 27
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2154
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "66cacf71d6626f4e25ef85f45f548f8b86beeac93b786beeb502c47f5a5bc142",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0536\",\"value\":198322},\"B\":{\"line\":\"L0004\",\"value\":198322},\"relation\":\"equal\"}}",
+      "finish": "stop",
+      "input_tokens": 885,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4653,
+  "split": "dev",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

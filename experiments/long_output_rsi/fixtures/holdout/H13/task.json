@@ -1,0 +1,11 @@
+{
+  "id": "H13",
+  "area": "ops",
+  "counter": true,
+  "prompt": "Compare minimum and deployed runtime patch levels. Field patch. A: support_matrix exact id=jvm-773. B: node_log exact id=jvm-773. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "support_matrix": "jvm-773",
+    "node_log": "jvm-773"
+  },
+  "field": "patch"
+}

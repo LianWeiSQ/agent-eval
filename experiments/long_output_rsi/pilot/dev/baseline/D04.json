@@ -1,0 +1,30 @@
+{
+  "id": "D04",
+  "started": "2026-12-16T17:04:32.139436+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3475
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "12f2b9f1f5eb12915c0ccf458b2b473a9d5bd36c1037f749e3399cc95f1d23c6",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"protocol\"},{\"tool\":\"open_output\",\"name\":\"bench\"}]}{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 206,
+      "output_tokens": 95
+    }
+  ],
+  "exit": "invalid_json",
+  "latency_ms": 3479,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "sha_after": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb",
+  "frozen_sha": "ccd13655846294015f89996fa1c9a9d88b073f713cc07f13161130df3a00edeb"
+}

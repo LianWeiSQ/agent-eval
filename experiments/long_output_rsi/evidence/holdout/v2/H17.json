@@ -1,0 +1,118 @@
+{
+  "id": "H17",
+  "started": "2026-12-16T17:09:02.603875+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2787
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "compat"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a78da2397103f85410c5582d712c7e19cd0edae5c9244f2ff59ba033599a4249",
+            "bytes": 27974,
+            "lines": 579
+          },
+          "output": "ref_id=a78da2397103 lines=579 bytes=27974 block starts: L0001 id=codec-9475; L0161 id=codec-4524; L0321 id=codec-4746; L0481 id=codec-2381\nL0001 id=codec-9475 abi=55 | node=25 event=load\nL0002 id=codec-386.prev abi=24 | node=26 event=apply\nL0003 id=codec-5364 abi=47 | node=14 event=apply\nL0004 id=codec-9192 abi=73 | node=42 event=load\nL0005 id=codec-9206 abi=1 | node=06 event=check\nL0006 id=codec-9165 abi=14 | node=15 event=apply\n[... 567 tool-output lines omitted from model context ...]\nL0574 id=codec-5168 abi=1 | node=18 event=apply\nL0575 id=codec-2111 abi=1 | node=11 event=apply\nL0576 id=codec-1370 abi=22 | node=20 event=load\nL0577 id=codec-6004 abi=72 | node=04 event=check\nL0578 id=codec-386.prev abi=19 | node=30 event=apply\nL0579 id=codec-3015 abi=53 | node=15 event=apply"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "stack"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "8e91e4109d269d18d341fe1e22dcd146b2301ad72114b20018894449cfe4cf13",
+            "bytes": 28300,
+            "lines": 586
+          },
+          "output": "ref_id=8e91e4109d26 lines=586 bytes=28300 block starts: L0001 id=codec-2688; L0161 id=codec-3179; L0321 id=codec-8861; L0481 id=codec-3375\nL0001 id=codec-2688 abi=38 | node=38 event=load\nL0002 id=codec-386.prev abi=25 | node=37 event=apply\nL0003 id=codec-2600 abi=49 | node=00 event=check\nL0004 id=codec-4412 abi=28 | node=12 event=check\nL0005 id=codec-3857 abi=11 | node=07 event=load\nL0006 id=codec-1300 abi=29 | node=00 event=load\n[... 574 tool-output lines omitted from model context ...]\nL0581 id=codec-2413 abi=1 | node=13 event=apply\nL0582 id=codec-7229 abi=3 | node=29 event=apply\nL0583 id=codec-2091 abi=1 | node=41 event=apply\nL0584 id=codec-1621 abi=48 | node=21 event=apply\nL0585 id=codec-386.prev abi=20 | node=35 event=load\nL0586 id=codec-8583 abi=2 | node=33 event=load"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "dbf50a5b70a288c8729dab904331a1e87aa066ead4f1ad177f792bd531ecec2a",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"compat\"},{\"tool\":\"open_output\",\"name\":\"stack\"}]}",
+      "finish": "stop",
+      "input_tokens": 321,
+      "output_tokens": 41
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3028
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "a78da2397103",
+            "pattern": "id=codec-386 "
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "compat",
+          "output": "L0278 id=codec-386 abi=21 | node=07 event=apply"
+        },
+        {
+          "call": {
+            "tool": "search_output",
+            "ref_id": "8e91e4109d26",
+            "pattern": "id=codec-386 "
+          },
+          "repeat": false,
+          "readback": true,
+          "denied": false,
+          "source_name": "stack",
+          "output": "L0392 id=codec-386 abi=22 | node=22 event=load"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "014f314159d6ba304881baea02769a015c05ce8ef8a8d3ff641f4773ef2a32a1",
+      "reply": "{\"calls\":[{\"tool\":\"search_output\",\"ref_id\":\"a78da2397103\",\"pattern\":\"id=codec-386 \"},{\"tool\":\"search_output\",\"ref_id\":\"8e91e4109d26\",\"pattern\":\"id=codec-386 \"}]}",
+      "finish": "stop",
+      "input_tokens": 1016,
+      "output_tokens": 89
+    },
+    {
+      "step_id": 3,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2347
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "19d62f150cd35eb000479c6b0a5dba9f4d6c191750f865110981dd1e90be444e",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0278\",\"value\":21},\"B\":{\"line\":\"L0392\",\"value\":22},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 1182,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 8184,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

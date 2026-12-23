@@ -1,0 +1,11 @@
+{
+  "id": "D08",
+  "area": "spec",
+  "counter": true,
+  "prompt": "Check measured wavelength against the reference sample. Field lambda_nm. A: reference exact id=STD-454. B: assay exact id=BATCH-171. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "reference": "STD-454",
+    "assay": "BATCH-171"
+  },
+  "field": "lambda_nm"
+}

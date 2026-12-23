@@ -1,0 +1,77 @@
+{
+  "id": "H17",
+  "started": "2026-12-16T17:08:07.106264+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2326
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "compat"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a78da2397103f85410c5582d712c7e19cd0edae5c9244f2ff59ba033599a4249",
+            "bytes": 27974,
+            "lines": 579
+          },
+          "output": "L0001 id=codec-9475 abi=55 | node=25 event=load\nL0002 id=codec-386.prev abi=24 | node=26 event=apply\nL0003 id=codec-5364 abi=47 | node=14 event=apply\nL0004 id=codec-9192 abi=73 | node=42 event=load\nL0005 id=codec-9206 abi=1 | node=06 event=check\nL0006 id=codec-9165 abi=14 | node=15 event=apply\n[... 567 tool-output lines omitted from model context ...]\nL0574 id=codec-5168 abi=1 | node=18 event=apply\nL0575 id=codec-2111 abi=1 | node=11 event=apply\nL0576 id=codec-1370 abi=22 | node=20 event=load\nL0577 id=codec-6004 abi=72 | node=04 event=check\nL0578 id=codec-386.prev abi=19 | node=30 event=apply\nL0579 id=codec-3015 abi=53 | node=15 event=apply"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "stack"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "8e91e4109d269d18d341fe1e22dcd146b2301ad72114b20018894449cfe4cf13",
+            "bytes": 28300,
+            "lines": 586
+          },
+          "output": "L0001 id=codec-2688 abi=38 | node=38 event=load\nL0002 id=codec-386.prev abi=25 | node=37 event=apply\nL0003 id=codec-2600 abi=49 | node=00 event=check\nL0004 id=codec-4412 abi=28 | node=12 event=check\nL0005 id=codec-3857 abi=11 | node=07 event=load\nL0006 id=codec-1300 abi=29 | node=00 event=load\n[... 574 tool-output lines omitted from model context ...]\nL0581 id=codec-2413 abi=1 | node=13 event=apply\nL0582 id=codec-7229 abi=3 | node=29 event=apply\nL0583 id=codec-2091 abi=1 | node=41 event=apply\nL0584 id=codec-1621 abi=48 | node=21 event=apply\nL0585 id=codec-386.prev abi=20 | node=35 event=load\nL0586 id=codec-8583 abi=2 | node=33 event=load"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "a53697141d586e5fe2d02a62e62ceb9b44f85a2833c14842eb7ce19c67c69840",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"compat\"},{\"tool\":\"open_output\",\"name\":\"stack\"}]}",
+      "finish": "stop",
+      "input_tokens": 232,
+      "output_tokens": 27
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2774
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "f56f4c2d60018d386fe7a99dbecbbcac80c7fd3f34a40f9377160272947aee8a",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 808,
+      "output_tokens": 32
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5115,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

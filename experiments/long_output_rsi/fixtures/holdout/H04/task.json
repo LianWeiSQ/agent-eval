@@ -1,0 +1,11 @@
+{
+  "id": "H04",
+  "area": "ops",
+  "counter": false,
+  "prompt": "Compare required and running UI bundle revisions. Field bundle_rev. A: release exact id=ui-323. B: frontend exact id=ui-323. Exclude .prev and other IDs. Compare B to A.",
+  "sources": {
+    "release": "ui-323",
+    "frontend": "ui-323"
+  },
+  "field": "bundle_rev"
+}

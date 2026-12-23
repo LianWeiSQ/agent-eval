@@ -1,0 +1,77 @@
+{
+  "id": "H20",
+  "started": "2026-12-16T17:08:12.270715+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 4431
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "appendix"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "cf70953a0a63a90d8953b5914d8c1ca88d939be7f2e57478db3652ff2a21801e",
+            "bytes": 26683,
+            "lines": 468
+          },
+          "output": "L0001 id=proc-5569 exposure_ms=692 | sect=01 sample=0001\nL0002 id=proc-386.prev exposure_ms=684 | sect=01 sample=0002\nL0003 id=proc-3415 exposure_ms=690 | sect=01 sample=0003\nL0004 id=proc-6393 exposure_ms=697 | sect=01 sample=0004\nL0005 id=proc-2815 exposure_ms=627 | sect=01 sample=0005\nL0006 id=proc-4617 exposure_ms=694 | sect=01 sample=0006\n[... 456 tool-output lines omitted from model context ...]\nL0463 id=proc-3350 exposure_ms=729 | sect=10 sample=0463\nL0464 id=proc-9317 exposure_ms=708 | sect=10 sample=0464\nL0465 id=proc-3590 exposure_ms=726 | sect=10 sample=0465\nL0466 id=proc-1026 exposure_ms=647 | sect=10 sample=0466\nL0467 id=proc-386.prev exposure_ms=679 | sect=10 sample=0467\nL0468 id=proc-4052 exposure_ms=682 | sect=10 sample=0468"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "replication"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "75f0a54131f78ac6fc99a314e88ea3d7c262e847d65f58fb780787bfae7b71b5",
+            "bytes": 26607,
+            "lines": 475
+          },
+          "output": "L0001 id=exp-1650 exposure_ms=680 | sect=01 sample=0001\nL0002 id=exp-815.prev exposure_ms=692 | sect=01 sample=0002\nL0003 id=exp-6600 exposure_ms=641 | sect=01 sample=0003\nL0004 id=exp-7531 exposure_ms=677 | sect=01 sample=0004\nL0005 id=exp-4990 exposure_ms=721 | sect=01 sample=0005\nL0006 id=exp-3984 exposure_ms=738 | sect=01 sample=0006\n[... 463 tool-output lines omitted from model context ...]\nL0470 id=exp-8888 exposure_ms=677 | sect=10 sample=0470\nL0471 id=exp-4403 exposure_ms=651 | sect=10 sample=0471\nL0472 id=exp-3057 exposure_ms=648 | sect=10 sample=0472\nL0473 id=exp-5568 exposure_ms=724 | sect=10 sample=0473\nL0474 id=exp-815.prev exposure_ms=687 | sect=10 sample=0474\nL0475 id=exp-2269 exposure_ms=657 | sect=10 sample=0475"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "b47f16af7695712837415a210872061a31b9e9d7127b5524820ec98788e38de0",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"appendix\"},{\"tool\":\"open_output\",\"name\":\"replication\"}]}",
+      "finish": "stop",
+      "input_tokens": 238,
+      "output_tokens": 40
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2868
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "261a02274948546e9737be5bb135f60ca9cc76ba0663ec8c7c8ad0a6c2d16dec",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 866,
+      "output_tokens": 32
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 7312,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

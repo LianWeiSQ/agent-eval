@@ -1,0 +1,77 @@
+{
+  "id": "H04",
+  "started": "2026-12-16T17:07:42.222120+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2571
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "release"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "e57916c35a730223235166e7d64edd75ab1ef9a324f483520b4b04695df30e42",
+            "bytes": 32111,
+            "lines": 598
+          },
+          "output": "L0001 id=ui-9636 bundle_rev=257 | node=36 event=load\nL0002 id=ui-323.prev bundle_rev=214 | node=39 event=load\nL0003 id=ui-4561 bundle_rev=212 | node=11 event=load\nL0004 id=ui-8128 bundle_rev=179 | node=28 event=load\nL0005 id=ui-5127 bundle_rev=266 | node=27 event=load\nL0006 id=ui-3493 bundle_rev=158 | node=43 event=load\n[... 586 tool-output lines omitted from model context ...]\nL0593 id=ui-7590 bundle_rev=233 | node=40 event=load\nL0594 id=ui-1063 bundle_rev=247 | node=13 event=check\nL0595 id=ui-323 bundle_rev=211 | node=45 event=apply\nL0596 id=ui-5387 bundle_rev=222 | node=37 event=apply\nL0597 id=ui-323.prev bundle_rev=209 | node=22 event=load\nL0598 id=ui-8462 bundle_rev=207 | node=12 event=apply"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "frontend"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "acebefecb4e3b7ab69a25e86e98025256436d4d28865d50071f2e210b3c68ae9",
+            "bytes": 32464,
+            "lines": 605
+          },
+          "output": "L0001 id=ui-4367 bundle_rev=210 | node=17 event=apply\nL0002 id=ui-323.prev bundle_rev=214 | node=04 event=apply\nL0003 id=ui-6562 bundle_rev=172 | node=12 event=check\nL0004 id=ui-323 bundle_rev=211 | node=01 event=load\nL0005 id=ui-3009 bundle_rev=191 | node=09 event=load\nL0006 id=ui-9099 bundle_rev=255 | node=49 event=apply\n[... 593 tool-output lines omitted from model context ...]\nL0600 id=ui-8015 bundle_rev=217 | node=15 event=check\nL0601 id=ui-3925 bundle_rev=263 | node=25 event=load\nL0602 id=ui-9222 bundle_rev=233 | node=22 event=load\nL0603 id=ui-1490 bundle_rev=191 | node=40 event=load\nL0604 id=ui-323.prev bundle_rev=209 | node=34 event=load\nL0605 id=ui-9635 bundle_rev=239 | node=35 event=load"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "a884113af4974a8dce0fee274a76850f2b156a61c5bc9e12f0df4bc46a12b15b",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"release\"},{\"tool\":\"open_output\",\"name\":\"frontend\"}]}",
+      "finish": "stop",
+      "input_tokens": 232,
+      "output_tokens": 27
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3066
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "6b68d3bd4f4f2ef5120402749e4a4ff0959bf50b919d262b40a3e6caeccb55db",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0595\",\"value\":211},\"B\":{\"line\":\"L0004\",\"value\":211},\"relation\":\"equal\"}}",
+      "finish": "stop",
+      "input_tokens": 830,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5651,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

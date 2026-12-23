@@ -1,0 +1,77 @@
+{
+  "id": "H12",
+  "started": "2026-12-16T17:07:07.995902+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 3229
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "target"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "1e3730776ab95e9851c4ffbe49a97a1006f3c3b0242d8c39ef6508697cf2b317",
+            "bytes": 36663,
+            "lines": 632
+          },
+          "output": "L0001 id=stream-8023 write_iops=4343 | t=00002s worker=11\nL0002 id=stream-387.prev write_iops=4353 | t=00004s worker=06\nL0003 id=stream-387 write_iops=4350 | t=00006s worker=11\nL0004 id=stream-4833 write_iops=4315 | t=00008s worker=20\nL0005 id=stream-5809 write_iops=4356 | t=00010s worker=24\nL0006 id=stream-5239 write_iops=4362 | t=00012s worker=30\nL0007 id=stream-7182 write_iops=4302 | t=00014s worker=07\nL0008 id=stream-8460 write_iops=4397 | t=00016s worker=28\nL0009 id=stream-6822 write_iops=4300 | t=00018s worker=05\nL0010 id=stream-1003 write_iops=4405 | t=00020s worker=36\nL0011 id=stream-9354 write_iops=4375 | t=00022s worker=06\nL0012 id=stream-8444 write_iops=4322 | t=00024s worker=27\nL0013 id=stream-3771 write_iops=4312 | t=00026s worker=17\nL0014 id=stream-7067 write_iops=4351 | t=00028s worker=19\nL0015 id=stream-4785 write_iops=4355 | t=00030s worker=23\nL0016 id=stream-9073 write_iops=4318 | t=00032s worker=23\nL0017 id=stream-1806 write_iops=4349 | t=00034s worker=17\nL0018 id=stream-3640 write_iops=4374 | t=00036s worker=05\nL0019 id=stream-9691 write_iops=4395 | t=00038s worker=26\nL0020 id=stream-4264 write_iops=4372 | t=00040s worker=03\n[... 592 tool-output lines omitted from model context ...]\nL0613 id=stream-9791 write_iops=4397 | t=01226s worker=28\nL0614 id=stream-3836 write_iops=4401 | t=01228s worker=32\nL0615 id=stream-6285 write_iops=4349 | t=01230s worker=17\nL0616 id=stream-3050 write_iops=4385 | t=01232s worker=16\nL0617 id=stream-2133 write_iops=4359 | t=01234s worker=27\nL0618 id=stream-7071 write_iops=4341 | t=01236s worker=09\nL0619 id=stream-2510 write_iops=4323 | t=01238s worker=28\nL0620 id=stream-7761 write_iops=4311 | t=01240s worker=16\nL0621 id=stream-1606 write_iops=4310 | t=01242s worker=15\nL0622 id=stream-7051 write_iops=4354 | t=01244s worker=22\nL0623 id=stream-7732 write_iops=4372 | t=01246s worker=03\nL0624 id=stream-8344 write_iops=4382 | t=01248s worker=13\nL0625 id=stream-2388 write_iops=4333 | t=01250s worker=01\nL0626 id=stream-9629 write_iops=4319 | t=01252s worker=24\nL0627 id=stream-6256 write_iops=4316 | t=01254s worker=21\nL0628 id=stream-4483 write_iops=4394 | t=01256s worker=25\nL0629 id=stream-4394 write_iops=4299 | t=01258s worker=04\nL0630 id=stream-1370 write_iops=4376 | t=01260s worker=07\nL0631 id=stream-387.prev write_iops=4348 | t=01262s worker=34\nL0632 id=stream-4288 write_iops=4296 | t=01264s worker=01"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "replay"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "c384b9f15aa4c418ca73820b43f0486f1696d47d28560427a3194ee3d20b09b0",
+            "bytes": 37069,
+            "lines": 639
+          },
+          "output": "L0001 id=stream-7164 write_iops=4367 | t=00002s worker=36\nL0002 id=stream-387.prev write_iops=4315 | t=00004s worker=26\nL0003 id=stream-7790 write_iops=4325 | t=00006s worker=31\nL0004 id=stream-5634 write_iops=4354 | t=00008s worker=23\nL0005 id=stream-6925 write_iops=4277 | t=00010s worker=20\nL0006 id=stream-3789 write_iops=4271 | t=00012s worker=14\nL0007 id=stream-2548 write_iops=4307 | t=00014s worker=13\nL0008 id=stream-5465 write_iops=4330 | t=00016s worker=36\nL0009 id=stream-8928 write_iops=4338 | t=00018s worker=07\nL0010 id=stream-5852 write_iops=4297 | t=00020s worker=03\nL0011 id=stream-8013 write_iops=4362 | t=00022s worker=31\nL0012 id=stream-1377 write_iops=4260 | t=00024s worker=03\nL0013 id=stream-5316 write_iops=4287 | t=00026s worker=30\nL0014 id=stream-9699 write_iops=4311 | t=00028s worker=17\nL0015 id=stream-9366 write_iops=4365 | t=00030s worker=34\nL0016 id=stream-8254 write_iops=4362 | t=00032s worker=31\nL0017 id=stream-6460 write_iops=4310 | t=00034s worker=16\nL0018 id=stream-6578 write_iops=4365 | t=00036s worker=34\nL0019 id=stream-2471 write_iops=4361 | t=00038s worker=30\nL0020 id=stream-2066 write_iops=4265 | t=00040s worker=08\n[... 599 tool-output lines omitted from model context ...]\nL0620 id=stream-4320 write_iops=4356 | t=01240s worker=25\nL0621 id=stream-8481 write_iops=4266 | t=01242s worker=09\nL0622 id=stream-4808 write_iops=4342 | t=01244s worker=11\nL0623 id=stream-8740 write_iops=4316 | t=01246s worker=22\nL0624 id=stream-3935 write_iops=4340 | t=01248s worker=09\nL0625 id=stream-8924 write_iops=4289 | t=01250s worker=32\nL0626 id=stream-5476 write_iops=4265 | t=01252s worker=08\nL0627 id=stream-7040 write_iops=4317 | t=01254s worker=23\nL0628 id=stream-387 write_iops=4312 | t=01256s worker=36\nL0629 id=stream-2787 write_iops=4336 | t=01258s worker=05\nL0630 id=stream-3115 write_iops=4303 | t=01260s worker=09\nL0631 id=stream-4517 write_iops=4281 | t=01262s worker=24\nL0632 id=stream-9495 write_iops=4367 | t=01264s worker=36\nL0633 id=stream-1441 write_iops=4263 | t=01266s worker=06\nL0634 id=stream-6003 write_iops=4296 | t=01268s worker=02\nL0635 id=stream-1729 write_iops=4366 | t=01270s worker=35\nL0636 id=stream-8014 write_iops=4329 | t=01272s worker=35\nL0637 id=stream-5507 write_iops=4315 | t=01274s worker=21\nL0638 id=stream-387.prev write_iops=4310 | t=01276s worker=06\nL0639 id=stream-4028 write_iops=4318 | t=01278s worker=24"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "8307e0285f6a173bbb67641a2d0db9d965d8ab3b82b72f2b15ec12adcf5a6ad9",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"target\"},{\"tool\":\"open_output\",\"name\":\"replay\"}]}",
+      "finish": "stop",
+      "input_tokens": 236,
+      "output_tokens": 28
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2811
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "f76f7f2831f5b799414f1917752ab5b6832a2b3b6f866719d3f728ed23fa230e",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0003\",\"value\":4350},\"B\":{\"line\":\"L0628\",\"value\":4312},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 2332,
+      "output_tokens": 37
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 6056,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

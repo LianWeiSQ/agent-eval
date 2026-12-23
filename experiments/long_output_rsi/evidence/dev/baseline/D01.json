@@ -1,0 +1,77 @@
+{
+  "id": "D01",
+  "started": "2026-12-16T17:05:32.260631+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2234
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "manifest"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "894c9ac22942ae149aeaf4eef12eb34b4775c00071a0a902d0c426e238b93b58",
+            "bytes": 27440,
+            "lines": 511
+          },
+          "output": "L0001 node=34 event=load id=sync-4584 timeout_ms=869\nL0002 node=25 event=check id=sync-174.prev timeout_ms=853\nL0003 node=10 event=check id=sync-174 timeout_ms=850\nL0004 node=37 event=apply id=sync-4437 timeout_ms=798\nL0005 node=44 event=apply id=sync-9494 timeout_ms=801\nL0006 node=25 event=check id=sync-6025 timeout_ms=886\nL0007 node=15 event=apply id=sync-2315 timeout_ms=858\nL0008 node=34 event=apply id=sync-7834 timeout_ms=822\nL0009 node=17 event=apply id=sync-2517 timeout_ms=801\nL0010 node=31 event=apply id=sync-9531 timeout_ms=816\nL0011 node=45 event=check id=sync-2295 timeout_ms=808\nL0012 node=37 event=check id=sync-6587 timeout_ms=841\nL0013 node=28 event=check id=sync-8978 timeout_ms=850\nL0014 node=02 event=check id=sync-1802 timeout_ms=826\nL0015 node=20 event=load id=sync-7020 timeout_ms=857\nL0016 node=44 event=apply id=sync-1194 timeout_ms=885\nL0017 node=10 event=load id=sync-9410 timeout_ms=860\nL0018 node=13 event=apply id=sync-8313 timeout_ms=891\nL0019 node=27 event=check id=sync-1427 timeout_ms=838\nL0020 node=36 event=load id=sync-8936 timeout_ms=836\n[... 471 tool-output lines omitted from model context ...]\nL0492 node=42 event=apply id=sync-6692 timeout_ms=819\nL0493 node=27 event=check id=sync-6277 timeout_ms=811\nL0494 node=26 event=check id=sync-1526 timeout_ms=820\nL0495 node=24 event=load id=sync-1074 timeout_ms=854\nL0496 node=38 event=load id=sync-7988 timeout_ms=839\nL0497 node=34 event=apply id=sync-3634 timeout_ms=804\nL0498 node=46 event=apply id=sync-9746 timeout_ms=867\nL0499 node=20 event=check id=sync-5070 timeout_ms=823\nL0500 node=05 event=check id=sync-1405 timeout_ms=898\nL0501 node=23 event=check id=sync-6723 timeout_ms=847\nL0502 node=31 event=apply id=sync-8781 timeout_ms=894\nL0503 node=36 event=check id=sync-5636 timeout_ms=901\nL0504 node=36 event=load id=sync-6336 timeout_ms=818\nL0505 node=44 event=check id=sync-5744 timeout_ms=841\nL0506 node=14 event=check id=sync-4564 timeout_ms=826\nL0507 node=43 event=load id=sync-2043 timeout_ms=830\nL0508 node=36 event=load id=sync-1686 timeout_ms=827\nL0509 node=47 event=check id=sync-5247 timeout_ms=841\nL0510 node=32 event=load id=sync-174.prev timeout_ms=848\nL0511 node=46 event=check id=sync-5046 timeout_ms=880"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "startup"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "c7b33e72e5d70503fc312cb916c58eeeb74f61a39c6e674b294f99de785c9ffc",
+            "bytes": 27796,
+            "lines": 518
+          },
+          "output": "L0001 node=31 event=load id=sync-4031 timeout_ms=912\nL0002 node=22 event=load id=sync-174.prev timeout_ms=923\nL0003 node=04 event=load id=sync-7004 timeout_ms=909\nL0004 node=24 event=load id=sync-4924 timeout_ms=915\nL0005 node=21 event=load id=sync-8971 timeout_ms=936\nL0006 node=27 event=check id=sync-6327 timeout_ms=911\nL0007 node=06 event=load id=sync-2706 timeout_ms=915\nL0008 node=02 event=apply id=sync-3552 timeout_ms=937\nL0009 node=10 event=apply id=sync-7210 timeout_ms=916\nL0010 node=34 event=check id=sync-7234 timeout_ms=959\nL0011 node=36 event=check id=sync-5036 timeout_ms=923\nL0012 node=09 event=load id=sync-4409 timeout_ms=936\nL0013 node=39 event=apply id=sync-4789 timeout_ms=934\nL0014 node=08 event=apply id=sync-7158 timeout_ms=958\nL0015 node=06 event=load id=sync-6856 timeout_ms=939\nL0016 node=33 event=apply id=sync-3483 timeout_ms=919\nL0017 node=03 event=load id=sync-1253 timeout_ms=867\nL0018 node=04 event=load id=sync-2254 timeout_ms=933\nL0019 node=12 event=apply id=sync-6162 timeout_ms=907\nL0020 node=44 event=check id=sync-4644 timeout_ms=866\n[... 478 tool-output lines omitted from model context ...]\nL0499 node=18 event=load id=sync-1218 timeout_ms=882\nL0500 node=29 event=check id=sync-2979 timeout_ms=896\nL0501 node=06 event=apply id=sync-3706 timeout_ms=925\nL0502 node=45 event=apply id=sync-2895 timeout_ms=898\nL0503 node=01 event=check id=sync-3901 timeout_ms=866\nL0504 node=49 event=check id=sync-5399 timeout_ms=881\nL0505 node=28 event=load id=sync-5778 timeout_ms=939\nL0506 node=26 event=load id=sync-3976 timeout_ms=900\nL0507 node=26 event=apply id=sync-5076 timeout_ms=937\nL0508 node=19 event=check id=sync-1769 timeout_ms=884\nL0509 node=25 event=apply id=sync-9575 timeout_ms=868\nL0510 node=26 event=load id=sync-1226 timeout_ms=954\nL0511 node=35 event=load id=sync-6235 timeout_ms=882\nL0512 node=12 event=load id=sync-6012 timeout_ms=906\nL0513 node=10 event=load id=sync-6510 timeout_ms=900\nL0514 node=45 event=load id=sync-2395 timeout_ms=930\nL0515 node=27 event=check id=sync-174 timeout_ms=920\nL0516 node=05 event=load id=sync-2955 timeout_ms=942\nL0517 node=05 event=apply id=sync-174.prev timeout_ms=918\nL0518 node=43 event=check id=sync-3343 timeout_ms=971"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "b8ea5006d799664abab689d3bbcd03db2f39369ead4ac4cb22a4b29f2c26796e",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"manifest\"},{\"tool\":\"open_output\",\"name\":\"startup\"}]}",
+      "finish": "stop",
+      "input_tokens": 232,
+      "output_tokens": 27
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2140
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "3dfc79261833f4319c202719f302fe354e09cc11710e337e3710a2b59ea21e6f",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0003\",\"value\":850},\"B\":{\"line\":\"L0515\",\"value\":920},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 1926,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4390,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

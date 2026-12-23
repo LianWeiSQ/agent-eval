@@ -1,0 +1,77 @@
+{
+  "id": "H06",
+  "started": "2026-12-16T17:06:57.162457+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2462
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "quote"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "8e19814996097784478315d027eb9544d3c0da6fa144e25c762296189e67cf79",
+            "bytes": 26113,
+            "lines": 458
+          },
+          "output": "L0001 id=offer-5164 discount_bp=215 | page=01 entry=0001\nL0002 id=offer-583.prev discount_bp=273 | page=01 entry=0002\nL0003 id=offer-7924 discount_bp=274 | page=01 entry=0003\nL0004 id=offer-7122 discount_bp=290 | page=01 entry=0004\nL0005 id=offer-583 discount_bp=270 | page=01 entry=0005\nL0006 id=offer-5430 discount_bp=254 | page=01 entry=0006\nL0007 id=offer-7168 discount_bp=231 | page=01 entry=0007\nL0008 id=offer-4922 discount_bp=264 | page=01 entry=0008\nL0009 id=offer-4228 discount_bp=275 | page=01 entry=0009\nL0010 id=offer-4336 discount_bp=254 | page=01 entry=0010\nL0011 id=offer-2820 discount_bp=283 | page=01 entry=0011\nL0012 id=offer-1213 discount_bp=261 | page=01 entry=0012\nL0013 id=offer-4786 discount_bp=291 | page=01 entry=0013\nL0014 id=offer-3188 discount_bp=263 | page=01 entry=0014\nL0015 id=offer-1787 discount_bp=299 | page=01 entry=0015\nL0016 id=offer-5666 discount_bp=249 | page=01 entry=0016\nL0017 id=offer-7339 discount_bp=289 | page=01 entry=0017\nL0018 id=offer-5314 discount_bp=275 | page=01 entry=0018\nL0019 id=offer-8646 discount_bp=267 | page=01 entry=0019\nL0020 id=offer-5215 discount_bp=227 | page=01 entry=0020\n[... 418 tool-output lines omitted from model context ...]\nL0439 id=offer-6894 discount_bp=265 | page=22 entry=0439\nL0440 id=offer-7802 discount_bp=268 | page=22 entry=0440\nL0441 id=offer-1931 discount_bp=223 | page=23 entry=0441\nL0442 id=offer-9702 discount_bp=314 | page=23 entry=0442\nL0443 id=offer-8396 discount_bp=302 | page=23 entry=0443\nL0444 id=offer-4087 discount_bp=280 | page=23 entry=0444\nL0445 id=offer-7128 discount_bp=238 | page=23 entry=0445\nL0446 id=offer-1505 discount_bp=267 | page=23 entry=0446\nL0447 id=offer-9690 discount_bp=247 | page=23 entry=0447\nL0448 id=offer-4635 discount_bp=286 | page=23 entry=0448\nL0449 id=offer-8332 discount_bp=254 | page=23 entry=0449\nL0450 id=offer-5523 discount_bp=231 | page=23 entry=0450\nL0451 id=offer-7863 discount_bp=227 | page=23 entry=0451\nL0452 id=offer-1993 discount_bp=298 | page=23 entry=0452\nL0453 id=offer-7968 discount_bp=243 | page=23 entry=0453\nL0454 id=offer-5798 discount_bp=302 | page=23 entry=0454\nL0455 id=offer-8455 discount_bp=255 | page=23 entry=0455\nL0456 id=offer-4255 discount_bp=270 | page=23 entry=0456\nL0457 id=offer-583.prev discount_bp=268 | page=23 entry=0457\nL0458 id=offer-7874 discount_bp=262 | page=23 entry=0458"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "orders"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "edbf1b14258395f43da446424d93188cef84556306e5095d11942aa5e2b0177d",
+            "bytes": 26047,
+            "lines": 465
+          },
+          "output": "L0001 id=sale-7826 discount_bp=295 | page=01 entry=0001\nL0002 id=sale-295.prev discount_bp=263 | page=01 entry=0002\nL0003 id=sale-295 discount_bp=260 | page=01 entry=0003\nL0004 id=sale-4123 discount_bp=206 | page=01 entry=0004\nL0005 id=sale-7256 discount_bp=224 | page=01 entry=0005\nL0006 id=sale-9780 discount_bp=288 | page=01 entry=0006\nL0007 id=sale-1559 discount_bp=222 | page=01 entry=0007\nL0008 id=sale-3842 discount_bp=307 | page=01 entry=0008\nL0009 id=sale-3401 discount_bp=222 | page=01 entry=0009\nL0010 id=sale-4019 discount_bp=289 | page=01 entry=0010\nL0011 id=sale-4437 discount_bp=225 | page=01 entry=0011\nL0012 id=sale-1934 discount_bp=271 | page=01 entry=0012\nL0013 id=sale-8418 discount_bp=218 | page=01 entry=0013\nL0014 id=sale-2324 discount_bp=232 | page=01 entry=0014\nL0015 id=sale-5988 discount_bp=300 | page=01 entry=0015\nL0016 id=sale-4375 discount_bp=259 | page=01 entry=0016\nL0017 id=sale-5922 discount_bp=292 | page=01 entry=0017\nL0018 id=sale-5967 discount_bp=223 | page=01 entry=0018\nL0019 id=sale-2353 discount_bp=275 | page=01 entry=0019\nL0020 id=sale-5962 discount_bp=312 | page=01 entry=0020\n[... 425 tool-output lines omitted from model context ...]\nL0446 id=sale-5505 discount_bp=288 | page=23 entry=0446\nL0447 id=sale-5190 discount_bp=224 | page=23 entry=0447\nL0448 id=sale-6079 discount_bp=259 | page=23 entry=0448\nL0449 id=sale-1251 discount_bp=258 | page=23 entry=0449\nL0450 id=sale-9062 discount_bp=299 | page=23 entry=0450\nL0451 id=sale-8857 discount_bp=208 | page=23 entry=0451\nL0452 id=sale-8347 discount_bp=247 | page=23 entry=0452\nL0453 id=sale-8968 discount_bp=255 | page=23 entry=0453\nL0454 id=sale-7087 discount_bp=307 | page=23 entry=0454\nL0455 id=sale-8117 discount_bp=237 | page=23 entry=0455\nL0456 id=sale-7605 discount_bp=294 | page=23 entry=0456\nL0457 id=sale-3046 discount_bp=205 | page=23 entry=0457\nL0458 id=sale-2020 discount_bp=259 | page=23 entry=0458\nL0459 id=sale-7722 discount_bp=225 | page=23 entry=0459\nL0460 id=sale-2681 discount_bp=292 | page=23 entry=0460\nL0461 id=sale-8199 discount_bp=244 | page=24 entry=0461\nL0462 id=sale-2533 discount_bp=254 | page=24 entry=0462\nL0463 id=sale-1962 discount_bp=240 | page=24 entry=0463\nL0464 id=sale-295.prev discount_bp=258 | page=24 entry=0464\nL0465 id=sale-2682 discount_bp=303 | page=24 entry=0465"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "e82a5a10737410202ae71893f2dd78f874996e984669bea5c2b451351ac52317",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"quote\"},{\"tool\":\"open_output\",\"name\":\"orders\"}]}",
+      "finish": "stop",
+      "input_tokens": 236,
+      "output_tokens": 41
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2324
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "1021db94675ed121a4353a5af72b17a033f309e976a6b92b7ebbdee7ecdbf306",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0005\",\"value\":270},\"B\":{\"line\":\"L0003\",\"value\":260},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 2090,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4803,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

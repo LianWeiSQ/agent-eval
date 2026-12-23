@@ -1,0 +1,77 @@
+{
+  "id": "H06",
+  "started": "2026-12-16T17:08:28.764323+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2904
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "quote"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "8e19814996097784478315d027eb9544d3c0da6fa144e25c762296189e67cf79",
+            "bytes": 26113,
+            "lines": 458
+          },
+          "output": "ref_id=8e1981499609 lines=458 bytes=26113 block starts: L0001 id=offer-5164; L0161 id=offer-6616; L0321 id=offer-7549\nL0001 id=offer-5164 discount_bp=215 | page=01 entry=0001\nL0002 id=offer-583.prev discount_bp=273 | page=01 entry=0002\nL0003 id=offer-7924 discount_bp=274 | page=01 entry=0003\nL0004 id=offer-7122 discount_bp=290 | page=01 entry=0004\nL0005 id=offer-583 discount_bp=270 | page=01 entry=0005\nL0006 id=offer-5430 discount_bp=254 | page=01 entry=0006\n[... 446 tool-output lines omitted from model context ...]\nL0453 id=offer-7968 discount_bp=243 | page=23 entry=0453\nL0454 id=offer-5798 discount_bp=302 | page=23 entry=0454\nL0455 id=offer-8455 discount_bp=255 | page=23 entry=0455\nL0456 id=offer-4255 discount_bp=270 | page=23 entry=0456\nL0457 id=offer-583.prev discount_bp=268 | page=23 entry=0457\nL0458 id=offer-7874 discount_bp=262 | page=23 entry=0458"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "orders"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "edbf1b14258395f43da446424d93188cef84556306e5095d11942aa5e2b0177d",
+            "bytes": 26047,
+            "lines": 465
+          },
+          "output": "ref_id=edbf1b142583 lines=465 bytes=26047 block starts: L0001 id=sale-7826; L0161 id=sale-8758; L0321 id=sale-4716\nL0001 id=sale-7826 discount_bp=295 | page=01 entry=0001\nL0002 id=sale-295.prev discount_bp=263 | page=01 entry=0002\nL0003 id=sale-295 discount_bp=260 | page=01 entry=0003\nL0004 id=sale-4123 discount_bp=206 | page=01 entry=0004\nL0005 id=sale-7256 discount_bp=224 | page=01 entry=0005\nL0006 id=sale-9780 discount_bp=288 | page=01 entry=0006\n[... 453 tool-output lines omitted from model context ...]\nL0460 id=sale-2681 discount_bp=292 | page=23 entry=0460\nL0461 id=sale-8199 discount_bp=244 | page=24 entry=0461\nL0462 id=sale-2533 discount_bp=254 | page=24 entry=0462\nL0463 id=sale-1962 discount_bp=240 | page=24 entry=0463\nL0464 id=sale-295.prev discount_bp=258 | page=24 entry=0464\nL0465 id=sale-2682 discount_bp=303 | page=24 entry=0465"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "31e5f27ba118ec8670a9c3a305093ae138871ae10ecda5234b18bb57cf7980df",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"quote\"},{\"tool\":\"open_output\",\"name\":\"orders\"}]}",
+      "finish": "stop",
+      "input_tokens": 325,
+      "output_tokens": 41
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2397
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "0979a73b13b609434e3d0f989936c9366efbac44dbece5fdcac28d138748d153",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0005\",\"value\":270},\"B\":{\"line\":\"L0003\",\"value\":260},\"relation\":\"below\"}}",
+      "finish": "stop",
+      "input_tokens": 1045,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5317,
+  "split": "holdout",
+  "version": "v2",
+  "policy_sha256": "22d5819b0012c53f4400f96a9f18cb0f96c6fb0eada40418b0a5f3bddc940343",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

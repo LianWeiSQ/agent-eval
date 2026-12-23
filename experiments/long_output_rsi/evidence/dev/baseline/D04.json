@@ -1,0 +1,77 @@
+{
+  "id": "D04",
+  "started": "2026-12-16T17:05:37.775108+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2919
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "protocol"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "3ff95b74a9e495ec4ec254f03a19237f7177824dbc3e6e2c1a17639dde1c423b",
+            "bytes": 29791,
+            "lines": 598
+          },
+          "output": "L0001 sect=01 sample=0001 id=XT-2245 drift_ppm=1\nL0002 sect=01 sample=0002 id=XT-473.prev drift_ppm=46\nL0003 sect=01 sample=0003 id=XT-8141 drift_ppm=88\nL0004 sect=01 sample=0004 id=XT-5712 drift_ppm=98\nL0005 sect=01 sample=0005 id=XT-8259 drift_ppm=56\nL0006 sect=01 sample=0006 id=XT-5397 drift_ppm=1\nL0007 sect=01 sample=0007 id=XT-8350 drift_ppm=1\nL0008 sect=01 sample=0008 id=XT-7795 drift_ppm=62\nL0009 sect=01 sample=0009 id=XT-2010 drift_ppm=71\nL0010 sect=01 sample=0010 id=XT-6227 drift_ppm=17\nL0011 sect=01 sample=0011 id=XT-6464 drift_ppm=1\nL0012 sect=01 sample=0012 id=XT-4353 drift_ppm=76\nL0013 sect=01 sample=0013 id=XT-8246 drift_ppm=57\nL0014 sect=01 sample=0014 id=XT-4961 drift_ppm=55\nL0015 sect=01 sample=0015 id=XT-7877 drift_ppm=98\nL0016 sect=01 sample=0016 id=XT-9092 drift_ppm=91\nL0017 sect=01 sample=0017 id=XT-9094 drift_ppm=19\nL0018 sect=01 sample=0018 id=XT-5165 drift_ppm=58\nL0019 sect=01 sample=0019 id=XT-4103 drift_ppm=74\nL0020 sect=01 sample=0020 id=XT-1432 drift_ppm=85\n[... 558 tool-output lines omitted from model context ...]\nL0579 sect=12 sample=0579 id=XT-6372 drift_ppm=86\nL0580 sect=12 sample=0580 id=XT-1456 drift_ppm=59\nL0581 sect=12 sample=0581 id=XT-3100 drift_ppm=1\nL0582 sect=12 sample=0582 id=XT-9716 drift_ppm=31\nL0583 sect=12 sample=0583 id=XT-7660 drift_ppm=1\nL0584 sect=12 sample=0584 id=XT-2111 drift_ppm=12\nL0585 sect=12 sample=0585 id=XT-5525 drift_ppm=26\nL0586 sect=12 sample=0586 id=XT-6594 drift_ppm=9\nL0587 sect=12 sample=0587 id=XT-8621 drift_ppm=49\nL0588 sect=12 sample=0588 id=XT-3699 drift_ppm=1\nL0589 sect=12 sample=0589 id=XT-5328 drift_ppm=82\nL0590 sect=12 sample=0590 id=XT-6715 drift_ppm=15\nL0591 sect=12 sample=0591 id=XT-6448 drift_ppm=37\nL0592 sect=12 sample=0592 id=XT-6889 drift_ppm=67\nL0593 sect=12 sample=0593 id=XT-6151 drift_ppm=45\nL0594 sect=12 sample=0594 id=XT-1523 drift_ppm=41\nL0595 sect=12 sample=0595 id=XT-6145 drift_ppm=93\nL0596 sect=12 sample=0596 id=XT-473 drift_ppm=43\nL0597 sect=12 sample=0597 id=XT-473.prev drift_ppm=41\nL0598 sect=12 sample=0598 id=XT-5487 drift_ppm=70"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "bench"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "d0211e57e4e799099805bb3a7db0c8d4cebc4fde7dbd31692701aed91d7b6566",
+            "bytes": 30753,
+            "lines": 605
+          },
+          "output": "L0001 sect=01 sample=0001 id=run-9333 drift_ppm=77\nL0002 sect=01 sample=0002 id=run-194.prev drift_ppm=49\nL0003 sect=01 sample=0003 id=run-5335 drift_ppm=41\nL0004 sect=01 sample=0004 id=run-5616 drift_ppm=9\nL0005 sect=01 sample=0005 id=run-5422 drift_ppm=25\nL0006 sect=01 sample=0006 id=run-4679 drift_ppm=72\nL0007 sect=01 sample=0007 id=run-2135 drift_ppm=1\nL0008 sect=01 sample=0008 id=run-2236 drift_ppm=88\nL0009 sect=01 sample=0009 id=run-4859 drift_ppm=6\nL0010 sect=01 sample=0010 id=run-7186 drift_ppm=101\nL0011 sect=01 sample=0011 id=run-4754 drift_ppm=70\nL0012 sect=01 sample=0012 id=run-3887 drift_ppm=1\nL0013 sect=01 sample=0013 id=run-6352 drift_ppm=92\nL0014 sect=01 sample=0014 id=run-7998 drift_ppm=22\nL0015 sect=01 sample=0015 id=run-1785 drift_ppm=15\nL0016 sect=01 sample=0016 id=run-7300 drift_ppm=78\nL0017 sect=01 sample=0017 id=run-1213 drift_ppm=1\nL0018 sect=01 sample=0018 id=run-6739 drift_ppm=15\nL0019 sect=01 sample=0019 id=run-9288 drift_ppm=3\nL0020 sect=01 sample=0020 id=run-1148 drift_ppm=59\n[... 565 tool-output lines omitted from model context ...]\nL0586 sect=12 sample=0586 id=run-3933 drift_ppm=97\nL0587 sect=12 sample=0587 id=run-2592 drift_ppm=84\nL0588 sect=12 sample=0588 id=run-4715 drift_ppm=73\nL0589 sect=12 sample=0589 id=run-6071 drift_ppm=71\nL0590 sect=12 sample=0590 id=run-9626 drift_ppm=22\nL0591 sect=12 sample=0591 id=run-7809 drift_ppm=47\nL0592 sect=12 sample=0592 id=run-5387 drift_ppm=81\nL0593 sect=12 sample=0593 id=run-8318 drift_ppm=1\nL0594 sect=12 sample=0594 id=run-2482 drift_ppm=37\nL0595 sect=12 sample=0595 id=run-1908 drift_ppm=43\nL0596 sect=12 sample=0596 id=run-5550 drift_ppm=67\nL0597 sect=12 sample=0597 id=run-9244 drift_ppm=101\nL0598 sect=12 sample=0598 id=run-3020 drift_ppm=6\nL0599 sect=12 sample=0599 id=run-1710 drift_ppm=100\nL0600 sect=12 sample=0600 id=run-3271 drift_ppm=1\nL0601 sect=13 sample=0601 id=run-194 drift_ppm=46\nL0602 sect=13 sample=0602 id=run-8723 drift_ppm=45\nL0603 sect=13 sample=0603 id=run-6845 drift_ppm=79\nL0604 sect=13 sample=0604 id=run-194.prev drift_ppm=44\nL0605 sect=13 sample=0605 id=run-1389 drift_ppm=42"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "0cb8d20281fcf75eff65a586c49d83049e386ef44c03ad1d06fb1ab9d7fa4c5e",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"protocol\"},{\"tool\":\"open_output\",\"name\":\"bench\"}]}",
+      "finish": "stop",
+      "input_tokens": 237,
+      "output_tokens": 48
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2628
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "bc9803f3eec734af4abf374e2ccb8799d6ebc5f986d83d7be542ec7062648080",
+      "reply": "{\"final\":{\"A\":{\"line\":\"L0596\",\"value\":43},\"B\":{\"line\":\"L0601\",\"value\":46},\"relation\":\"above\"}}",
+      "finish": "stop",
+      "input_tokens": 2091,
+      "output_tokens": 35
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5566,
+  "split": "dev",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

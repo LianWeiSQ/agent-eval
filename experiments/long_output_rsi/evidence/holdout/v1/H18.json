@@ -1,0 +1,77 @@
+{
+  "id": "H18",
+  "started": "2026-12-16T17:08:07.105268+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2322
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "rider"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "f87d398d40b0b94a9f8fc19136ce23fec4b1bdd80a3219ff4d90787df958285e",
+            "bytes": 37095,
+            "lines": 608
+          },
+          "output": "L0001 id=cl-1106 deductible_cents=27013 | page=01 entry=0001\nL0002 id=cl-781.prev deductible_cents=27003 | page=01 entry=0002\nL0003 id=cl-7393 deductible_cents=27010 | page=01 entry=0003\nL0004 id=cl-2072 deductible_cents=26997 | page=01 entry=0004\nL0005 id=cl-2775 deductible_cents=27054 | page=01 entry=0005\nL0006 id=cl-8304 deductible_cents=27007 | page=01 entry=0006\n[... 596 tool-output lines omitted from model context ...]\nL0603 id=cl-6423 deductible_cents=27042 | page=31 entry=0603\nL0604 id=cl-1215 deductible_cents=26982 | page=31 entry=0604\nL0605 id=cl-6760 deductible_cents=27026 | page=31 entry=0605\nL0606 id=cl-1145 deductible_cents=26980 | page=31 entry=0606\nL0607 id=cl-781.prev deductible_cents=26998 | page=31 entry=0607\nL0608 id=cl-1408 deductible_cents=26984 | page=31 entry=0608"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "claims"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "82fa97a9d269ef5ae4b90c0ff04d2ab0bda5d8d459d79283687b85ac4e1b440e",
+            "bytes": 38752,
+            "lines": 615
+          },
+          "output": "L0001 id=case-6642 deductible_cents=26450 | page=01 entry=0001\nL0002 id=case-463.prev deductible_cents=26503 | page=01 entry=0002\nL0003 id=case-5614 deductible_cents=26545 | page=01 entry=0003\nL0004 id=case-4839 deductible_cents=26508 | page=01 entry=0004\nL0005 id=case-2859 deductible_cents=26464 | page=01 entry=0005\nL0006 id=case-2235 deductible_cents=26476 | page=01 entry=0006\n[... 603 tool-output lines omitted from model context ...]\nL0610 id=case-7344 deductible_cents=26529 | page=31 entry=0610\nL0611 id=case-7869 deductible_cents=26524 | page=31 entry=0611\nL0612 id=case-5889 deductible_cents=26543 | page=31 entry=0612\nL0613 id=case-1861 deductible_cents=26486 | page=31 entry=0613\nL0614 id=case-463.prev deductible_cents=26498 | page=31 entry=0614\nL0615 id=case-8426 deductible_cents=26456 | page=31 entry=0615"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5b2e37aafb7d070b390219d50f2e57d042b7da92795e217c6e92bebcd9489727",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"rider\"},{\"tool\":\"open_output\",\"name\":\"claims\"}]}",
+      "finish": "stop",
+      "input_tokens": 236,
+      "output_tokens": 28
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2559
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "5575e41a54bde8362e9c7d3ca08cba03aec3dc7cef7910faab3f3e09365931cc",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 910,
+      "output_tokens": 32
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 4896,
+  "split": "holdout",
+  "version": "v1",
+  "policy_sha256": "2cd7b49aeb92730a4dcffaa30e49fa6c3d4ddfed7b306068268e9ee1b5fffde9",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}

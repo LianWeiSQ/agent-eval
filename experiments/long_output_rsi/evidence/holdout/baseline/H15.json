@@ -1,0 +1,77 @@
+{
+  "id": "H15",
+  "started": "2026-12-16T17:07:15.834308+08:00",
+  "steps": [
+    {
+      "step_id": 1,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2285
+        }
+      ],
+      "events": [
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "iso_table"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "a96b2c71949eddce1c8cab50ef768009b5fb1a9d47e513f18943facb677a8e9f",
+            "bytes": 29704,
+            "lines": 521
+          },
+          "output": "L0001 id=ref-4603 pressure_pa=1227 | sect=01 sample=0001\nL0002 id=ref-364.prev pressure_pa=1208 | sect=01 sample=0002\nL0003 id=ref-3823 pressure_pa=1234 | sect=01 sample=0003\nL0004 id=ref-7337 pressure_pa=1238 | sect=01 sample=0004\nL0005 id=ref-3836 pressure_pa=1232 | sect=01 sample=0005\nL0006 id=ref-6314 pressure_pa=1152 | sect=01 sample=0006\nL0007 id=ref-6376 pressure_pa=1248 | sect=01 sample=0007\nL0008 id=ref-8087 pressure_pa=1170 | sect=01 sample=0008\nL0009 id=ref-1472 pressure_pa=1214 | sect=01 sample=0009\nL0010 id=ref-7927 pressure_pa=1220 | sect=01 sample=0010\nL0011 id=ref-4864 pressure_pa=1188 | sect=01 sample=0011\nL0012 id=ref-9736 pressure_pa=1245 | sect=01 sample=0012\nL0013 id=ref-7421 pressure_pa=1215 | sect=01 sample=0013\nL0014 id=ref-9736 pressure_pa=1247 | sect=01 sample=0014\nL0015 id=ref-6336 pressure_pa=1257 | sect=01 sample=0015\nL0016 id=ref-1971 pressure_pa=1212 | sect=01 sample=0016\nL0017 id=ref-7998 pressure_pa=1243 | sect=01 sample=0017\nL0018 id=ref-8770 pressure_pa=1150 | sect=01 sample=0018\nL0019 id=ref-4561 pressure_pa=1221 | sect=01 sample=0019\nL0020 id=ref-6436 pressure_pa=1182 | sect=01 sample=0020\n[... 481 tool-output lines omitted from model context ...]\nL0502 id=ref-1049 pressure_pa=1162 | sect=11 sample=0502\nL0503 id=ref-7482 pressure_pa=1172 | sect=11 sample=0503\nL0504 id=ref-5352 pressure_pa=1170 | sect=11 sample=0504\nL0505 id=ref-2566 pressure_pa=1154 | sect=11 sample=0505\nL0506 id=ref-9319 pressure_pa=1189 | sect=11 sample=0506\nL0507 id=ref-2833 pressure_pa=1193 | sect=11 sample=0507\nL0508 id=ref-7411 pressure_pa=1196 | sect=11 sample=0508\nL0509 id=ref-7878 pressure_pa=1247 | sect=11 sample=0509\nL0510 id=ref-5799 pressure_pa=1231 | sect=11 sample=0510\nL0511 id=ref-3696 pressure_pa=1203 | sect=11 sample=0511\nL0512 id=ref-8150 pressure_pa=1195 | sect=11 sample=0512\nL0513 id=ref-2309 pressure_pa=1151 | sect=11 sample=0513\nL0514 id=ref-3207 pressure_pa=1237 | sect=11 sample=0514\nL0515 id=ref-2678 pressure_pa=1151 | sect=11 sample=0515\nL0516 id=ref-1635 pressure_pa=1248 | sect=11 sample=0516\nL0517 id=ref-3406 pressure_pa=1192 | sect=11 sample=0517\nL0518 id=ref-2799 pressure_pa=1234 | sect=11 sample=0518\nL0519 id=ref-364 pressure_pa=1205 | sect=11 sample=0519\nL0520 id=ref-364.prev pressure_pa=1203 | sect=11 sample=0520\nL0521 id=ref-8081 pressure_pa=1184 | sect=11 sample=0521"
+        },
+        {
+          "call": {
+            "tool": "open_output",
+            "name": "vacuum"
+          },
+          "repeat": false,
+          "readback": null,
+          "denied": false,
+          "source": {
+            "sha256": "bc328c4b6c0224001ebd9fca3da65d6650f8c33e4a8c449c00811b2d78550a65",
+            "bytes": 30631,
+            "lines": 528
+          },
+          "output": "L0001 id=test-8649 pressure_pa=1182 | sect=01 sample=0001\nL0002 id=test-616.prev pressure_pa=1212 | sect=01 sample=0002\nL0003 id=test-3495 pressure_pa=1246 | sect=01 sample=0003\nL0004 id=test-4886 pressure_pa=1176 | sect=01 sample=0004\nL0005 id=test-6738 pressure_pa=1251 | sect=01 sample=0005\nL0006 id=test-8466 pressure_pa=1203 | sect=01 sample=0006\nL0007 id=test-8701 pressure_pa=1177 | sect=01 sample=0007\nL0008 id=test-9595 pressure_pa=1231 | sect=01 sample=0008\nL0009 id=test-2875 pressure_pa=1184 | sect=01 sample=0009\nL0010 id=test-3396 pressure_pa=1179 | sect=01 sample=0010\nL0011 id=test-4988 pressure_pa=1228 | sect=01 sample=0011\nL0012 id=test-4095 pressure_pa=1168 | sect=01 sample=0012\nL0013 id=test-1367 pressure_pa=1246 | sect=01 sample=0013\nL0014 id=test-3185 pressure_pa=1239 | sect=01 sample=0014\nL0015 id=test-8129 pressure_pa=1191 | sect=01 sample=0015\nL0016 id=test-8807 pressure_pa=1222 | sect=01 sample=0016\nL0017 id=test-8909 pressure_pa=1212 | sect=01 sample=0017\nL0018 id=test-2631 pressure_pa=1217 | sect=01 sample=0018\nL0019 id=test-7914 pressure_pa=1170 | sect=01 sample=0019\nL0020 id=test-5422 pressure_pa=1188 | sect=01 sample=0020\n[... 488 tool-output lines omitted from model context ...]\nL0509 id=test-4125 pressure_pa=1196 | sect=11 sample=0509\nL0510 id=test-2216 pressure_pa=1166 | sect=11 sample=0510\nL0511 id=test-2004 pressure_pa=1171 | sect=11 sample=0511\nL0512 id=test-5529 pressure_pa=1179 | sect=11 sample=0512\nL0513 id=test-7558 pressure_pa=1182 | sect=11 sample=0513\nL0514 id=test-8702 pressure_pa=1215 | sect=11 sample=0514\nL0515 id=test-8953 pressure_pa=1234 | sect=11 sample=0515\nL0516 id=test-4530 pressure_pa=1205 | sect=11 sample=0516\nL0517 id=test-8671 pressure_pa=1258 | sect=11 sample=0517\nL0518 id=test-1375 pressure_pa=1221 | sect=11 sample=0518\nL0519 id=test-5960 pressure_pa=1262 | sect=11 sample=0519\nL0520 id=test-8612 pressure_pa=1229 | sect=11 sample=0520\nL0521 id=test-7536 pressure_pa=1231 | sect=11 sample=0521\nL0522 id=test-5349 pressure_pa=1184 | sect=11 sample=0522\nL0523 id=test-1195 pressure_pa=1188 | sect=11 sample=0523\nL0524 id=test-7728 pressure_pa=1194 | sect=11 sample=0524\nL0525 id=test-6896 pressure_pa=1233 | sect=11 sample=0525\nL0526 id=test-8957 pressure_pa=1165 | sect=11 sample=0526\nL0527 id=test-616.prev pressure_pa=1207 | sect=11 sample=0527\nL0528 id=test-5974 pressure_pa=1228 | sect=11 sample=0528"
+        }
+      ],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "7b7183c6f351beed7db1773890e4ce75427816d6151ec6b6314c493dd3493c68",
+      "reply": "{\"calls\":[{\"tool\":\"open_output\",\"name\":\"iso_table\"},{\"tool\":\"open_output\",\"name\":\"vacuum\"}]}",
+      "finish": "stop",
+      "input_tokens": 238,
+      "output_tokens": 29
+    },
+    {
+      "step_id": 2,
+      "attempts": [
+        {
+          "http": 200,
+          "latency_ms": 2976
+        }
+      ],
+      "events": [],
+      "model": "gpt-5.6-sol",
+      "request_sha256": "0d06e9de611b6bfce706be9734f2ca12ac5538d1f6134dbcb6686128ab22545a",
+      "reply": "{\"final\":null}",
+      "finish": "stop",
+      "input_tokens": 2137,
+      "output_tokens": 33
+    }
+  ],
+  "exit": "final",
+  "latency_ms": 5273,
+  "split": "holdout",
+  "version": "baseline",
+  "policy_sha256": "9754c117373bb25da9edf5a461a1b654407dacd4da6b2cfade9f2885128096b4",
+  "sha_before": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "sha_after": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb",
+  "frozen_sha": "718c05defd6c8aa102e72e32cf5a0f771f78dbf9b87f326e659ab2852089eacb"
+}
