@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -21,7 +22,8 @@ from .benchmarks_ingestor import (
     search_swebench_parquet_catalog,
 )
 from .common import FAILURE_CLASS_META, EvalError, content_hash, new_id, utc_now
-from .engine_adapters import get_engine_adapter, probe_all_engines
+from .engine_adapters import ENGINE_ADAPTERS, get_engine_adapter, probe_all_engines
+from .openharness_driver import resolve_profile, snapshot_config
 from .evolver import (
     M2_ATTRIBUTION_META,
     EvolutionCoordinator,
@@ -168,7 +170,8 @@ class AgentEvalPlatform:
         suites = self.storage.list_suites()
         runs = self.storage.list_eval_runs()
         snapshots = self.storage.list_snapshots()
-        engines = probe_all_engines()
+        # Preserve the three built-in templates until the first OpenHarness snapshot is configured.
+        engines = probe_all_engines(include_openharness=any(s["engine_type"] == "openharness" for s in snapshots))
         docker = probe_docker_daemon()
         models = scan_available_models()
         active_runs = [r for r in runs if r["status"] in {"queued", "running"}]
@@ -203,7 +206,7 @@ class AgentEvalPlatform:
     def create_or_reuse_snapshot(self, payload: dict[str, Any]) -> dict[str, Any]:
         ensure_builtin_targets_and_templates(self.storage)
         engine_type = str(payload.get("engine_type") or "pi").strip().lower()
-        if engine_type not in {"pi", "codex", "dsh"}:
+        if engine_type not in ENGINE_ADAPTERS:
             raise EvalError("invalid_engine", f"不支持的引擎：{engine_type}")
         target_id = f"target-{engine_type}"
         model_id = str(payload.get("model_id") or "").strip()
@@ -251,6 +254,13 @@ class AgentEvalPlatform:
             if isinstance(payload.get("extra_config"), dict)
             else (base_snap.get("extra_config") or {})
         )
+        if engine_type == "openharness":
+            extra_config = snapshot_config(payload, base_snap.get("extra_config"))
+            resolve_profile(extra_config)
+            self.storage.upsert_target({
+                "id": target_id, "engine_type": engine_type, "name": "OpenHarness",
+                "capabilities": {"profiles": ["G0", "G1", "G2"], "supports_prompt_append": True},
+            })
 
         canonical = {
             "engine_type": engine_type,
@@ -323,6 +333,7 @@ class AgentEvalPlatform:
                         if "system_prompt_append" in payload
                         else None,
                         "budget": payload.get("budget"),
+                        "extra_config": snapshot_config(payload) if engine_type == "openharness" else payload.get("extra_config"),
                     }
                 )
                 if snap["id"] not in {s["id"] for s in resolved_snapshots}:
@@ -427,6 +438,14 @@ class AgentEvalPlatform:
         worker_thread.start()
         return self.get_run_detail(run_id)
 
+    def wait_for_eval_run(self, run_id: str) -> dict[str, Any]:
+        """Keep a one-shot CLI process alive until its daemon worker finishes."""
+        with self._lock:
+            worker = self._threads.get(run_id)
+        if worker is not None:
+            worker.join()
+        return self.get_run_detail(run_id)
+
     def _run_batch_worker(
         self,
         run_id: str,
@@ -497,6 +516,9 @@ class AgentEvalPlatform:
                     status=409,
                 )
             adapter = get_engine_adapter(snap["engine_type"])
+            if snap["engine_type"] == "openharness":
+                # Snapshots are shared across repetitions and must stay immutable.
+                snap = {**snap, "trial_id": trial_id, "trace_id": trial_id}
             exec_out = adapter.execute_git_task(
                 snapshot=snap,
                 task=task,
