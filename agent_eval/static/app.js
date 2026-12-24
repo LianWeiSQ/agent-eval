@@ -38,6 +38,35 @@ const FAILURE_DEFAULTS = {
   context_bloat_or_loop: { short: "循环超限", label: "上下文膨胀或死循环", color: "#06b6d4" },
 };
 
+const PROCESS_DIM_ORDER = [
+  "repro_first",
+  "no_blind_loop",
+  "minimal_blast_radius",
+  "verify_before_finish",
+];
+
+const PROCESS_DIM_DEFAULTS = {
+  repro_first: { label_zh: "先定位/复现后改码", label_en: "Repro First", weight: 0.35 },
+  no_blind_loop: { label_zh: "无死循环与无效空转", label_en: "No Blind Loop", weight: 0.25 },
+  minimal_blast_radius: { label_zh: "最小变更爆炸半径", label_en: "Minimal Blast Radius", weight: 0.20 },
+  verify_before_finish: { label_zh: "改后复测闭环", label_en: "Verify Before Finish", weight: 0.20 },
+};
+
+const PROCESS_TAG_DEFAULTS = {
+  blind_edit_without_repro: "未定位/复现直接盲改",
+  redundant_tool_loop: "重复调用或空转循环",
+  step_budget_overrun: "步数或 Token 超预算",
+  excessive_blast_radius: "变更爆炸半径过大",
+  unverified_final_patch: "改后未复测直接交单",
+};
+
+const PROCESS_QUADRANT_META = {
+  clean_convergence: { label: "干净高分收敛 · Clean Pass", badgeCls: "badge-success" },
+  lucky_detour: { label: "侥幸撞对但高耗绕路 · Detour Pass", badgeCls: "badge-warning" },
+  stalled_process: { label: "卡在未复现/死循环/未验补丁 · Process Blocked", badgeCls: "badge-danger" },
+  failed_outcome: { label: "过程规范但结果未过测 · Unresolved", badgeCls: "badge-danger" },
+};
+
 function esc(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -1297,6 +1326,161 @@ function renderTrajectoryStepsHtml(steps, maxShow = 120) {
     .join("");
 }
 
+function _rubricScoreTone(score) {
+  const num = Number(score || 0);
+  if (num >= 80) return { bar: "tone-good", badge: "badge-success", color: "var(--success)" };
+  if (num >= 55) return { bar: "tone-warn", badge: "badge-warning", color: "var(--warning)" };
+  return { bar: "tone-bad", badge: "badge-danger", color: "var(--danger)" };
+}
+
+function renderDualEvalPanelHtml(dualEval, taskRubric) {
+  if (!dualEval) return "";
+  const passed = Boolean(dualEval.result_passed);
+  const pScore = Number(dualEval.process_score || 0);
+  const pTone = _rubricScoreTone(pScore);
+  const quadKey = dualEval.quadrant || (passed ? "clean_convergence" : "failed_outcome");
+  const quadMeta = PROCESS_QUADRANT_META[quadKey] || {
+    label: dualEval.quadrant_label_zh || (passed ? "已通过" : "未通过"),
+    badgeCls: passed ? "badge-success" : "badge-danger",
+  };
+  const itemScores = dualEval.item_scores || {};
+  const itemDetails = dualEval.item_details || {};
+  const weights = dualEval.weights || {};
+  const tags = dualEval.diagnostic_tags || [];
+  const traceUrl = dualEval.langfuse_trace_url || "";
+
+  const dimCardsHtml = PROCESS_DIM_ORDER.map((key) => {
+    const def = PROCESS_DIM_DEFAULTS[key];
+    const det = itemDetails[key] || {};
+    const sc = Number(itemScores[key] ?? det.score ?? 0);
+    const wt = Math.round(Number(weights[key] ?? det.weight ?? def.weight) * 100);
+    const tone = _rubricScoreTone(sc);
+    const pct = Math.max(0, Math.min(100, Math.round(sc)));
+    const reason = det.reason_zh || "";
+    return `
+      <div class="rubric-dim-card">
+        <div class="rubric-dim-top">
+          <div>
+            <strong>${esc(det.label_zh || def.label_zh)}</strong>
+            <span class="mono" style="font-size:11px;color:var(--text-muted);margin-left:5px;">${esc(key)} · ${wt}%</span>
+          </div>
+          <span class="tabular" style="font-weight:700;color:${tone.color};">${sc.toFixed(1)}</span>
+        </div>
+        <div class="rubric-bar-track"><div class="rubric-bar-fill ${tone.bar}" style="width:${pct}%"></div></div>
+        ${reason ? `<div class="rubric-dim-reason">${esc(reason)}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+
+  const tagsHtml = tags.length
+    ? tags
+        .map((tag) => {
+          const label = PROCESS_TAG_DEFAULTS[tag] || tag;
+          return `<span class="badge badge-warning" title="${esc(tag)}">${esc(label)} <span class="mono" style="font-size:11px;opacity:0.85;">(${esc(tag)})</span></span>`;
+        })
+        .join("")
+    : `<span class="badge badge-success">零过程违例 · 标准工程闭环</span>`;
+
+  const rubric = taskRubric || null;
+  const rubricDetailsHtml = rubric
+    ? `
+      <details style="margin-top:9px;font-size:12px;">
+        <summary style="cursor:pointer;font-weight:600;color:var(--text-secondary);">
+          查看本题过程 Rubric 标尺 (<span class="mono">${esc(dualEval.rubric_id)}</span>${dualEval.is_fallback_rubric ? " · 通用兜底" : " · 题目专属"})
+        </summary>
+        <div style="margin-top:7px;padding:9px 11px;background:var(--bg-subtle);border:1px solid var(--border);border-radius:7px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;">
+          <div style="grid-column:1/-1;"><strong>目标子系统说明：</strong> ${esc(rubric.subsystem_summary_zh || "-")}</div>
+          <div><strong>关联业务模块前缀：</strong> <span class="mono">${esc((rubric.target_module_prefixes || []).join(", ") || "通用推断")}</span></div>
+          <div><strong>推荐最小验证测试：</strong> <span class="mono">${esc((rubric.recommended_test_targets || []).join(", ") || "pytest / unittest")}</span></div>
+          <div><strong>步数 / Token 水位预算：</strong> <span class="tabular">${esc(rubric.step_budget || 36)} 步 / ${fmtTokens(rubric.token_budget || 600000)} Tok</span></div>
+          <div><strong>补丁爆炸半径上限：</strong> <span class="tabular">≤ ${esc(rubric.max_patch_lines || 120)} 行 · ≤ ${esc(rubric.max_touched_files || 4)} 个文件</span></div>
+        </div>
+      </details>
+    `
+    : "";
+
+  return `
+    <div class="dual-eval-panel quad-${esc(quadKey)}">
+      <div class="dual-eval-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:13.5px;">双层评估诊断 (Dual-Layer Eval)</strong>
+          <span class="badge ${passed ? "badge-success" : "badge-danger"}">结果硬断言: ${passed ? "PASS" : "FAIL"}</span>
+          <span class="badge ${pTone.badge} tabular">过程 Rubric: ${pScore.toFixed(1)} / 100</span>
+          <span class="badge ${quadMeta.badgeCls}">${esc(quadMeta.label)}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(dualEval.rubric_id)}</span>
+          ${
+            traceUrl
+              ? `<a class="btn btn-sm" href="${esc(traceUrl)}" target="_blank" rel="noopener noreferrer" title="打开本地 Langfuse Trace 详情 (${esc(traceUrl)})">Langfuse Trace ↗</a>`
+              : ""
+          }
+        </div>
+      </div>
+      <div class="dual-eval-summary">${esc(dualEval.summary_zh || "")}</div>
+      <div class="rubric-bars-grid">${dimCardsHtml}</div>
+      <div class="rubric-tags-strip">
+        <span style="font-weight:600;color:var(--text-secondary);">过程诊断标签：</span>
+        ${tagsHtml}
+      </div>
+      ${rubricDetailsHtml}
+    </div>
+  `;
+}
+
+function renderDualEvalCompactHtml(dualEval) {
+  if (!dualEval) return "";
+  const pScore = Number(dualEval.process_score || 0);
+  const pTone = _rubricScoreTone(pScore);
+  const quadMeta = PROCESS_QUADRANT_META[dualEval.quadrant] || {
+    label: dualEval.quadrant_label_zh || "",
+    badgeCls: dualEval.result_passed ? "badge-success" : "badge-danger",
+  };
+  const itemScores = dualEval.item_scores || {};
+  const tags = dualEval.diagnostic_tags || [];
+  const traceUrl = dualEval.langfuse_trace_url || "";
+
+  const miniBars = PROCESS_DIM_ORDER.map((key) => {
+    const def = PROCESS_DIM_DEFAULTS[key];
+    const sc = Number(itemScores[key] ?? 0);
+    const tone = _rubricScoreTone(sc);
+    const pct = Math.max(0, Math.min(100, Math.round(sc)));
+    return `
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+          <span>${esc(def.label_zh)}</span>
+          <strong class="tabular" style="color:${tone.color};">${sc.toFixed(0)}</strong>
+        </div>
+        <div class="rubric-bar-track" style="height:5px;margin:3px 0 0;"><div class="rubric-bar-fill ${tone.bar}" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+
+  const miniTags = tags.length
+    ? tags
+        .map((t) => `<span class="badge badge-warning" style="font-size:11px;">${esc(PROCESS_TAG_DEFAULTS[t] || t)}</span>`)
+        .join(" ")
+    : `<span class="badge badge-success" style="font-size:11px;">零过程违例</span>`;
+
+  return `
+    <div class="rubric-mini-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge ${pTone.badge} tabular">过程分 ${pScore.toFixed(1)}</span>
+          <span class="badge ${quadMeta.badgeCls}">${esc(quadMeta.label)}</span>
+        </div>
+        ${
+          traceUrl
+            ? `<a class="btn btn-sm" style="padding:2px 8px;font-size:11.5px;" href="${esc(traceUrl)}" target="_blank" rel="noopener noreferrer">Langfuse ↗</a>`
+            : ""
+        }
+      </div>
+      <div class="rubric-mini-grid">${miniBars}</div>
+      <div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${miniTags}</div>
+    </div>
+  `;
+}
+
 function renderVerdictSummaryHtml(trial) {
   const v = trial.verdict || {};
   const f2pFailed = v.f2p_failed || [];
@@ -1385,6 +1569,8 @@ async function selectTrialDetail(trialId) {
       <div class="kpi-card" style="padding:10px;"><div class="kpi-label">运行耗时</div><div style="font-size:16px;font-weight:700;">${Number(t.duration_s || 0).toFixed(1)}s</div><div class="kpi-sub">${t.timed_out ? "触发超时" : "正常结束"}</div></div>
       <div class="kpi-card" style="padding:10px;"><div class="kpi-label">F2P / P2P 验收</div><div style="font-size:16px;font-weight:700;">${t.f2p_pass}/${t.f2p_total} · ${t.p2p_pass}/${t.p2p_total}</div><div class="kpi-sub">误伤 ${t.p2p_regressions}</div></div>
     </div>
+
+    ${renderDualEvalPanelHtml(t.dual_eval, t.task_rubric)}
 
     ${renderVerdictSummaryHtml(t)}
 
@@ -1525,6 +1711,8 @@ function renderAbColumn(sideLabel, t) {
         <div><div style="color:var(--text-muted);">F2P / P2P</div><strong>${t.f2p_pass}/${t.f2p_total} · ${t.p2p_pass}/${t.p2p_total}</strong></div>
       </div>
 
+      ${renderDualEvalCompactHtml(t.dual_eval)}
+
       <div style="font-weight:700;font-size:12.5px;margin-bottom:5px;">代码补丁 git diff：</div>
       ${renderDiffHtml(t.model_patch, "空补丁（未产出任何已跟踪代码修改）")}
 
@@ -1549,6 +1737,12 @@ async function loadAbComparison() {
   const leftReason = cmp.left?.resolved ? "已解决 (PASS)" : (FAILURE_DEFAULTS[cmp.left?.failure_class]?.label || cmp.left?.failure_class || "未通过");
   const rightReason = cmp.right?.resolved ? "已解决 (PASS)" : (FAILURE_DEFAULTS[cmp.right?.failure_class]?.label || cmp.right?.failure_class || "未通过");
   const failureTransitionCn = `${leftReason} → ${rightReason}`;
+  const procDeltaNum = Number(d.process_score_delta || 0);
+  const procSign = procDeltaNum > 0 ? "+" : "";
+  const procDeltaHtml =
+    d.process_transition
+      ? `<span><strong>过程分变化：</strong>${esc(d.process_transition)} (${procSign}${procDeltaNum.toFixed(1)})</span>`
+      : "";
 
   document.getElementById("abDeltaBanner").innerHTML = `
     <div class="card" style="background:var(--bg-subtle);">
@@ -1558,7 +1752,8 @@ async function loadAbComparison() {
           <span style="margin-left:10px;font-weight:700;color:var(--accent);">结果变化：${esc(d.outcome_transition)}</span>
           <span style="margin-left:10px;font-size:12.5px;color:var(--text-secondary);">死因收敛：${esc(failureTransitionCn)}</span>
         </div>
-        <div class="tabular" style="display:flex;gap:16px;font-size:12.5px;">
+        <div class="tabular" style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;">
+          ${procDeltaHtml}
           <span><strong>轮次差：</strong>${turnSign}${d.turns_delta} 轮</span>
           <span><strong>Token 差：</strong>${tokSign}${fmtTokens(d.tokens_delta)}</span>
           <span><strong>耗时差：</strong>${durSign}${d.duration_delta_s}s</span>
@@ -1648,6 +1843,17 @@ async function loadBenchmarkTasks() {
 async function previewTask(taskId) {
   const t = await api(`/api/v2/tasks/${encodeURIComponent(taskId)}`);
   const vcfg = t.verifier_config || {};
+  const rubric = t.process_rubric || null;
+  const rubricBlock = rubric
+    ? `
+      <div style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;margin-bottom:12px;">
+        <div style="font-weight:700;margin-bottom:4px;">题目级过程 Rubric 标尺 (<span class="mono">${esc(rubric.rubric_id)}</span>${rubric.is_fallback ? " · 通用兜底" : " · 专属规则"})</div>
+        <div><strong>关联模块前缀：</strong> <span class="mono">${esc((rubric.target_module_prefixes || []).join(", ") || "通用推断")}</span></div>
+        <div style="margin-top:2px;"><strong>推荐验证测试：</strong> <span class="mono">${esc((rubric.recommended_test_targets || []).join(", ") || esc(t.test_command))}</span></div>
+        <div style="margin-top:2px;" class="tabular"><strong>合理预算水位：</strong> ≤ ${esc(rubric.step_budget)} 步 · ≤ ${fmtTokens(rubric.token_budget)} Tok · 补丁 ≤ ${esc(rubric.max_patch_lines)} 行</div>
+      </div>
+    `
+    : "";
   document.getElementById("taskPreviewTitle").textContent = t.id;
   document.getElementById("taskPreviewBody").innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg-subtle);padding:10px;border-radius:8px;font-size:12.5px;margin-bottom:12px;">
@@ -1658,6 +1864,7 @@ async function previewTask(taskId) {
       <div><strong>验收命令：</strong> <span class="mono">${esc(t.test_command)}</span></div>
       <div><strong>校验脚本/路径：</strong> <span class="mono">${esc(vcfg.verifier_script_path || t.repo_path || "-")}</span></div>
     </div>
+    ${rubricBlock}
     <div style="font-weight:700;font-size:13px;margin-bottom:6px;">完整任务说明 / Issue 描述：</div>
     <pre style="padding:12px;background:var(--code-bg);border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;font-size:12.5px;max-height:380px;overflow-y:auto;">${esc(t.problem_statement)}</pre>
   `;

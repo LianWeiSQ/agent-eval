@@ -13,6 +13,12 @@ from urllib.parse import parse_qs, urlparse
 
 from .common import EvalError, new_id, redact
 from .eval_engine import AgentEvalPlatform
+from .process_rubric import (
+    evaluate_trajectory,
+    evaluate_trial_dual_layer,
+    get_task_rubric,
+    list_task_rubrics,
+)
 
 
 STATIC_ROOT = Path(__file__).resolve().parent / "static"
@@ -213,7 +219,7 @@ class ApiV2Handler(BaseHTTPRequestHandler):
 
         match = re.fullmatch(r"/api/v2/trials/([^/]+)", path)
         if match and method == "GET":
-            return st.get_trial_detail(match.group(1)), 200
+            return self._enrich_trial_detail(st.get_trial_detail(match.group(1))), 200
 
         if method == "GET" and path == "/api/v2/ab-tasks":
             tasks = st.list_ab_comparable_tasks(suite_id=_first(query, "suite_id"))
@@ -224,7 +230,51 @@ class ApiV2Handler(BaseHTTPRequestHandler):
             right_id = _first(query, "right") or ""
             if not left_id or not right_id:
                 raise EvalError("missing_params", "请同时指定 left 与 right 两条单题运行 ID")
-            return st.compare_trials_ab(left_id, right_id), 200
+            cmp = st.compare_trials_ab(left_id, right_id)
+            cmp["left"] = self._enrich_trial_detail(cmp["left"])
+            cmp["right"] = self._enrich_trial_detail(cmp["right"])
+            left_de = cmp["left"]["dual_eval"]
+            right_de = cmp["right"]["dual_eval"]
+            delta = dict(cmp.get("delta") or {})
+            delta["process_score_delta"] = round(
+                float(right_de["process_score"]) - float(left_de["process_score"]),
+                1,
+            )
+            delta["process_transition"] = (
+                f"{left_de['process_score']:.1f} → {right_de['process_score']:.1f}"
+            )
+            delta["quadrant_transition"] = (
+                f"{left_de['quadrant_label_zh']} → {right_de['quadrant_label_zh']}"
+            )
+            delta["tags_resolved"] = [
+                t for t in left_de["diagnostic_tags"] if t not in right_de["diagnostic_tags"]
+            ]
+            delta["tags_introduced"] = [
+                t for t in right_de["diagnostic_tags"] if t not in left_de["diagnostic_tags"]
+            ]
+            cmp["delta"] = delta
+            return cmp, 200
+
+        # ---------- M1-B：题目级过程 Rubric 配置与轨迹双层评估接口 ----------
+        if method == "GET" and path in {"/api/rubrics", "/api/v2/rubrics"}:
+            target_tid = (_first(query, "task_id") or "").strip()
+            if target_tid:
+                return get_task_rubric(target_tid), 200
+            return (
+                list_task_rubrics(
+                    repo=_first(query, "repo"),
+                    split=_first(query, "split"),
+                    q=_first(query, "q"),
+                ),
+                200,
+            )
+
+        rubric_match = re.fullmatch(r"/api(?:/v2)?/rubrics/([^/]+)", path)
+        if rubric_match and method == "GET":
+            return get_task_rubric(rubric_match.group(1)), 200
+
+        if method == "POST" and path in {"/api/evaluate-trajectory", "/api/v2/evaluate-trajectory"}:
+            return self._handle_evaluate_trajectory(body), 200
 
         if method == "GET" and path == "/api/v2/suites":
             return st.list_suites(), 200
@@ -243,7 +293,9 @@ class ApiV2Handler(BaseHTTPRequestHandler):
         match = re.fullmatch(r"/api/v2/tasks/([^/]+)", path)
         if match and method == "GET":
             if match.group(1) != "custom-git":
-                return st.get_task_public(match.group(1)), 200
+                task_item = dict(st.get_task_public(match.group(1)))
+                task_item["process_rubric"] = get_task_rubric(task_item["id"])
+                return task_item, 200
 
         if method == "POST" and path == "/api/v2/tasks/custom-git":
             return pf.import_custom_git_bug(body), 201
@@ -310,6 +362,73 @@ class ApiV2Handler(BaseHTTPRequestHandler):
             )
 
         raise EvalError("not_found", f"接口不存在：{method} {path}", status=404)
+
+    @staticmethod
+    def _enrich_trial_detail(detail: dict[str, Any]) -> dict[str, Any]:
+        enriched = dict(detail)
+        enriched["task_rubric"] = get_task_rubric(str(enriched.get("task_id") or ""))
+        enriched["dual_eval"] = evaluate_trial_dual_layer(enriched)
+        return enriched
+
+    def _handle_evaluate_trajectory(self, body: dict[str, Any]) -> dict[str, Any]:
+        trial_id = str(body.get("trial_id") or "").strip()
+        rubric_override = body.get("rubric_override") if isinstance(body.get("rubric_override"), dict) else None
+        langfuse_base = str(body.get("langfuse_base_url") or "").strip() or None
+
+        if trial_id and "trajectory" not in body and "steps" not in body:
+            detail = self.platform.storage.get_trial_detail(trial_id)
+            if rubric_override is None and langfuse_base is None:
+                return evaluate_trial_dual_layer(detail)
+            raw_meta = detail.get("meta")
+            merged_meta = dict(raw_meta) if isinstance(raw_meta, dict) else {}
+            merged_meta.update(
+                {
+                    "total_tokens": detail.get("total_tokens", 0),
+                    "turns": detail.get("turns", 0),
+                    "failure_class": detail.get("failure_class"),
+                    "p2p_regressions": detail.get("p2p_regressions", 0),
+                }
+            )
+            return evaluate_trajectory(
+                detail.get("trajectory"),
+                task_id=str(detail.get("task_id") or ""),
+                resolved=bool(detail.get("resolved", False)),
+                model_patch=str(detail.get("model_patch") or ""),
+                verdict=detail.get("verdict") if isinstance(detail.get("verdict"), dict) else None,
+                metadata=merged_meta,
+                trial_id=trial_id,
+                rubric_override=rubric_override,
+                langfuse_base_url=langfuse_base,
+            ).to_dict()
+
+        traj_input = body.get("trajectory")
+        if traj_input is None and isinstance(body.get("steps"), list):
+            traj_input = {"steps": body["steps"]}
+        if traj_input is None and not body.get("task_id") and not body.get("model_patch"):
+            raise EvalError("missing_params", "请提供 trial_id，或传入 trajectory / task_id / model_patch")
+
+        resolved_flag: bool | None = None
+        if "resolved" in body and body["resolved"] is not None:
+            resolved_flag = bool(body["resolved"])
+        elif "result_passed" in body and body["result_passed"] is not None:
+            resolved_flag = bool(body["result_passed"])
+
+        patch_text = str(body.get("model_patch") if "model_patch" in body else (body.get("patch") or ""))
+        verdict_obj = body.get("verdict") if isinstance(body.get("verdict"), dict) else None
+        meta_obj = body.get("metadata") if isinstance(body.get("metadata"), dict) else None
+
+        report = evaluate_trajectory(
+            traj_input,
+            task_id=str(body.get("task_id") or ""),
+            resolved=resolved_flag,
+            model_patch=patch_text,
+            verdict=verdict_obj,
+            metadata=meta_obj,
+            trial_id=trial_id,
+            rubric_override=rubric_override,
+            langfuse_base_url=langfuse_base,
+        )
+        return report.to_dict()
 
     def _download_harness_profile_zip(self, snapshot_id: str, request_id: str) -> None:
         exported = self.platform.bundle_exporter.export_bundle(snapshot_id)
