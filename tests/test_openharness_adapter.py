@@ -1,0 +1,323 @@
+"""Contracts and real-process regressions for the OpenHarness adapter."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from agent_eval import engine_adapters, openharness_driver as driver
+from agent_eval.common import EvalError, redact
+from agent_eval.engine_adapters import AdapterUnavailableError, OpenHarnessAdapter, get_engine_adapter
+from scripts.smoke_openharness_m1 import make_task, mock_openai, run_smoke
+
+
+def test_discovery_and_unavailable_error(tmp_path, monkeypatch):
+    adapter = get_engine_adapter("openharness")
+    assert isinstance(adapter, OpenHarnessAdapter)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.delenv("OPENHARNESS_BIN", raising=False)
+    assert adapter.probe_health()["ready"] is False
+    with pytest.raises(AdapterUnavailableError, match="OPENHARNESS_BIN") as error:
+        adapter.execute_git_task(snapshot={}, task={}, data_dir=tmp_path, cancel_event=threading.Event())
+    assert error.value.code == "engine_unavailable"
+    for name in ("openharness", "pinned"):
+        binary = tmp_path / name
+        binary.write_text("#!/bin/sh\necho test-version\n")
+        binary.chmod(0o755)
+    assert driver.find_binary() == str(tmp_path / "openharness")
+    monkeypatch.setenv("OPENHARNESS_BIN", str(tmp_path / "pinned"))
+    assert adapter.probe_health() == {
+        "engine_type": "openharness", "binary_path": str(tmp_path / "pinned"),
+        "version": "test-version", "ready": True, "message": "test-version",
+    }
+
+
+def test_profiles_keep_equal_budgets_and_distinct_guards():
+    snapshot = {"budget": {"max_steps": 17}, "model_id": "openai/example"}
+    assert driver.resolve_profile({}) == "G1"
+    assert driver.resolve_profile({"profile": "bare_loop"}) == "G0"
+    assert driver.resolve_profile({"mode": "hard_guard"}) == "G1"
+    assert driver.resolve_profile({"experience_pack_path": "pack"}) == "G2"
+    bare, guarded, pack = [driver.session_options(name, {}, snapshot) for name in ("G0", "G1", "G2")]
+    assert guarded == pack
+    assert guarded["model"] == "example"
+    assert guarded["max_steps"] == bare["max_steps"] == 17
+    assert guarded["permission_ruleset"] == bare["permission_ruleset"] == "none"
+    for key, expected in {
+        "fold_max_bytes": 16384, "fold_max_lines": 200, "context_token_budget": 32000,
+        "repeat_call_threshold": 3, "inspection_loop_threshold": 5,
+    }.items():
+        assert bare[key] > guarded[key] == expected
+    assert bare["remaining_step_warn_threshold"] == 0 < guarded["remaining_step_warn_threshold"]
+    assert driver.session_options("G1", {"context_token_budget": 12000}, {})["context_token_budget"] == 12000
+    for config in ({"profile": "G9"}, {"profile": "G0", "experience_pack_path": "pack"}):
+        with pytest.raises(EvalError) as exc:
+            driver.resolve_profile(config)
+        assert exc.value.code == "invalid_config"
+
+
+def test_staged_pack_cleanup_restores_base_and_preserves_source_patch(tmp_path):
+    repo, pack = tmp_path / "repo", tmp_path / "pack"
+    make_task(repo)
+    (pack / ".openharness").mkdir(parents=True)
+    (pack / ".openharness.toml").write_text("context_budget = 12345\n")
+    (pack / ".openharness/experiences.jsonl").write_text('{"id":"exp-1"}\n')
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=repo, text=True)
+
+    original = repo / ".openharness.toml"
+    original.write_text('preset = "repo-doctor"\n')
+    git("add", "-f", original.name)
+    git("-c", "user.name=test", "-c", "user.email=test@localhost", "commit", "--no-gpg-sign", "-qm", "config")
+    with driver.trial_files(repo, None):
+        assert not original.exists()
+    with pytest.raises(RuntimeError, match="interrupted"):
+        with driver.trial_files(repo, pack):
+            assert original.read_text() == "context_budget = 12345\n"
+            assert (repo / ".openharness/experiences.jsonl").read_text() == '{"id":"exp-1"}\n'
+            (repo / "calc.py").write_text("def add(a, b): return a + b\n")
+            git("add", "-f", ".openharness", ".openharness.toml", "calc.py")
+            raise RuntimeError("interrupted")
+    assert original.read_text() == 'preset = "repo-doctor"\n'
+    assert not (repo / ".openharness").exists()
+    assert git("status", "--porcelain").splitlines() == ["M  calc.py"]
+    assert ".openharness" not in git("diff", "HEAD")
+    assert "+def add" in git("diff", "HEAD")
+
+
+def test_pack_never_writes_through_repository_symlinks(tmp_path):
+    repo = tmp_path / "repo"
+    make_task(repo)
+    (repo / ".openharness").symlink_to(tmp_path, target_is_directory=True)
+    pack = tmp_path / "pack.jsonl"
+    pack.write_text("{}\n")
+    with driver.trial_files(repo, pack):
+        assert (repo / ".openharness/experiences.jsonl").is_file()
+        assert not (tmp_path / "experiences.jsonl").exists()
+    assert (repo / ".openharness").is_symlink()
+    with pytest.raises(EvalError, match="Missing"):
+        with driver.trial_files(repo, tmp_path / "missing"):
+            pytest.fail("Missing pack should fail before startup")
+    assert (repo / ".openharness").is_symlink()
+
+
+def test_minimal_env_and_approval_scope(tmp_path, monkeypatch):
+    for key in ("OPENAI_API_KEY", "OPENHARNESS_API_KEY", "LANGFUSE_SECRET_KEY", "GH_TOKEN"):
+        monkeypatch.setenv(key, uuid4().hex)
+    env = driver.trial_env(tmp_path, tmp_path, "trial-42", {"base_url": "http://127.0.0.1"}, True)
+    assert env["OPENHARNESS_TRACE_ID"] == env["LANGFUSE_TRACE_ID"] == "trial-42"
+    assert env["LANGFUSE_SECRET_KEY"] == os.environ["LANGFUSE_SECRET_KEY"]
+    assert not {"OPENAI_API_KEY", "OPENHARNESS_API_KEY", "GH_TOKEN"} & env.keys()
+    other = driver.trial_env(tmp_path, tmp_path, "trial-43", {"provider": "openai"}, False)
+    assert other["OPENAI_API_KEY"] == os.environ["OPENAI_API_KEY"]
+    assert "LANGFUSE_SECRET_KEY" not in other
+    assert env["OPENHARNESS_SERVER_TOKEN"] != other["OPENHARNESS_SERVER_TOKEN"]
+    for command, allowed in [("python -m pytest -q", True), ("pytest && echo extra", False), ("sh", False)]:
+        assert driver._approve({"tool_name": "bash", "input": {"command": command}}) is allowed
+
+
+def test_trajectory_preserves_kernel_usage_and_pairs_tools_by_id():
+    protection = {
+        "lease_fencing_token": 7, "compaction_runs": 4, "compacted_tokens_saved": 81,
+        "redacted_secrets_count": 3, "effect_receipt_hits": 2, "failover_used": True,
+    }
+    usage = {
+        "input_tokens": 110, "output_tokens": 21, "reasoning_tokens": 9, "cached_input_tokens": 11,
+        "cache_creation_input_tokens": 5, "uncached_input_tokens": 94, "cost": 0.25, "latency_ms": 83,
+    }
+    turn = {
+        "turn_id": "t", "status": "incomplete", "stop_reason": "step_budget_exhausted",
+        "kernel_protection": protection, "steps": 2, "tool_calls": 2, "usage": usage,
+    }
+    session = {
+        "session_id": "s", "artifacts": [{"artifact_id": "a", "lines": 300}],
+        "messages": [
+            {"role": "assistant", "content": "Checking", "metadata": {"tool_calls": [
+                {"call_id": "r", "name": "read", "input": {"file_path": "a.py"}},
+                {"call_id": "b", "name": "bash", "input": {"command": "pytest -q", "password": "sensitive"}},
+            ]}},
+            {"role": "tool", "tool_call_id": "b", "content": "[TOOL OUTPUT FOLDED]"},
+            {"role": "tool", "tool_call_id": "r", "content": "folded", "metadata": {"artifact_id": "a"}},
+        ],
+    }
+    traj = driver.trajectory_from_turn(
+        turn, session, snapshot={"version": "v1", "model_id": "example"}, task_id="add",
+        profile="G1", tool_events={(1, "b"): {"duration_ms": 22, "is_error": True}},
+        trial_id="trial-1", trace_id="trace-1", duration_s=1.2,
+    )
+    assert traj["schema_version"] == "2.0" and traj["engine_type"] == "openharness"
+    assert traj["ran_tests"] and traj["commands"] == ["pytest -q"]
+    assert "sensitive" not in json.dumps(traj)
+    assert traj["steps"][1]["output"] == "folded"
+    assert traj["steps"][2]["is_error"] and traj["steps"][2]["duration_ms"] == 22
+    assert usage.items() <= traj["usage"].items()
+    assert traj["usage"]["total_tokens"] == 131
+    assert traj["usage"]["turns"] == 2 and traj["usage"]["cache_read_tokens"] == 11
+    kernel = traj["metadata"]["openharness_kernel"]
+    assert protection.items() <= kernel.items()
+    assert kernel["artifacts"] == session["artifacts"]
+    assert kernel["stop_reason"] == "step_budget_exhausted"
+    assert redact(kernel)["lease_fencing_value"] == 7
+
+
+@pytest.fixture
+def real_sidecar(monkeypatch):
+    """Observe actual PIDs without relying on a machine-wide process name search."""
+    try:
+        binary = driver.find_binary()
+    except AdapterUnavailableError:
+        if os.getenv("OPENHARNESS_BIN"):
+            pytest.fail("Configured OPENHARNESS_BIN is unavailable")
+        pytest.skip("Install openharness or set OPENHARNESS_BIN for real sidecar tests")
+
+    processes = []
+    popen = subprocess.Popen
+
+    def observe(cmd, *args, **kwargs):
+        proc = popen(cmd, *args, **kwargs)
+        if binary in cmd and "--session-root" in cmd:
+            processes.append((proc, Path(cmd[cmd.index("--workspace") + 1]), Path(cmd[cmd.index("--session-root") + 1])))
+        return proc
+
+    monkeypatch.setattr(subprocess, "Popen", observe)
+    yield binary
+    assert len(processes) == 1
+    proc, workspace, sessions = processes[0]
+    assert not sessions.is_relative_to(workspace)
+    assert not sessions.parent.exists() and not workspace.exists()
+    assert proc.returncode is not None
+    with pytest.raises(ProcessLookupError):
+        os.killpg(proc.pid, 0)
+
+
+@pytest.mark.parametrize("profile", ["G0", "G1"])
+def test_real_sidecar_repairs_git_task_and_verifier_grades_patch(profile, real_sidecar, monkeypatch):
+    extract = engine_adapters.extract_git_diff_head
+    observed = []
+
+    def inspect(workspace):
+        status = subprocess.check_output(["git", "status", "--porcelain"], cwd=workspace, text=True)
+        assert ".openharness" not in status
+        assert " M calc.py" in status
+        observed.append(workspace)
+        return extract(workspace)
+
+    monkeypatch.setattr(engine_adapters, "extract_git_diff_head", inspect)
+    monkeypatch.setenv("OPENAI_API_KEY", uuid4().hex)
+    result = run_smoke(profile)
+    assert len(observed) == 1 and not observed[0].exists()
+    assert "+    return a + b" in result["model_patch"]
+    traj = result["trajectory"]
+    kernel = traj["metadata"]["openharness_kernel"]
+    assert kernel["profile"] == profile and kernel["lease_fencing_token"] == 1
+    assert kernel["stop_reason"] == "completed" and traj["final_text"] == "DONE"
+    assert traj["metadata"]["trace_id"] == traj["metadata"]["trial_id"] == f"smoke-{profile}"
+    assert traj["ran_tests"] and traj["usage"]["tool_counts"] == {"read": 2, "bash": 2, "write": 1}
+    assert traj["usage"]["turns"] == 6 and traj["usage"]["total_tokens"] == 96
+    assert traj["usage"]["cached_input_tokens"] == 18 and traj["usage"]["reasoning_tokens"] == 6
+    assert traj["steps"][1]["is_error"] and not traj["steps"][4]["is_error"]
+    log = traj["steps"][2]
+    assert log["metadata"]["folded"] == (profile == "G1")
+    if profile == "G1":
+        artifact, = kernel["artifacts"]
+        assert artifact["bytes"] > 16384 and artifact["lines"] > 200
+        assert artifact["artifact_id"] in log["output"]
+    else:
+        assert len(log["output"]) > 16384 and kernel["artifacts"] == []
+
+
+def test_real_sidecar_g2_and_trace_correlation(tmp_path, real_sidecar, monkeypatch):
+    events = []
+
+    class Collector(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            if self.path != "/api/public/ingestion":
+                self.send_error(400)
+                return
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            events.extend(payload["batch"])
+            self.send_response(200)
+            self.end_headers()
+
+    task = make_task(tmp_path / "original")
+    task["trial_id"] = "trial-42"
+    pack = tmp_path / "pack"
+    (pack / ".openharness").mkdir(parents=True)
+    (pack / ".openharness.toml").write_text("context_budget = 29000\n")
+    (pack / ".openharness/experiences.jsonl").write_text('{"id":"sample"}\n')
+    with ThreadingHTTPServer(("127.0.0.1", 0), Collector) as collector, mock_openai() as (url, requests):
+        monkeypatch.setenv("OPENHARNESS_LANGFUSE_HOST", f"http://127.0.0.1:{collector.server_port}")
+        for key in ("PUBLIC_KEY", "SECRET_KEY"):
+            monkeypatch.setenv("OPENHARNESS_LANGFUSE_" + key, uuid4().hex)
+        thread = threading.Thread(target=collector.serve_forever, args=(0.05,), daemon=True)
+        thread.start()
+        try:
+            adapter = OpenHarnessAdapter(config={"profile": "G2", "experience_pack_path": pack})
+            result = adapter.execute_git_task(
+                snapshot={"extra_config": {"base_url": url, "wire_api": "chat_completions", "provider": "openai"}},
+                task=task, data_dir=tmp_path, cancel_event=threading.Event(),
+            )
+        finally:
+            collector.shutdown()
+            thread.join()
+    kernel = result["trajectory"]["metadata"]["openharness_kernel"]
+    assert kernel["status"] == "completed" and kernel["context_token_budget"] == 29000
+    assert ".openharness" not in result["model_patch"] and not result["untracked_files"]
+    assert kernel["session_id"] == "trial-42"
+    # Older releases implement the turn API but predate the optional exporter.
+    if "--langfuse-host" in subprocess.check_output([real_sidecar, "serve", "--help"], text=True):
+        assert [e["body"]["id"] for e in events if e["type"] == "trace-create"] == ["trial-42"]
+        assert kernel["telemetry"]["telemetry_exported_events"] == len(events)
+    for key in ("PUBLIC_KEY", "SECRET_KEY"):
+        assert os.environ["OPENHARNESS_LANGFUSE_" + key] not in json.dumps([requests, result, events])
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_real_sidecar_interrupt_during_silent_provider(tmp_path, real_sidecar, cancel):
+    stop = threading.Event()
+    started = threading.Event()
+    release = threading.Event()
+
+    class SilentProvider(BaseHTTPRequestHandler):
+        def do_POST(self):
+            started.set()
+            if cancel:
+                stop.set()
+            release.wait(5)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), SilentProvider) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+        thread.start()
+        try:
+            result = OpenHarnessAdapter().execute_git_task(
+                snapshot={"budget": {"timeout_s": 3 if cancel else 1}, "config": {
+                    "provider": "openai", "base_url": f"http://127.0.0.1:{server.server_port}/v1",
+                    "wire_api": "chat_completions", "langfuse": False,
+                }},
+                task=make_task(tmp_path / "source"), data_dir=tmp_path, cancel_event=stop,
+            )
+        finally:
+            release.set()
+            server.shutdown()
+            thread.join()
+    assert started.is_set()
+    assert result["canceled"] is cancel and result["timed_out"] is not cancel
+    assert result["attempts_meta"][0]["stop_reason"] == ("cancelled" if cancel else "timed_out")
+
+
+def test_real_sidecar_rejects_invalid_config_and_cleans_up(tmp_path, real_sidecar):
+    with pytest.raises(EvalError) as error:
+        OpenHarnessAdapter(config={"max_steps": 0, "langfuse": False}).execute_git_task(
+            snapshot={}, task=make_task(tmp_path / "source"), data_dir=tmp_path, cancel_event=threading.Event(),
+        )
+    assert error.value.code == "invalid_config" and error.value.status == 400

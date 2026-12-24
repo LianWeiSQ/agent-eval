@@ -1,7 +1,8 @@
-"""三引擎统一 Adapter 协议实现：
+"""统一 Adapter 协议实现：
 1. PiAdapter（主力可进化引擎，真实调用 pi --print --mode json ...）
 2. DeepSeekHarnessAdapter（整合本仓 dsh_trajectory.py / harbor_dsh.py，自动探测 dsh 与 Harbor/Docker）
 3. CodexAdapter（外部标杆引擎，封装 codex exec --json 非交互执行）
+4. OpenHarnessAdapter（单题 HTTP/SSE Sidecar 与内核遥测）
 
 所有引擎统一在零泄露沙盒工作树中运行，在结束后提取 `git diff HEAD` 并返回 `StandardTrajectory`。
 """
@@ -18,9 +19,11 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
+from . import openharness_driver
 from .benchmarks_ingestor import probe_docker_daemon
 from .common import EvalError, redact
 from .models_catalog import scan_available_models
+from .openharness_driver import AdapterUnavailableError
 from .sandbox import (
     ACI_ASSETS_DIR,
     PROJECT_ROOT,
@@ -767,9 +770,87 @@ class CodexAdapter(HarnessEngineAdapter):
             shutil.rmtree(rollout_root, ignore_errors=True)
 
 
+class OpenHarnessAdapter(HarnessEngineAdapter):
+    """Run one isolated sidecar per trial. Snapshot config overrides adapter defaults."""
+
+    engine_type = "openharness"
+
+    def __init__(self, config: dict[str, Any] | None = None) -> None:
+        self.config = dict(config or {})
+
+    def probe_health(self) -> dict[str, Any]:
+        result = {"engine_type": self.engine_type, "ready": False, "binary_path": "", "version": ""}
+        try:
+            binary = openharness_driver.find_binary()
+            result["binary_path"] = binary
+            proc = subprocess.run(
+                [binary, "--version"], capture_output=True, text=True, timeout=6, check=True,
+                env={"PATH": os.defpath},
+            )
+        except AdapterUnavailableError as exc:
+            return {**result, "message": str(exc)}
+        except (OSError, subprocess.SubprocessError):
+            return {**result, "message": "OpenHarness --version failed"}
+        version = (proc.stdout.strip() or proc.stderr.strip() or "openharness").splitlines()[0][:80]
+        return {**result, "ready": True, "version": version, "message": version}
+
+    def execute_git_task(
+        self,
+        *,
+        snapshot: dict[str, Any],
+        task: dict[str, Any],
+        data_dir: Path,
+        cancel_event: threading.Event,
+    ) -> dict[str, Any]:
+        binary = openharness_driver.find_binary()
+        config = {**self.config, **(snapshot.get("extra_config") or {}), **(snapshot.get("config") or {})}
+        for key in ("profile", "mode", "experience_pack_path", "trial_id", "trace_id"):
+            if key in snapshot:
+                config[key] = snapshot[key]
+        profile = openharness_driver.resolve_profile(config)
+        git_source = resolve_task_git_dir(task, data_dir)
+        with tempfile.TemporaryDirectory(prefix="ae2-openharness-") as tmp:
+            root = Path(tmp).resolve()
+            workdir = export_pristine_base_commit(
+                git_repo_path=git_source,
+                base_commit=str(task["base_commit"]),
+                dest_dir=root / "repo",
+                init_single_commit_git=True,
+            )
+            venv = ensure_isolated_python_env(task, data_dir, target_editable_dir=workdir)
+            prompt = build_coding_task_prompt(task)
+            if append := str(snapshot.get("system_prompt_append") or "").strip():
+                prompt = f"{append}\n\n{prompt}"
+
+            with openharness_driver.trial_files(workdir, config.get("experience_pack_path")):
+                trajectory = openharness_driver.run_trial(
+                    binary=binary, workspace_dir=workdir, venv=venv, deny_paths=[git_source, data_dir],
+                    snapshot=snapshot, task=task, config=config, profile=profile, prompt=prompt,
+                    cancel_event=cancel_event,
+                )
+            # The sidecar is reaped and the original config and index restored before grading.
+            kernel = trajectory["metadata"]["openharness_kernel"]
+            elapsed = trajectory["usage"]["duration_s"]
+            canceled = cancel_event.is_set() or kernel["status"] == "cancelled"
+            timed_out = kernel["status"] == "timed_out"
+            return {
+                "canceled": canceled,
+                "timed_out": timed_out,
+                "duration_s": elapsed,
+                "model_patch": extract_git_diff_head(workdir),
+                "untracked_files": list_untracked_files(workdir)[:20],
+                "trajectory": trajectory,
+                "attempts_meta": [{
+                    "attempt": 1, "elapsed_s": elapsed, "exit_code": 0 if kernel["status"] == "completed" else 1,
+                    "timed_out": timed_out, "canceled": canceled, "stop_reason": kernel["stop_reason"],
+                }],
+                "pre_submit_checks": [],
+            }
+
+
 ENGINE_ADAPTERS: dict[str, HarnessEngineAdapter] = {
     adapter.engine_type: adapter
-    for adapter in (PiAdapter(), DeepSeekHarnessAdapter(), CodexAdapter())
+    for adapter in (PiAdapter(), DeepSeekHarnessAdapter(), CodexAdapter(), OpenHarnessAdapter())
 }
 
 
@@ -781,4 +862,5 @@ def get_engine_adapter(engine_type: str) -> HarnessEngineAdapter:
 
 
 def probe_all_engines() -> list[dict[str, Any]]:
+    # The v2 overview lists only engines with built-in snapshot templates.
     return [ENGINE_ADAPTERS[k].probe_health() for k in ("pi", "codex", "dsh")]
