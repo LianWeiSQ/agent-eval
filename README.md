@@ -119,6 +119,22 @@ Before any candidate `.ts` plugin is mounted, `ExtensionValidator` enforces thre
 
 Companion standalone research on bounded long-output inspection is archived in [`experiments/long_output_rsi/REPORT.md`](experiments/long_output_rsi/REPORT.md).
 
+### 4. OpenHarness 0.2 live SWE-bench Lite benchmark
+
+DeepSeek-V4.1-Flash ran 200 live trials at temperature zero. The five arms below each ran once on all 32 tasks. Five additional single-factor arms ran on the eight Dev tasks. The 12 earlier Holdout and 12 Hard-Holdout tasks were excluded from experience mining.
+
+| Arm | pass@1 | P2P pass / fail / ungraded | Rubric | Mean tokens on solves | Cached input | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| G0 bare loop | 7/32 | 1,431 / 0 / 50 | 47.4 | 164,315 | 80.79% | 0/32 |
+| G1 hard guard | 13/32 | 1,237 / 146 / 98 | 56.6 | 173,933 | 78.53% | 0/32 |
+| G2 recommended | 14/32 | 1,293 / 90 / 98 | 58.4 | 190,767 | 79.79% | 21/32 |
+| G2 low threshold, top-k 3, guardrail off | 14/32 | 1,322 / 11 / 148 | 59.3 | 191,122 | 79.73% | 20/32 |
+| G2 system head | 13/32 | 1,210 / 129 / 142 | 55.5 | 152,579 | 81.70% | 20/32 |
+
+G1 solved six more tasks than G0 while using 20.44% fewer total tokens. Recommended G2 gained one overall solve but fell from 4/8 to 3/8 on Dev. **All three G2 candidates failed promotion.** Empty patches use measured base P2P outcomes. Test-patch conflicts remain ungraded. See the [report](experiments/openharness_rsi/REPORT.md) and [trial ledger](experiments/openharness_rsi/ablation_summary.json) for matched comparisons, gate decisions and limitations.
+
+Run `python scripts/run_openharness_rsi_m3.py --sync-dashboard` to verify and import the archive into the local RSI console without model calls.
+
 ---
 
 ## OpenHarness × Dual-Layer Process Rubric × Five-Factor RSI Flywheel
