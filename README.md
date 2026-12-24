@@ -2,7 +2,9 @@
 
 **Zero-leakage multi-engine × multi-model evaluation and holdout-gated runtime extension optimization for coding and CLI agents.**
 
-**中文导览**：Agent-Eval 2.0 是面向 Coding / CLI Agent 的多引擎（`Pi` / `DSH` / `Codex`）× 多模型零泄漏沙盒评测与外层运行时插件调优平台。在不修改底层模型权重的前提下，平台通过隔离沙盒实跑 `SWE-bench_Lite`（32 道黄金等价预检真题）与 `Terminal-Bench 2`（89 道官方终端任务），针对失败轨迹调优或合成 `Pi` 原生 TypeScript 运行时插件（`extensions/*.ts`），经静态 AST 安全扫描、`Dev` 帕累托门禁与 `Hard-Holdout` 盲测门禁三重校验后，原子同步至本机 `~/.pi/agent/extensions/` 或导出可移植 `Harness Profile Bundle (.zip)`。
+**中文导览**：Agent-Eval 2.0 是面向 Coding / CLI Agent 的多引擎（`Pi` / `OpenHarness` / `DSH` / `Codex`）× 多模型零泄漏沙盒评测、题目级过程诊断与自进化调优平台。在不修改底层模型权重的前提下，平台通过隔离沙盒实跑 `SWE-bench_Lite`（32 道黄金等价预检真题）与 `Terminal-Bench 2`（89 道官方终端任务），提供两套互补的外层优化与准入闭环：
+1. **Pi 原生 `.ts` 运行时插件进化闭环**：针对失败轨迹调优或合成 `extensions/*.ts`，经静态 AST 安全扫描、`Dev` 帕累托门禁与 `Hard-Holdout` 盲测门禁校验后，原子同步至本机 `~/.pi/agent/extensions/` 或导出 `Harness Profile Bundle (.zip)`；
+2. **OpenHarness × Agent-Eval × Langfuse 经验飞轮与五维消融闭环**：结合「结果硬断言 + 题目级四维过程 Rubric」双层评估器（`process_rubric.py`）、`G0 → G1 → G2` 递进对照、五维单因子消融与 `Hard-Holdout` 三重晋级门禁（`ablation_runner.py`），量化检验历史经验注入的净收益与零负迁移边界。
 
 ---
 
@@ -13,7 +15,7 @@ Evaluating and tuning repository-level coding agents fails in practice for three
 2. **Dev-set overfitting during prompt/tool tuning**: Aggressive heuristics or synthesized tools often boost a small development split while silently degrading unseen repositories or breaking existing `PASS_TO_PASS` tests.
 3. **Unverified runtime extensions**: Auto-generated agent plugins can accidentally read local credential files, access environment secrets, or open outbound network sockets.
 
-Agent-Eval 2.0 separates **sandboxed execution**, **external out-of-process verification**, and **three-gate admission** across `Pi`, `DeepSeek-Harness (DSH)`, and `Codex` CLI adapters under a unified `StandardTrajectory 2.0` schema.
+Agent-Eval 2.0 separates **sandboxed execution**, **external out-of-process verification**, **task-level process rubric diagnostics**, and **three-gate holdout admission** across `Pi`, `OpenHarness`, `DeepSeek-Harness (DSH)`, and `Codex` CLI adapters under a unified `StandardTrajectory 2.0` schema.
 
 ---
 
@@ -119,6 +121,58 @@ Companion standalone research on bounded long-output inspection is archived in [
 
 ---
 
+## OpenHarness × Dual-Layer Process Rubric × Five-Factor RSI Flywheel
+
+In addition to `Pi` TypeScript extensions, Agent-Eval 2.0 integrates `OpenHarnessAdapter` (`G0` bare loop, `G1` kernel hard guardrails, `G2` mounted `.openharness/experiences.jsonl` pack) with local `Langfuse` trace links (`http://127.0.0.1:3000`) to evaluate retrieval-augmented experience packs without Dev-set overfitting.
+
+```mermaid
+flowchart LR
+    T["Isolated OpenHarness Trial<br/>G0 Bare / G1 Guard / G2 Experience Pack"] --> R["Dual-Layer Evaluator (process_rubric.py)<br/>Layer 1: Sandbox Result Gate (F2P + P2P)<br/>Layer 2: 32-Task Process Rubric (0-100 + Root-Cause Tags)"]
+    R --> L["Local Langfuse (:3000)<br/>Trace Provenance & Step Telemetry"]
+    R --> A["Five-Factor Ablation & Bucket Attribution<br/>Recalled Bucket vs Silent Bucket (ablation_runner.py)"]
+    A --> G["3-Gate Hard-Holdout Referee<br/>Gate 1: Zero Holdout Leak & <=200 Chars<br/>Gate 2: Dev Pareto Efficiency (>=15% Cost Drop)<br/>Gate 3: Blind Hard-Holdout Zero Regression"]
+```
+
+### 1. Dual-Layer Task-Level Process Rubric (`agent_eval/process_rubric.py`)
+
+Passing unit tests alone cannot separate clean engineering convergence from high-cost lucky detours. `process_rubric.py` pairs the sandbox **Result Gate** (`result_passed`) with a deterministic **Task-Level Process Rubric** (`0-100` score + diagnostic tags, zero LLM API tokens required by default, with an optional `llm_judge_fn` hook). Built-in task rubrics in [`agent_eval/rubrics/swe_bench_rubrics.json`](agent_eval/rubrics/swe_bench_rubrics.json) cover all 32 `SWE-bench_Lite` tasks plus a generic fallback rubric:
+
+| Dimension | Default Weight | Deterministic Check | Violation Diagnostic Tag |
+| :--- | :---: | :--- | :--- |
+| `repro_first` | `35%` | Checks whether target modules were inspected or related tests were executed before the first code edit. | `blind_edit_without_repro` |
+| `no_blind_loop` | `25%` | Combines tool-call sequences with `openharness_kernel` guard signals to detect consecutive/epoch identical calls, read-only spinning, and step/token budget overruns. | `redundant_tool_loop`, `step_budget_overrun` |
+| `minimal_blast_radius` | `20%` | Verifies touched files stay within task module prefixes and line/file limits without polluting unrelated directories or leaving scratch debug files. | `excessive_blast_radius` |
+| `verify_before_finish` | `20%` | Verifies a test or behavioral verification command ran **after the final code edit** and passed before finishing. | `unverified_final_patch` |
+
+### 2. Progressive Controls & Five-Factor Ablation Matrix (`agent_eval/ablation_runner.py`)
+
+`build_ablation_matrix()` generates four progressive core baselines (`G0_bare_loop`, `G1_hard_guard`, `G2_naive_rag`, and `G2_rsi_recommended`) plus single-factor perturbations around `G2_rsi_recommended` (`threshold=0.60, top_k=1, placement="user_tail_guarded", max_chars_per_item=200, include_guardrail=True`):
+
+| Ablation Factor | Tested Values | Engineering Question |
+| :--- | :--- | :--- |
+| **Similarity Threshold (`threshold`)** | `0.40` vs **`0.60`** vs `0.80` | Does loose recall (`0.40`) inject misleading noise, and does strict recall (`0.80`) miss useful hints? |
+| **Injected Count (`top_k`)** | `0` vs **`1`** vs `3` | Does injecting a single best-matching rule outperform multi-item prompt dilution (`top_k=3`)? |
+| **Injection Placement (`placement`)** | **`user_tail_guarded`** vs `system_head` | How much Prefix Cache hit rate (`cached_input_tokens / input_tokens`) is preserved by keeping the system prompt static? |
+| **Item Length Cap (`max_chars_per_item`)** | **`200`** vs `1000` | Do concise `<=200`-character actionable rules beat verbose 1000-character summaries? |
+| **Reference Guardrail (`include_guardrail`)** | **`True`** vs `False` | Does framing retrieved items as historical hints ("verify against current repository code") prevent negative transfer on look-alike bugs? |
+
+For every arm, `summarize_experiment_arm()` also splits trials into the **Recalled Bucket** (experience triggered) and **Silent Bucket** (below threshold, zero injection) to verify zero noise degradation on unrelated tasks.
+
+### 3. Three-Gate `Hard-Holdout` Promotion Referee (`evaluate_promotion_gates`)
+
+1. **Gate 1 (Provenance & Static Compliance)**: Every experience card's `source_trace_ids` must have zero overlap with `holdout` / `hard_holdout` tasks, `strategy <= 200` characters with no repository-specific path or task-ID memorization, and zero regression on tasks already solved by `G1_hard_guard` on `Dev`.
+2. **Gate 2 (`Dev` Pareto Efficiency)**: Relative to `G1_hard_guard`, `Dev` `pass@1` must not decrease (`0` `PASS_TO_PASS` regressions), with either higher `pass@1`, `>= 15%` lower average tokens per solved task, or `>= 15%` fewer steps per solved task.
+3. **Gate 3 (Blind `Hard-Holdout` Final Audit)**: `PASS_TO_PASS` regressions must be `0` (one-vote veto: `REJECTED_P2P_REGRESSION`), and `Hard-Holdout pass@1 >= G1_holdout_pass@1`. Candidates that gain on `Dev` (such as `threshold=0.40` or `top_k=3`) yet regress on blind `Hard-Holdout` are automatically rejected as `REJECTED_OVERFIT`.
+
+### 4. Process Rubric & RSI REST Endpoints
+
+- `GET /api/rubrics` & `GET /api/rubrics/<task_id>` — inspect the 32 built-in task rubrics and generic fallback config
+- `POST /api/evaluate-trajectory` — run dual-layer Result Gate + Process Rubric diagnostics on a stored `trial_id` or raw trajectory + patch
+- `GET /api/rsi/overview` & `GET /api/rsi/matrix` — inspect archived five-factor ablation summaries, experience card provenance links, and live `Langfuse` (`127.0.0.1:3000`) health (reports honest empty state when no runs are archived)
+- `POST /api/rsi/evaluate-promotion` — run the 3-gate `Hard-Holdout` referee and export a Markdown + JSON ablation report
+
+---
+
 ## Quickstart & Testing
 
 ### 1. Environment Setup
@@ -181,16 +235,20 @@ From the **Evolution Lab** or via REST API:
 
 ```text
 agent_eval/
+  ablation_runner.py      G0/G1/G2 progressive controls, 5-factor RSI ablation & 3-gate referee
   api.py                  HTTP REST server and static asset handler
   benchmarks_ingestor.py  SWE-bench Lite, Terminal-Bench 2, and Custom Git importers
-  engine_adapters.py      Unified Pi, Codex, and DeepSeek-Harness (DSH) adapters
+  engine_adapters.py      Unified Pi, OpenHarness, Codex, and DeepSeek-Harness (DSH) adapters
   evolver.py              FailureAttributor, Level 1/2 evolver, and ExtensionValidator
   exporter.py             PiLocalSyncManager and HarnessProfileBundleExporter
   models_catalog.py       Credential-free model metadata scanner
+  openharness_driver.py   Trial-scoped OpenHarness HTTP/SSE sidecar client & telemetry mapper
+  process_rubric.py       Dual-layer Result Gate + 4-dimension Task-Level Process Rubric engine
+  rubrics/                32-task SWE-bench Lite process rubric ruleset (swe_bench_rubrics.json)
   sandbox.py              git-archive worktree builder and macOS sandbox-exec runner
   storage.py              SQLite schema, metrics aggregation, and trajectory store
   verifier.py             Out-of-process patch applier and anti-tamper test grader
-  static/                 Four-page web console (HTML / CSS / JS, light & dark themes)
+  static/                 Web console (Matrix, Evolution, RSI Flywheel, Microscope, Benchmarks)
 extensions/               Four native TypeScript runtime extensions for Pi
 scripts/                  Daemon launcher, seed archive importer, and pre-flight scripts
 tests/                    Backend pytest suite and Node.js frontend tests

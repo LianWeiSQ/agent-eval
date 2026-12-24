@@ -11,7 +11,17 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from .ablation_runner import (
+    build_ablation_matrix,
+    evaluate_promotion_gates,
+    load_rsi_workspace_overview,
+    probe_langfuse_health,
+    render_ablation_markdown_report,
+    save_ablation_report,
+    summarize_experiment_arm,
+)
 from .common import EvalError, new_id, redact
+from .engine_adapters import ENGINE_ADAPTERS
 from .eval_engine import AgentEvalPlatform
 from .process_rubric import (
     evaluate_trajectory,
@@ -276,6 +286,40 @@ class ApiV2Handler(BaseHTTPRequestHandler):
         if method == "POST" and path in {"/api/evaluate-trajectory", "/api/v2/evaluate-trajectory"}:
             return self._handle_evaluate_trajectory(body), 200
 
+        # ---------- M2-B：RSI 经验飞轮、五维消融矩阵与 Hard-Holdout 三重准入门禁接口 ----------
+        if method == "GET" and path in {"/api/rsi/overview", "/api/v2/rsi/overview"}:
+            oh_adapter = ENGINE_ADAPTERS.get("openharness")
+            oh_health = (
+                oh_adapter.probe_health()
+                if oh_adapter is not None
+                else {"engine_type": "openharness", "ready": False, "message": "OpenHarnessAdapter 未注册"}
+            )
+            return (
+                load_rsi_workspace_overview(
+                    st.data_dir,
+                    storage=st,
+                    openharness_health=oh_health,
+                    langfuse_base_url=_first(query, "langfuse_base_url"),
+                ),
+                200,
+            )
+
+        if method == "GET" and path in {"/api/rsi/matrix", "/api/v2/rsi/matrix"}:
+            inc_abl = _bool_param(_first(query, "include_ablations"))
+            return (
+                build_ablation_matrix(
+                    experience_pack_path=_first(query, "experience_pack_path") or "",
+                    include_single_factor_ablations=(inc_abl is not False),
+                ),
+                200,
+            )
+
+        if method == "GET" and path in {"/api/rsi/langfuse-health", "/api/v2/rsi/langfuse-health"}:
+            return probe_langfuse_health(_first(query, "base_url")), 200
+
+        if method == "POST" and path in {"/api/rsi/evaluate-promotion", "/api/v2/rsi/evaluate-promotion"}:
+            return self._handle_evaluate_rsi_promotion(body), 200
+
         if method == "GET" and path == "/api/v2/suites":
             return st.list_suites(), 200
 
@@ -429,6 +473,148 @@ class ApiV2Handler(BaseHTTPRequestHandler):
             langfuse_base_url=langfuse_base,
         )
         return report.to_dict()
+
+    def _handle_evaluate_rsi_promotion(self, body: dict[str, Any]) -> dict[str, Any]:
+        b_dev = body.get("baseline_dev") if body.get("baseline_dev") is not None else body.get("baseline_dev_trials")
+        c_dev = body.get("candidate_dev") if body.get("candidate_dev") is not None else body.get("candidate_dev_trials")
+        b_hold = (
+            body.get("baseline_holdout")
+            if body.get("baseline_holdout") is not None
+            else body.get("baseline_holdout_trials")
+        )
+        c_hold = (
+            body.get("candidate_holdout")
+            if body.get("candidate_holdout") is not None
+            else body.get("candidate_holdout_trials")
+        )
+        if b_dev is None or c_dev is None or b_hold is None or c_hold is None:
+            raise EvalError(
+                "missing_params",
+                "请完整提供 baseline_dev、candidate_dev、baseline_holdout 与 candidate_holdout 实验数据",
+            )
+
+        matrix = build_ablation_matrix()
+        cand_arm_cfg = body.get("candidate_arm") if isinstance(body.get("candidate_arm"), dict) else None
+        if cand_arm_cfg is None:
+            cand_id = str(body.get("candidate_arm_id") or "G2_rsi_recommended").strip()
+            cand_arm_cfg = matrix["arms_by_id"].get(cand_id) or {"arm_id": cand_id, "label_zh": cand_id}
+        cand_arm_id = str(cand_arm_cfg.get("arm_id") or "G2_rsi_recommended")
+
+        cards = body.get("experience_cards") if isinstance(body.get("experience_cards"), list) else []
+
+        verdict = evaluate_promotion_gates(
+            experience_cards=cards,
+            baseline_dev=b_dev,
+            candidate_dev=c_dev,
+            baseline_holdout=b_hold,
+            candidate_holdout=c_hold,
+            candidate_arm=cand_arm_cfg,
+            holdout_task_ids=body.get("holdout_task_ids") if isinstance(body.get("holdout_task_ids"), list) else None,
+            holdout_trace_ids=body.get("holdout_trace_ids") if isinstance(body.get("holdout_trace_ids"), list) else None,
+            max_strategy_chars=int(body.get("max_strategy_chars") or 200),
+            min_efficiency_gain_pct=float(body.get("min_efficiency_gain_pct") or 0.15),
+        )
+
+        b_dev_list = b_dev if isinstance(b_dev, list) else None
+        b_hold_list = b_hold if isinstance(b_hold, list) else None
+
+        dev_summaries: dict[str, Any] = {}
+        holdout_summaries: dict[str, Any] = {}
+
+        if isinstance(b_dev, list):
+            s = summarize_experiment_arm(
+                b_dev,
+                arm_id="G1_hard_guard",
+                arm_config=matrix["arms_by_id"].get("G1_hard_guard"),
+                split="dev",
+            )
+            s.pop("trials_digest", None)
+            dev_summaries["G1_hard_guard"] = s
+        elif isinstance(b_dev, dict):
+            dev_summaries["G1_hard_guard"] = b_dev
+
+        if isinstance(c_dev, list):
+            s = summarize_experiment_arm(
+                c_dev,
+                arm_id=cand_arm_id,
+                arm_config=cand_arm_cfg,
+                split="dev",
+                baseline_trials=b_dev_list,
+            )
+            s.pop("trials_digest", None)
+            dev_summaries[cand_arm_id] = s
+        elif isinstance(c_dev, dict):
+            dev_summaries[cand_arm_id] = c_dev
+
+        if isinstance(b_hold, list):
+            s = summarize_experiment_arm(
+                b_hold,
+                arm_id="G1_hard_guard",
+                arm_config=matrix["arms_by_id"].get("G1_hard_guard"),
+                split="hard_holdout",
+            )
+            s.pop("trials_digest", None)
+            holdout_summaries["G1_hard_guard"] = s
+        elif isinstance(b_hold, dict):
+            holdout_summaries["G1_hard_guard"] = b_hold
+
+        if isinstance(c_hold, list):
+            s = summarize_experiment_arm(
+                c_hold,
+                arm_id=cand_arm_id,
+                arm_config=cand_arm_cfg,
+                split="hard_holdout",
+                baseline_trials=b_hold_list,
+            )
+            s.pop("trials_digest", None)
+            holdout_summaries[cand_arm_id] = s
+        elif isinstance(c_hold, dict):
+            holdout_summaries[cand_arm_id] = c_hold
+
+        extra_dev = body.get("extra_dev_arms") if isinstance(body.get("extra_dev_arms"), dict) else {}
+        for aid, a_trials in extra_dev.items():
+            if isinstance(a_trials, list):
+                s = summarize_experiment_arm(
+                    a_trials,
+                    arm_id=str(aid),
+                    arm_config=matrix["arms_by_id"].get(str(aid)),
+                    split="dev",
+                    baseline_trials=b_dev_list if str(aid) != "G1_hard_guard" else None,
+                )
+                s.pop("trials_digest", None)
+                dev_summaries[str(aid)] = s
+
+        extra_hold = body.get("extra_holdout_arms") if isinstance(body.get("extra_holdout_arms"), dict) else {}
+        for aid, a_trials in extra_hold.items():
+            if isinstance(a_trials, list):
+                s = summarize_experiment_arm(
+                    a_trials,
+                    arm_id=str(aid),
+                    arm_config=matrix["arms_by_id"].get(str(aid)),
+                    split="hard_holdout",
+                    baseline_trials=b_hold_list if str(aid) != "G1_hard_guard" else None,
+                )
+                s.pop("trials_digest", None)
+                holdout_summaries[str(aid)] = s
+
+        report_payload: dict[str, Any] = {
+            "candidate_arm_id": cand_arm_id,
+            "gate_verdict": verdict,
+            "dev_summaries": dev_summaries,
+            "holdout_summaries": holdout_summaries,
+            "experience_cards": cards,
+        }
+        report_payload["markdown_report"] = render_ablation_markdown_report(report_payload)
+
+        if bool(body.get("persist", False)):
+            fname = str(body.get("report_filename") or "latest_ablation_report.json")
+            report_payload["saved_relpath"] = save_ablation_report(
+                self.platform.storage.data_dir,
+                report_payload,
+                filename=fname,
+            )
+
+        return report_payload
 
     def _download_harness_profile_zip(self, snapshot_id: str, request_id: str) -> None:
         exported = self.platform.bundle_exporter.export_bundle(snapshot_id)
