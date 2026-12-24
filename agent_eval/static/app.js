@@ -18,6 +18,7 @@ const STATE = {
   currentBenchTab: "swebench-lite",
   benchTasks: [],
   hfCatalog: null,
+  rsiOverview: null,
   pollTimer: null,
   evoPollTimer: null,
 };
@@ -139,6 +140,7 @@ function switchView(view) {
   });
   if (view === "matrix") loadMatrix();
   if (view === "evolution") loadEvolution();
+  if (view === "flywheel") loadRsiOverview();
   if (view === "microscope") {
     if (STATE.microMode === "single") loadTrialsList();
     else loadAbTasksAndRender();
@@ -2432,11 +2434,392 @@ async function triggerHarnessZipDownload() {
   }
 }
 
+/* ==================== M2-B：经验飞轮、五维消融与 Hard-Holdout 三重门禁看板 ==================== */
+function renderRsiGateVerdictHtml(rsiData) {
+  if (!rsiData) return "";
+  const lf = rsiData.langfuse || {};
+  const oh = rsiData.openharness_engine || {};
+  const verdict = rsiData.promotion_verdict;
+
+  if (!rsiData.has_archived_runs || !verdict) {
+    const emptyText =
+      rsiData.empty_state_message_zh ||
+      "待导入/待运行实测批次，零虚假模拟数据";
+    return `
+      <div class="rsi-empty-banner">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-neutral">待运行实测消融批次</span>
+            <strong style="font-size:13.5px;">${esc(emptyText)}</strong>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="badge ${oh.ready ? "badge-success" : "badge-neutral"}" title="${esc(oh.message || "")}">
+              OpenHarness: ${oh.ready ? "就绪 (" + esc(oh.version || "installed") + ")" : "未安装二进制"}
+            </span>
+            <span class="badge ${lf.online ? "badge-success" : "badge-warning"}" title="${esc(lf.message || "")}">
+              ${lf.online ? "Langfuse 在线" + (lf.version ? " v" + esc(lf.version) : "") : "Langfuse 离线"}
+            </span>
+          </div>
+        </div>
+        <div class="rsi-gates-grid">
+          <div class="rsi-gate-box">
+            <strong>Gate 1 · 溯源零污染与静态合规</strong>
+            <div style="margin-top:4px;color:var(--text-secondary);">校验所有 <code class="mono">source_trace_ids</code> 零接触 <code class="mono">holdout / hard_holdout</code>，每条策略 ≤200 字且无仓库专有名背题泄漏，Dev 原通过题 0 退化。</div>
+          </div>
+          <div class="rsi-gate-box">
+            <strong>Gate 2 · Dev 帕累托效率增益</strong>
+            <div style="margin-top:4px;color:var(--text-secondary);">相对 <code class="mono">G1_hard_guard</code>，Dev <code class="mono">pass@1</code> 不降低，且满足解决率净提升、单题解决 Token 下降 ≥15% 或步数下降 ≥15% 至少一项。</div>
+          </div>
+          <div class="rsi-gate-box">
+            <strong>Gate 3 · Hard-Holdout 物理隔离盲测</strong>
+            <div style="margin-top:4px;color:var(--text-secondary);">盲测集 <code class="mono">PASS_TO_PASS</code> 误伤必须为 0 且解决率不低于 G1 基线；Dev 涨分但盲测退化的候选自动判定 <code class="mono">REJECTED_OVERFIT</code>。</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const promoted = Boolean(verdict.promoted);
+  const decBadgeCls = promoted ? "badge-success" : "badge-danger";
+  const gates = verdict.gates || {};
+  const gateCards = ["gate_1", "gate_2", "gate_3"]
+    .map((gk) => {
+      const g = gates[gk];
+      if (!g) return "";
+      const ok = Boolean(g.passed);
+      return `
+        <div class="rsi-gate-box ${ok ? "gate-pass" : "gate-fail"}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <strong>${esc(g.title_zh || gk)}</strong>
+            <span class="badge ${ok ? "badge-success" : "badge-danger"}">${ok ? "PASS" : "BLOCKED"}</span>
+          </div>
+          <div style="margin-top:5px;color:var(--text-secondary);line-height:1.45;">${esc(g.reason_zh || "")}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `
+    <div class="card" style="border-left:4px solid ${promoted ? "var(--success)" : "var(--danger)"};">
+      <div class="card-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge ${decBadgeCls} mono">${esc(verdict.decision)}</span>
+            <strong style="font-size:14px;">候选组 <span class="mono">${esc(verdict.candidate_arm_id || "G2")}</span> 三重门禁裁决 (${verdict.passed_gates_count || 0}/${verdict.total_gates || 3} 通过)</strong>
+          </div>
+          <span class="badge ${promoted ? "badge-success" : "badge-warning"}">${promoted ? "准入晋级" : "拦截并回滚至 G1 基线"}</span>
+        </div>
+        <div style="margin-top:6px;font-size:12.5px;color:var(--text-secondary);">${esc(verdict.reason_zh || "")}</div>
+        <div class="rsi-gates-grid">${gateCards}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRsiProgressiveTableHtml(rsiData) {
+  const spec = (rsiData && rsiData.ablation_matrix_spec) || { core_arm_ids: [], arms_by_id: {} };
+  const devMap = (rsiData && rsiData.dev_summaries) || {};
+  const holdMap = (rsiData && rsiData.holdout_summaries) || {};
+  const hasRuns = Boolean(rsiData && rsiData.has_archived_runs);
+
+  const coreIds = (spec.core_arm_ids || []).length
+    ? spec.core_arm_ids
+    : ["G0_bare_loop", "G1_hard_guard", "G2_naive_rag", "G2_rsi_recommended"];
+
+  const rowsHtml = coreIds
+    .map((aid) => {
+      const cfg = (spec.arms_by_id && spec.arms_by_id[aid]) || { arm_id: aid, label_zh: aid, profile: "-" };
+      const d = devMap[aid];
+      const h = holdMap[aid];
+      const policyDesc =
+        cfg.profile === "G2" && cfg.enabled
+          ? `阈值 ${Number(cfg.threshold).toFixed(2)} · Top-${cfg.top_k} · ${cfg.placement} · ≤${cfg.max_chars_per_item}字 · ${cfg.include_guardrail ? "带参考护栏" : "无护栏"}`
+          : cfg.profile === "G1"
+          ? "内核长输出折叠 + 死循环告警 + 预算提示（零经验注入）"
+          : "原生工具循环（无内核护栏、无经验注入）";
+
+      if (!hasRuns || (!d && !h)) {
+        return `
+          <tr>
+            <td>
+              <div class="mono" style="font-weight:700;">${esc(aid)}</div>
+              <div style="font-size:11.5px;color:var(--text-secondary);">${esc(cfg.label_zh || "")}</div>
+            </td>
+            <td style="font-size:12px;color:var(--text-secondary);">${esc(policyDesc)}</td>
+            <td colspan="7" style="color:var(--text-muted);font-size:12px;">待运行实测批次（零模拟数据）</td>
+          </tr>
+        `;
+      }
+
+      const p2pTotal = Number(d?.p2p_regressions || 0) + Number(h?.p2p_regressions || 0);
+      const p2pHtml =
+        p2pTotal > 0
+          ? `<span class="badge badge-danger">${p2pTotal} 项误伤</span>`
+          : `<span class="tabular" style="color:var(--success);font-weight:700;">0</span>`;
+      const silentGain = d?.buckets?.silent?.net_gain_vs_baseline;
+      const bucketNote = d
+        ? `命中 ${d.recalled_trial_count || 0} / 静默 ${d.silent_trial_count || 0}` +
+          (silentGain ? (silentGain.zero_noise_degradation ? " · 静默0退化" : " · 静默有退化") : "")
+        : "-";
+
+      return `
+        <tr>
+          <td>
+            <div class="mono" style="font-weight:700;">${esc(aid)}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">${esc(cfg.label_zh || "")}</div>
+          </td>
+          <td style="font-size:12px;color:var(--text-secondary);max-width:260px;">${esc(policyDesc)}</td>
+          <td class="tabular" style="font-weight:700;">${d ? fmtPct(d.pass_at_1) : "-"}</td>
+          <td class="tabular" style="font-weight:700;">${h ? fmtPct(h.pass_at_1) : "-"}</td>
+          <td>${p2pHtml}</td>
+          <td class="tabular">${d ? Number(d.avg_process_score || 0).toFixed(1) : h ? Number(h.avg_process_score || 0).toFixed(1) : "-"}</td>
+          <td class="tabular">${d && d.avg_steps_per_solved !== null && d.avg_steps_per_solved !== undefined ? Number(d.avg_steps_per_solved).toFixed(1) + " 步" : "-"}</td>
+          <td class="tabular">${d ? fmtTokens(d.avg_tokens_per_solved) : "-"}</td>
+          <td class="tabular">
+            <div>${d ? fmtPct(d.cache_hit_rate) : h ? fmtPct(h.cache_hit_rate) : "-"}</div>
+            <div style="font-size:11px;color:var(--text-muted);">${esc(bucketNote)}</div>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>对照实验组</th>
+          <th>检索与护栏策略</th>
+          <th>Dev pass@1</th>
+          <th>Hard-Holdout pass@1</th>
+          <th>老测误伤 (P2P)</th>
+          <th>过程 Rubric 均分</th>
+          <th>单题解决步数</th>
+          <th>单题解决 Token</th>
+          <th>Prefix 缓存率 / 分桶</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+}
+
+function renderRsiFiveFactorTableHtml(rsiData, factorFilter = "all") {
+  const spec = (rsiData && rsiData.ablation_matrix_spec) || { arms: [], arms_by_id: {}, factors: {} };
+  const devMap = (rsiData && rsiData.dev_summaries) || {};
+  const holdMap = (rsiData && rsiData.holdout_summaries) || {};
+  const hasRuns = Boolean(rsiData && rsiData.has_archived_runs);
+
+  let targetArms = spec.arms || [];
+  if (factorFilter && factorFilter !== "all" && spec.factors && spec.factors[factorFilter]) {
+    const ids = spec.factors[factorFilter].arm_ids || [];
+    targetArms = ids.map((id) => spec.arms_by_id[id]).filter(Boolean);
+  }
+
+  const rowsHtml = targetArms
+    .map((arm) => {
+      const aid = arm.arm_id;
+      const d = devMap[aid];
+      const h = holdMap[aid];
+      const isRec = aid === spec.recommended_arm_id;
+      const recTag = isRec ? `<span class="badge badge-success">推荐配置</span>` : "";
+      const factorTag = arm.ablation_factor
+        ? `<span class="badge badge-info mono">${esc(arm.ablation_factor)}</span>`
+        : `<span class="badge badge-neutral">${esc(arm.profile)}</span>`;
+
+      const metricsCells =
+        hasRuns && (d || h)
+          ? `
+            <td class="tabular" style="font-weight:700;">${d ? fmtPct(d.pass_at_1) : "-"}</td>
+            <td class="tabular" style="font-weight:700;">${h ? fmtPct(h.pass_at_1) : "-"}</td>
+            <td class="tabular">${d ? Number(d.avg_process_score || 0).toFixed(1) : "-"}</td>
+            <td class="tabular">${d ? fmtTokens(d.avg_tokens_per_solved) : "-"}</td>
+            <td class="tabular">${d ? fmtPct(d.cache_hit_rate) : "-"}</td>
+          `
+          : `<td colspan="5" style="color:var(--text-muted);font-size:12px;">待实跑归档</td>`;
+
+      return `
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="mono" style="font-weight:700;">${esc(aid)}</span>
+              ${factorTag}
+              ${recTag}
+            </div>
+            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">${esc(arm.description_zh || "")}</div>
+          </td>
+          <td class="tabular mono">${arm.enabled ? Number(arm.threshold).toFixed(2) : "-"}</td>
+          <td class="tabular mono">${arm.top_k}</td>
+          <td class="mono" style="font-size:12px;">${esc(arm.placement)}</td>
+          <td class="tabular mono">${arm.max_chars_per_item || "-"}</td>
+          <td>${arm.include_guardrail ? '<span class="badge badge-success">开启</span>' : '<span class="badge badge-neutral">关闭</span>'}</td>
+          ${metricsCells}
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>实验组 ID 与对照目的</th>
+          <th>阈值</th>
+          <th>Top-K</th>
+          <th>注入位置</th>
+          <th>字数上限</th>
+          <th>参考护栏</th>
+          <th>Dev pass@1</th>
+          <th>Holdout pass@1</th>
+          <th>过程均分</th>
+          <th>解决 Token</th>
+          <th>缓存命中率</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+}
+
+function renderRsiBucketsHtml(rsiData) {
+  if (!rsiData || !rsiData.has_archived_runs) return "";
+  const devMap = rsiData.dev_summaries || {};
+  const recArm = devMap.G2_rsi_recommended || Object.values(devMap).find((x) => x && x.buckets && x.recalled_trial_count > 0);
+  if (!recArm || !recArm.buckets) return "";
+
+  const renderBucketCol = (title, bObj, isSilent) => {
+    const gain = (bObj && bObj.net_gain_vs_baseline) || null;
+    const zeroOk = gain ? Boolean(gain.zero_noise_degradation) : true;
+    return `
+      <div class="ab-col">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <strong>${esc(title)} (${bObj.task_count || 0} 题)</strong>
+          ${
+            isSilent
+              ? `<span class="badge ${zeroOk ? "badge-success" : "badge-danger"}">${zeroOk ? "未命中题 0 噪声退化" : "存在静默退化"}</span>`
+              : `<span class="badge badge-info">触发历史经验注入</span>`
+          }
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:12px;background:var(--bg-subtle);padding:9px;border-radius:8px;" class="tabular">
+          <div><div style="color:var(--text-muted);">pass@1</div><strong>${fmtPct(bObj.pass_at_1)}</strong></div>
+          <div><div style="color:var(--text-muted);">过程均分</div><strong>${Number(bObj.avg_process_score || 0).toFixed(1)}</strong></div>
+          <div><div style="color:var(--text-muted);">解决步数</div><strong>${bObj.avg_steps_per_solved !== null && bObj.avg_steps_per_solved !== undefined ? Number(bObj.avg_steps_per_solved).toFixed(1) : "-"}</strong></div>
+          <div><div style="color:var(--text-muted);">解决 Token</div><strong>${fmtTokens(bObj.avg_tokens_per_solved)}</strong></div>
+        </div>
+      </div>
+    `;
+  };
+
+  return `
+    <div class="ab-grid" style="margin-bottom:16px;">
+      ${renderBucketCol("经验命中子集 (Recalled Bucket)", recArm.buckets.recalled || {}, false)}
+      ${renderBucketCol("未命中静默子集 (Silent Bucket)", recArm.buckets.silent || {}, true)}
+    </div>
+  `;
+}
+
+function renderRsiExperienceCardsHtml(cards, langfuseBaseUrl = "http://127.0.0.1:3000") {
+  if (!cards || !cards.length) {
+    return `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:13px;">当前 <code class="mono">.data/</code> 下暂无已归档经验卡（待从 Dev 成败对照轨迹挖掘生成 <code class="mono">experiences.jsonl</code> 后自动展示，零虚假占位卡片）。</div>`;
+  }
+  const host = String(langfuseBaseUrl || "http://127.0.0.1:3000").replace(/\/+$/, "");
+  const itemsHtml = cards
+    .map((c) => {
+      const lenOk = Boolean(c.within_200_chars);
+      const tagsHtml = (c.diagnostic_tags || [])
+        .map((t) => `<span class="badge badge-warning mono" style="font-size:11px;">${esc(t)}</span>`)
+        .join(" ");
+      const links = (c.source_trace_links || []).length
+        ? c.source_trace_links
+        : (c.source_trace_ids || []).map((tid) => ({
+            trace_id: tid,
+            url: `${host}/trace/${encodeURIComponent(tid)}`,
+          }));
+      const tracesHtml = links.length
+        ? links
+            .map(
+              (lk) =>
+                `<a class="trace-jump-link mono" href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer" title="在 Langfuse 查看原始溯源轨迹">${esc(lk.trace_id)} ↗</a>`
+            )
+            .join(" ")
+        : `<span class="badge badge-danger">缺少 source_trace_ids</span>`;
+
+      return `
+        <div class="rsi-exp-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span class="mono" style="font-weight:700;font-size:12.5px;">${esc(c.id)}</span>
+            <span class="badge ${lenOk ? "badge-success" : "badge-danger"} tabular">${c.char_count || 0} / 200 字</span>
+          </div>
+          ${c.trigger ? `<div style="font-size:12px;font-weight:600;color:var(--text);">适用特征：${esc(c.trigger)}</div>` : ""}
+          <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.5;background:var(--bg-elevated);padding:8px 10px;border-radius:6px;border:1px solid var(--border);">
+            ${esc(c.strategy || "")}
+          </div>
+          ${tagsHtml ? `<div style="display:flex;gap:4px;flex-wrap:wrap;">${tagsHtml}</div>` : ""}
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);">
+            <span>Langfuse 溯源：</span>
+            ${tracesHtml}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `<div class="rsi-exp-grid">${itemsHtml}</div>`;
+}
+
+function renderRsiAblationFactorTable() {
+  const wrap = document.getElementById("rsiFiveFactorTableWrap");
+  if (!wrap || !STATE.rsiOverview) return;
+  const sel = document.getElementById("rsiFactorFilter");
+  const factor = sel ? sel.value : "all";
+  wrap.innerHTML = renderRsiFiveFactorTableHtml(STATE.rsiOverview, factor);
+}
+
+async function loadRsiOverview() {
+  const data = await api("/api/rsi/overview");
+  STATE.rsiOverview = data;
+
+  const lf = data.langfuse || {};
+  const lfBadge = document.getElementById("rsiLangfuseStatusBadge");
+  if (lfBadge) {
+    lfBadge.innerHTML =
+      `<span class="badge ${lf.online ? "badge-success" : "badge-neutral"}" title="${esc(lf.message || "")}">` +
+      `<span class="status-dot ${lf.online ? "online" : "offline"}"></span>` +
+      `${esc(lf.message || (lf.online ? "Langfuse 在线" : "Langfuse 离线"))}</span>`;
+  }
+  const lfLink = document.getElementById("rsiLangfuseOpenLink");
+  if (lfLink && lf.base_url) {
+    lfLink.href = lf.base_url;
+  }
+
+  const srcBadge = document.getElementById("rsiRunsSourceBadge");
+  if (srcBadge) {
+    srcBadge.className = `badge ${data.has_archived_runs ? "badge-success" : "badge-neutral"}`;
+    srcBadge.textContent = data.has_archived_runs
+      ? `已加载实测归档 (${data.archived_reports_count || 1} 份报告)`
+      : "尚无实跑归档 · 零模拟数据";
+  }
+
+  const cardsBadge = document.getElementById("rsiCardsCountBadge");
+  const cards = data.experience_cards || [];
+  if (cardsBadge) {
+    cardsBadge.className = `badge ${cards.length ? "badge-info" : "badge-neutral"}`;
+    cardsBadge.textContent = `${cards.length} 条经验卡`;
+  }
+
+  document.getElementById("rsiGateVerdictContainer").innerHTML = renderRsiGateVerdictHtml(data);
+  document.getElementById("rsiProgressiveTableWrap").innerHTML = renderRsiProgressiveTableHtml(data);
+  renderRsiAblationFactorTable();
+  document.getElementById("rsiBucketsContainer").innerHTML = renderRsiBucketsHtml(data);
+  document.getElementById("rsiExperienceCardsBody").innerHTML = renderRsiExperienceCardsHtml(cards, lf.base_url);
+}
+
 /* ==================== 初始化 ==================== */
 async function refreshAll() {
   await loadOverview();
   if (STATE.currentView === "matrix") await loadMatrix();
   if (STATE.currentView === "evolution") await loadEvolution();
+  if (STATE.currentView === "flywheel") await loadRsiOverview();
   if (STATE.currentView === "microscope") {
     if (STATE.microMode === "single") await loadTrialsList();
     else await loadAbTasksAndRender();

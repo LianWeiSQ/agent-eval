@@ -18,6 +18,7 @@
     <nav class="main-nav" role="tablist">
       <button class="nav-btn active" data-view="matrix" onclick="switchView('matrix')">横评矩阵台</button>
       <button class="nav-btn" data-view="evolution" onclick="switchView('evolution')">自循环进化台</button>
+      <button class="nav-btn" data-view="flywheel" onclick="switchView('flywheel')">经验飞轮与消融</button>
       <button class="nav-btn" data-view="microscope" onclick="switchView('microscope')">轨迹与补丁显微镜</button>
       <button class="nav-btn" data-view="benchmarks" onclick="switchView('benchmarks')">题库与坏例导入</button>
     </nav>
@@ -166,6 +167,72 @@
       </div>
     </section>
 
+    <!-- ==================== 2B. 经验飞轮与五维消融看板 ==================== -->
+    <section id="view-flywheel" class="view-section">
+      <div class="page-header">
+        <div>
+          <h1>经验飞轮与五维消融看板</h1>
+          <p>对比 OpenHarness <code class="mono">G0 → G1 → G2</code> 递进收益、五维单因子消融（阈值 / 条数 / 注入位置 / 字数上限 / 参考护栏）、命中与静默分桶归因及 <code class="mono">Hard-Holdout</code> 三重准入门禁。</p>
+        </div>
+        <div class="header-actions">
+          <span id="rsiLangfuseStatusBadge"></span>
+          <a class="btn" id="rsiLangfuseOpenLink" href="http://127.0.0.1:3000" target="_blank" rel="noopener noreferrer">打开 Langfuse (:3000) ↗</a>
+          <button class="btn btn-primary" onclick="loadRsiOverview()">刷新飞轮数据</button>
+        </div>
+      </div>
+
+      <!-- 实测状态提示横幅 或 三重晋级门禁终审卡片 -->
+      <div id="rsiGateVerdictContainer"></div>
+
+      <!-- G0 -> G1 -> G2 递进对照表 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title"><code class="mono">G0 → G1 → G2</code> 递进对照与分桶收益表</h2>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">观测内核硬护栏（G1）与历史经验包（G2）各自贡献的解决率、过程 Rubric 分、Prefix 缓存率与单题 Token 变化。</div>
+          </div>
+          <span id="rsiRunsSourceBadge" class="badge badge-neutral">待加载</span>
+        </div>
+        <div class="table-wrap" id="rsiProgressiveTableWrap"></div>
+      </div>
+
+      <!-- 五维单因子消融矩阵 + 命中/静默分桶归因 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">五维单因子消融实验矩阵</h2>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">在固定 <code class="mono">G2_rsi_recommended</code>（阈值 0.60 · Top-1 · 用户尾部带护栏 · ≤200 字）基础上逐项扰动单一变量，检验过拟合与注意力稀释边界。</div>
+          </div>
+          <div class="filter-bar">
+            <select id="rsiFactorFilter" onchange="renderRsiAblationFactorTable()">
+              <option value="all">全部五维消融组 (11 组)</option>
+              <option value="threshold">1. 相似度阈值 (0.40 / 0.60 / 0.80)</option>
+              <option value="top_k">2. 注入条数 (Top-0 / Top-1 / Top-3)</option>
+              <option value="placement">3. 注入位置 (user_tail_guarded / system_head)</option>
+              <option value="max_chars_per_item">4. 单条字数上限 (200 / 1000)</option>
+              <option value="include_guardrail">5. 反误导参考护栏 (开启 / 关闭)</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap" id="rsiFiveFactorTableWrap"></div>
+      </div>
+
+      <!-- 经验命中子集 (Recalled) vs 未命中静默子集 (Silent) 分桶详情 -->
+      <div id="rsiBucketsContainer"></div>
+
+      <!-- 经验卡片库与 source_trace_ids Langfuse 直跳溯源 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">已归档经验卡与 <code class="mono">source_trace_ids</code> 轨迹溯源</h2>
+            <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">仅允许从 <code class="mono">Dev</code> 成败对比轨迹挖掘 ≤200 字通用排障策略，每条经验卡保留原始 Langfuse Trace 直跳链接并接受留出集零污染审计。</div>
+          </div>
+          <span id="rsiCardsCountBadge" class="badge badge-neutral">0 条经验卡</span>
+        </div>
+        <div class="card-body" id="rsiExperienceCardsBody"></div>
+      </div>
+    </section>
+
     <!-- ==================== 3. 轨迹与补丁显微镜 ==================== -->
     <section id="view-microscope" class="view-section">
       <div class="page-header">
@@ -188,6 +255,7 @@
               <select id="trialEngineFilter" onchange="loadTrialsList()">
                 <option value="">全部引擎</option>
                 <option value="pi">Pi</option>
+                <option value="openharness">OpenHarness</option>
                 <option value="codex">Codex</option>
                 <option value="dsh">DSH</option>
               </select>
