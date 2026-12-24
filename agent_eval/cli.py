@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Sequence
 
 from .api import serve
+from .engine_adapters import ENGINE_ADAPTERS
 from .eval_engine import AgentEvalPlatform
+from .openharness_bundle import EXPERIENCE_DEFAULTS
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -42,8 +44,15 @@ def _parser() -> argparse.ArgumentParser:
     eval_run_p.add_argument("--name", default=None)
     eval_run_p.add_argument("--suite-id", required=True)
     eval_run_p.add_argument("--split", default="dev")
-    eval_run_p.add_argument("--engine", default="pi", choices=("pi", "codex", "dsh"))
-    eval_run_p.add_argument("--base-snapshot-id", default="snap-pi-v1")
+    eval_run_p.add_argument("--engine", default="pi", choices=tuple(ENGINE_ADAPTERS))
+    eval_run_p.add_argument("--base-snapshot-id")
+    eval_run_p.add_argument("--profile", choices=("G0", "G1", "G2", "bare_loop", "hard_guard", "experience_pack"))
+    eval_run_p.add_argument("--experience-pack-path")
+    eval_run_p.add_argument("--min-similarity-threshold", type=float)
+    eval_run_p.add_argument("--top-k", type=int)
+    eval_run_p.add_argument("--max-chars-per-item", type=int)
+    eval_run_p.add_argument("--placement", choices=("user_tail_guarded", "system_head"))
+    eval_run_p.add_argument("--include-guardrail", action=argparse.BooleanOptionalAction)
     eval_run_p.add_argument("--model", action="append", required=True)
     eval_run_p.add_argument("--task-id", action="append")
     eval_run_p.add_argument("--repetitions", type=int, default=1)
@@ -82,6 +91,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     platform = AgentEvalPlatform(args.data_dir, auto_seed=True)
+    if args.command == "eval-run":
+        config = {
+            key: getattr(args, key) for key in ("profile", "experience_pack_path", *EXPERIENCE_DEFAULTS)
+            if getattr(args, key) is not None
+        }
+        try:
+            run = platform.launch_eval_run({
+                "name": args.name, "suite_id": args.suite_id, "split": args.split, "engine_type": args.engine,
+                "base_snapshot_id": args.base_snapshot_id or ("snap-pi-v1" if args.engine == "pi" else None),
+                "model_ids": args.model, "task_ids": args.task_id, "repetitions_k": args.repetitions,
+                "max_concurrency": args.max_concurrency, "extra_config": config or None,
+            })
+            result = platform.wait_for_eval_run(run["id"])
+            print(json.dumps({key: result[key] for key in ("id", "status", "progress_completed", "progress_total")}))
+            return int(result["status"] != "completed" or any(t["status"] != "completed" for t in result["trials"]))
+        finally:
+            platform.close()
+    if args.command == "snapshot-create" and args.engine == "openharness":
+        try:
+            snapshot = platform.create_or_reuse_snapshot({
+                "name": args.name, "version": args.version, "engine_type": args.engine,
+                "model_id": args.model, "config": json.loads(args.config),
+            })
+            print(json.dumps({"id": snapshot["id"], "version": snapshot["version"]}))
+            return 0
+        finally:
+            platform.close()
     if args.command == "serve":
         serve(platform, host=args.host, port=args.port)
         return 0

@@ -803,8 +803,8 @@ class OpenHarnessAdapter(HarnessEngineAdapter):
         cancel_event: threading.Event,
     ) -> dict[str, Any]:
         binary = openharness_driver.find_binary()
-        config = {**self.config, **(snapshot.get("extra_config") or {}), **(snapshot.get("config") or {})}
-        for key in ("profile", "mode", "experience_pack_path", "trial_id", "trace_id"):
+        config = openharness_driver.snapshot_config(snapshot, self.config)
+        for key in ("trial_id", "trace_id"):
             if key in snapshot:
                 config[key] = snapshot[key]
         profile = openharness_driver.resolve_profile(config)
@@ -823,6 +823,7 @@ class OpenHarnessAdapter(HarnessEngineAdapter):
                 prompt = f"{append}\n\n{prompt}"
 
             with openharness_driver.trial_files(workdir, config.get("experience_pack_path")):
+                config["experience"] = openharness_driver.configure_experience(workdir, profile, config)
                 trajectory = openharness_driver.run_trial(
                     binary=binary, workspace_dir=workdir, venv=venv, deny_paths=[git_source, data_dir],
                     snapshot=snapshot, task=task, config=config, profile=profile, prompt=prompt,
@@ -830,6 +831,7 @@ class OpenHarnessAdapter(HarnessEngineAdapter):
                 )
             # The sidecar is reaped and the original config and index restored before grading.
             kernel = trajectory["metadata"]["openharness_kernel"]
+            kernel["experience"] = config["experience"]
             elapsed = trajectory["usage"]["duration_s"]
             canceled = cancel_event.is_set() or kernel["status"] == "cancelled"
             timed_out = kernel["status"] == "timed_out"
@@ -861,6 +863,6 @@ def get_engine_adapter(engine_type: str) -> HarnessEngineAdapter:
     return adapter
 
 
-def probe_all_engines() -> list[dict[str, Any]]:
-    # The v2 overview lists only engines with built-in snapshot templates.
-    return [ENGINE_ADAPTERS[k].probe_health() for k in ("pi", "codex", "dsh")]
+def probe_all_engines(*, include_openharness: bool = True) -> list[dict[str, Any]]:
+    engines = ("pi", "codex", "dsh", "openharness") if include_openharness else ("pi", "codex", "dsh")
+    return [ENGINE_ADAPTERS[k].probe_health() for k in engines]

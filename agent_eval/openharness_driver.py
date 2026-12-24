@@ -20,6 +20,7 @@ from typing import Any, Iterator
 from uuid import uuid4
 
 from .common import EvalError, redact
+from .openharness_bundle import BANK, CONFIG, EXPERIENCE_DEFAULTS, MANIFEST, merge_experience_toml, verified_files
 from .sandbox import SANDBOX_EXEC_BIN, build_sandbox_profile
 from .trajectory import TEST_CMD_RE
 
@@ -42,6 +43,8 @@ def find_binary() -> str:
 
 
 _PROFILES = {"G0": "bare_loop", "G1": "hard_guard", "G2": "experience_pack"}
+SNAPSHOT_KEYS = ("profile", "mode", "experience_pack_path", "experience", "retrieval_policy",
+                 "threshold", "enabled", *EXPERIENCE_DEFAULTS)
 _GUARDS = {
     "fold_max_bytes": 16 * 1024,
     "fold_max_lines": 200,
@@ -61,6 +64,36 @@ def resolve_profile(config: dict[str, Any]) -> str:
                 raise EvalError("invalid_config", "experience_pack_path requires G2")
             return code
     raise EvalError("invalid_config", "OpenHarness profile must be G0, G1 or G2")
+
+
+def snapshot_config(payload: dict, defaults: dict | None = None) -> dict:
+    config = {**(defaults or {}), **(payload.get("extra_config") or {}), **(payload.get("config") or {})}
+    for key in SNAPSHOT_KEYS:
+        if key in payload:
+            config[key] = payload[key]
+    if config.get("experience_pack_path"):
+        config["experience_pack_path"] = str(config["experience_pack_path"])
+    return config
+
+
+def configure_experience(workspace: Path, profile: str, config: dict) -> dict:
+    """Resolve the pack once so startup and the asynchronous turn see the same settings."""
+    if profile != "G2":
+        return {"enabled": False}
+    overrides = {**(config.get("retrieval_policy") or {}), **(config.get("experience") or {})}
+    overrides.update({k: config[k] for k in ("enabled", "threshold", *EXPERIENCE_DEFAULTS) if k in config})
+    if "threshold" in overrides:
+        overrides.setdefault("min_similarity_threshold", overrides.pop("threshold"))
+    path = workspace / CONFIG
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    try:
+        merged, settings = merge_experience_toml(text, overrides)
+    except (TypeError, ValueError) as exc:
+        raise EvalError("invalid_config", "Invalid OpenHarness experience settings") from exc
+    # A legacy, context-only pack remains readable by pre-experience sidecars.
+    if overrides or "[experience]" in text or not text:
+        path.write_text(merged, encoding="utf-8")
+    return settings
 
 
 def session_options(profile: str, config: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -100,6 +133,13 @@ def session_options(profile: str, config: dict[str, Any], snapshot: dict[str, An
 
 
 def _mount_pack(workspace: Path, source: Path) -> None:
+    if source.suffix == ".zip" or (source / MANIFEST).is_file():
+        files = verified_files(source)
+        for name in (BANK, CONFIG):
+            dest = workspace / name
+            dest.parent.mkdir(exist_ok=True)
+            dest.write_bytes(files[name])
+        return
     if source.is_dir():
         files = [source / ".openharness.toml", source / ".openharness" / "experiences.jsonl"]
         if files[1].parent.is_symlink():
@@ -336,7 +376,7 @@ def run_trial(
     snapshot: dict, task: dict, config: dict, profile: str, prompt: str, cancel_event: threading.Event,
 ) -> dict[str, Any]:
     options = session_options(profile, config, snapshot)
-    trial_id = task.get("trial_id") or config.get("trial_id")
+    trial_id = config.get("trial_id") or task.get("trial_id")
     trace_id = str(config.get("trace_id") or task.get("trace_id") or trial_id or uuid4().hex)
     # Older sidecars use session_id as the Langfuse trace when trace_id is absent.
     if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}", trace_id):
@@ -363,7 +403,9 @@ def run_trial(
             client.ready(proc, log, workspace_dir)
             session = client.json("/v1/sessions", {**options, "session_id": trace_id})
             session_path = f"/v1/sessions/{session['session_id']}"
-            turn = client.json(f"{session_path}/turns", {"prompt": prompt, "async": True, "trace_id": trace_id})
+            turn = client.json(f"{session_path}/turns", {
+                "prompt": prompt, "async": True, "trace_id": trace_id, "experience": config["experience"],
+            })
             path = f"/v1/turns/{turn['turn_id']}"
             turn = client.follow(path)
             session = client.json(session_path)
