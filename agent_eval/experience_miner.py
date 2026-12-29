@@ -61,6 +61,14 @@ class ExperienceRecord:
 
 
 DOMAIN_SCOPE = re.compile(r"[a-z0-9][a-z0-9/_-]{0,63}")
+
+
+def domain_scope_allows(record_scope: str, active_scope: str | None) -> bool:
+    """A scoped session inherits global records and whole-segment ancestors."""
+    return (active_scope in (None, "global") or record_scope in ("global", active_scope)
+            or active_scope.startswith(record_scope + "/"))
+
+
 _SECRET = re.compile(
     r"(?<![a-z0-9])(?:sk-|pk-lf-|gh[pousr]_|github_pat_|AKIA|ASIA[A-Z0-9]{16})"
     r"|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|Bearer\s+\S+"

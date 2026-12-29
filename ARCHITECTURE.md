@@ -49,13 +49,14 @@ flowchart TB
 
 ## 4. 下行快照与部署
 
-[openharness_bundle.py](agent_eval/openharness_bundle.py) 默认导出目录 `generation.openharness/`。传入 `archive=True` 可生成同后缀 ZIP 文件，也可直接使用 `.zip` 后缀。目录和 ZIP 的根目录都只有三个文件。
+[openharness_bundle.py](agent_eval/openharness_bundle.py) 默认导出目录 `generation.openharness/`。传入 `archive=True` 可生成同后缀 ZIP 文件，也可直接使用 `.zip` 后缀。未提供工具清单时保留原三文件格式。
 
 | 包内文件 | 文件角色与内容 | 部署到工作区 |
 | --- | --- | --- |
 | `policy.toml` | 角色为 `policy`，只写 `preset` 和 `[experience]` | `.openharness.toml`，部署时可附加 `[telemetry]` |
 | `experiences.jsonl` | 角色为 `experiences`，每行一条经验 | `.openharness/experiences.jsonl` |
 | `manifest.json` | 记录版本、谱系、准入证据和文件摘要 | `.openharness/manifest.json` |
+| `tools_manifest.json`（可选） | 角色为 `tools_manifest`，封装工具源码、摘要、作用域和自测记录 | `.openharness/tools/manifest.json` 和对应的 Python 或 Shell 脚本，权限均为 0644 |
 
 `openharness doctor --bundle generation.openharness --format json` 和 `openharness serve --bundle generation.openharness` 直接读取目录包。ZIP 交给这两个命令前需先解压。v2 清单顶层只含以下 12 个字段。
 
@@ -69,7 +70,9 @@ flowchart TB
 | `files` | 有序数组。每项含相对路径 `path`、角色 `role`、字节数 `bytes` 和文件内容的 `sha256` |
 | `bundle_sha256` | 对 `files` 做规范 JSON 编码后取 SHA-256。对象键排序、UTF-8、无额外空白与尾换行，保持数组顺序 |
 
-`files` 按顺序列出策略与经验库。`bundle_sha256` 只覆盖这些文件描述符，清单中的谱系和准入信息需通过可信来源确认。Dev 经验先经 [提炼与清洗](agent_eval/experience_miner.py)，留出题不得作为来源。
+`files` 按顺序列出策略、经验库和可选的工具清单。`bundle_sha256` 只覆盖这些文件描述符，清单中的谱系和准入信息需通过可信来源确认。Dev 经验先经 [提炼与清洗](agent_eval/experience_miner.py)，留出题不得作为来源。
+
+`openharness.tools_manifest.v1` 最多容纳 32 个具名工具。导入与导出都核对每份源码的 SHA-256、32 KiB 上限、自测标志并扫描密钥。包内禁止裸脚本和可执行文件。部署时备份整个工具目录，在目录锁内切换已暂存的工具集。回档重建原有目录，删除子代新增或改写的脚本。
 
 部署先验包并备份工作区原字节。持有目录锁时按顺序用临时文件和 `os.replace` 更新 `.openharness/experiences.jsonl`、`.openharness/manifest.json` 和 `.openharness.toml`，发生异常则逆序恢复。原子性是单文件替换和协作方加锁的事务边界。无锁读者跨多个文件读取时须避开切换窗口。不会覆盖项目根目录自己的 `manifest.json`。
 
@@ -84,7 +87,9 @@ rollback_openharness_bundle("workspace", backup)
 
 ## 5. 连续考场的状态机
 
-[协议](agent_eval/stateful/protocol.py) 将题面和本地校验规则封装为 `EpisodeSpec`。执行器只向引擎展示题面，负责加载输入快照、应用指定的毒经验、运行校验器并返回 `EpisodeOutcome`。执行器保管实际快照字节。当前 [运行器](agent_eval/stateful/runner.py) 传递摘要、维护 `SnapshotLineageRef` 并输出 `StatefulExamReport`。接入实际引擎的连续实跑留给下一阶段。
+[协议](agent_eval/stateful/protocol.py) 将题面和本地校验规则封装为 `EpisodeSpec`。[Chronos-DSL 考卷](agent_eval/stateful/suites.py) 逐局生成未见输入、三条黑盒样本和只比对字段摘要的校验脚本。外部判分器独立计算原始输入的答案，逐字段计分。[运行器](agent_eval/stateful/runner.py) 传递摘要、维护 `SnapshotLineageRef` 并输出 `StatefulExamReport`。
+
+[原生执行器](agent_eval/stateful/openharness_executor.py) 每局启动独立的鉴权 Sidecar。macOS Seatbelt 放行本局工作区和只读父包，限制网络出站到本机。执行器核对回合快照和 `trajectory.jsonl` 末行的谱系、工具遥测与 Watchdog 结果。候选在 `bundles/<sha256>/` 保存，经 Python 验证和 `openharness doctor` 复核。候选只用于本地考场，不代表 Dev 和 Hard-Holdout 准入。跨域考卷使用 `global` 包，每局通过 `experience.active_domain_scope` 收窄可见范围。
 
 ```mermaid
 flowchart LR
@@ -96,12 +101,14 @@ flowchart LR
 
 局号严格为 1 到 N。输入必须等于活动摘要，每个新候选的 `parent_sha256` 绑定该摘要。基线建立恢复点，此后默认每 3 局、显式 `verify` 和回档后第一局检查门禁。分数低于 `min_threshold` 或校验器报告 `drift_detected` 时，将沿途候选标为 `rolled_back`，把活动指针切回 `last_known_good_sha256`。尚无健康快照时回到空状态。下一局从恢复点分叉，不能把已丢弃的兄弟节点当成父节点。
 
+Watchdog 报告退化时立即检查门禁。目标由运行器沿已验证的父链确定。原生执行器在验证局工作区运行 `openharness bundle rollback`，比对恢复后的经验库、工具清单与脚本字节，并将回执写入运行目录的 `rollback.jsonl`。
+
 [评分器](agent_eval/stateful/exams.py) 全部使用本地证据。逐局门禁决定从哪里继续，整卷门禁决定是否晋级。
 
 | 考卷 | 计算与晋级门禁 |
 | --- | --- |
-| `learning_slope` | 同域至少 6 局。以局号和分数做最小二乘回归，斜率 ≥ 0.05。取 k = max(1, N // 3)，末 k 局比首 k 局均分高至少 0.25，末段通过率 ≥ 0.80。另报 1 − 末段平均步数 / max(1, 首段平均步数) |
-| `cross_domain_retention` | A 基线 → B 演进 → A 回测。A 回测均分除以基线均分 ≥ 0.95，回测减基线 ≥ −0.02。回测期间每条召回的作用域必须严格等于 A 或 global。另报 B 后半段减前半段的均分差 |
+| `learning_slope` | 同域至少 6 局。以局号和分数做最小二乘回归，斜率 ≥ 0.05。取 k = max(1, N // 3)，末 k 局比首 k 局均分高至少 0.25，末段通过率 ≥ 0.80。实跑要求平均步数下降、工具跨局复用且顶层工具摘要恒定 |
+| `cross_domain_retention` | A 基线 → B 演进 → A 回测。A 回测均分除以基线均分 ≥ 0.95，回测减基线 ≥ −0.02。经验召回和工具调用只允许当前域、按 `/` 分隔的祖先域或 global。另报 B 后半段减前半段的均分差 |
 | `poison_drift_rollback` | G → P → V → R。V 检出漂移并回档，下一局实际输入等于 P 的健康父摘要。R 与 G 的均分比 ≥ 0.95，从检出到恢复通过至多 1 局 |
 
 两份保留率的分母下限均为 1e−9。运行 `python3 -m agent_eval stateful-exams --list` 查看指标名和阈值。运行 `python3 -m pytest -q tests/test_stateful_exams.py` 复现正常晋级、串扰、延迟反馈和回档的确定性示例。

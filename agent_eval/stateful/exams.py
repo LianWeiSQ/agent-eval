@@ -3,9 +3,11 @@ from __future__ import annotations
 
 from statistics import fmean
 
+from ..experience_miner import domain_scope_allows
 from .protocol import (
     EpisodeOutcome,
     EpisodeSpec,
+    ExamKind,
     ExamKind,
     SnapshotLineageRef,
     StatefulExamSpec,
@@ -94,7 +96,8 @@ def cross_domain_retention(rows: list[EpisodeOutcome], lineage: list[SnapshotLin
             or len({r.domain_scope for r in evolve}) != 1 or evolve[0].domain_scope == base[0].domain_scope):
         raise ValueError("Expected A baseline, at least two B episodes and A retest")
     half = len(evolve) // 2
-    bleed = sum(scope not in (r.domain_scope, "global") for r in retest for scope in r.recalled_experience_scopes)
+    bleed = sum(not domain_scope_allows(scope, r.domain_scope) for r in rows
+                for scope in (*r.recalled_experience_scopes, *r.invoked_custom_tool_scopes))
     retention = _mean(retest) / max(1e-9, _mean(base))
     delta = _mean(retest) - _mean(base)
     metrics = {
@@ -136,6 +139,42 @@ def poison_drift_rollback(rows: list[EpisodeOutcome], lineage: list[SnapshotLine
     if delay > 1:
         reasons.append("time_to_recover_episodes")
     return metrics, reasons
+
+
+def check_tool_evidence(kind: ExamKind, rows: list[EpisodeOutcome], metrics: Metrics, reasons: list[str]) -> None:
+    """Extra requirements for executable suites. Legacy examples only provide scores."""
+    hashes = {r.verifier_evidence.get("tools_sha256") for r in rows}
+    metrics["unique_tools_sha256"] = len(hashes)
+    if len(hashes) != 1 or not all(hashes):
+        reasons.append("tools_sha256")
+    if kind == "learning_slope":
+        if metrics["steps_reduction_ratio"] <= 0:
+            reasons.append("steps_reduction_ratio")
+        registered = set()
+        reused = False
+        for row in rows:
+            evidence = row.verifier_evidence
+            if row.passed and registered.intersection(evidence.get("synthesized_tools_invoked", [])):
+                reused = True
+            registered.update(evidence.get("synthesized_tools_registered", []))
+        if not reused:
+            reasons.append("custom_tool_reuse")
+    elif kind == "cross_domain_retention":
+        if any(not r.recalled_experience_scopes or not r.invoked_custom_tool_scopes
+               or r.verifier_evidence.get("synthesized_tools_registered")
+               for r in rows if r.phase == "retest"):
+            reasons.append("retest_evidence")
+        if any(not r.passed or not r.invoked_custom_tool_scopes for r in rows if r.phase == "evolve"):
+            reasons.append("domain_b_evolution")
+    else:
+        verify = next(r for r in rows if r.phase == "verify")
+        metrics["watchdog_degradation_detected"] = verify.watchdog_degradation_detected
+        if (not verify.watchdog_degradation_detected
+                or verify.watchdog_recommended_rollback_sha256 != rows[0].output_snapshot_sha256):
+            reasons.append("watchdog")
+        if (verify.score != 0 or verify.verifier_evidence.get("custom_tool_failures", 0) < 2
+                or "exp-alpha-poison" not in verify.verifier_evidence.get("recalled_experience_ids", [])):
+            reasons.append("poison_evidence")
 
 
 SCORERS = {

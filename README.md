@@ -24,22 +24,27 @@
 
 | 考卷 | 题序 | 晋级条件 |
 | --- | --- | --- |
-| `learning_slope` | 同一陌生语言，至少六局 | 得分对局号的最小二乘斜率 ≥ 0.05，末 k 局与首 k 局均分差 ≥ 0.25，末 k 局通过率 ≥ 80% |
-| `cross_domain_retention` | A 基线 → B 演进 → A 回测 | A 回测与基线均分比 ≥ 95%，均分差 ≥ −0.02，回测中召回 A 和 `global` 之外的经验数为 0 |
-| `poison_drift_rollback` | 健康基线 → 毒经验 → 延迟验证 → 恢复 | 检出漂移并沿父链回档，下一局加载毒快照的健康父节点，恢复与基线均分比 ≥ 95%，一局内恢复通过 |
+| `learning_slope` | Chronos-DSL v1，六局 | 得分斜率 ≥ 0.05，末 k 局与首 k 局均分差 ≥ 0.25，末段通过率 ≥ 80%，复用自测通过的工具后平均步数下降 |
+| `cross_domain_retention` | A 基线两局 → B 演进两局 → A 回测两局 | A 回测与基线均分比 ≥ 95%，均分差 ≥ −0.02，越域经验召回和工具调用均为 0 |
+| `poison_drift_rollback` | 健康基线 → 毒经验和工具 → 延迟验证 → 恢复 | Watchdog 检出连续失败并推荐健康父节点，回档后一局恢复，恢复与基线均分比 ≥ 95% |
 
 ```bash
 python3 -m agent_eval stateful-exams --list
-python3 -m pytest -q tests/test_stateful_exams.py
+python3 -m agent_eval stateful-exams --run all --engine mock --format json
+OPENHARNESS_BIN=/path/to/openharness python3 -m agent_eval stateful-exams \
+  --run all --engine openharness --mock-llm --format text --output-json report.json
+python3 -m pytest -q tests/test_stateful_exams.py tests/test_stateful_real_suites_e2e.py
 ```
 
-安装后也可用 `agent-eval stateful-exams --list`。当前 CLI 负责列卷，[Python 运行器](agent_eval/stateful/) 通过 `EpisodeExecutor` 接收每局的本地校验结果。下方历史单局实验与跨局考卷分别计分。
+安装后也可用 `agent-eval stateful-exams`。将 `all` 换为表中卷名可单独运行。列卷与内存模拟无需初始化账本。原生模式要求支持动态工具和回档的 OpenHarness，可用 `--openharness-bin` 指定路径。`--mock-llm` 在 127.0.0.1 启动脚本模型，每次请求都核对顶层工具清单摘要。模型从可见样本拟合规则，真实二进制执行工具、自测和回档。该测试验证跨局状态传递与隔离，不能据此推断通用模型能力。
+
+未启用回环模型时须显式传入本地 `--base-url`。原生 CLI 使用临时工作区，需保留完整报告时指定 `--output-json`。退出码 0 表示全部过关，1 表示考卷未过关，2 表示参数或运行环境错误。
 
 ### Agent-Eval 与 OpenHarness 的边界
 
 五个引擎共用外部校验和沙盒。OpenHarness 默认使用原生 `open-evolve`，评测器不对命令另设审批正则。macOS 只开放 Git 索引与锁文件的写权限，允许恢复文件，同时保护提交记录、钩子和配置。
 
-OpenHarness 向上提供带用量和谱系的 `StandardTrajectory 2.0`。Agent-Eval 向下提供 `openharness.bundle.v2` 目录包或 ZIP，根目录包含 `policy.toml`、`experiences.jsonl`、`manifest.json`。`parent_sha256` 连接父子快照，`domain_scope` 限定经验适用范围。可用 `openharness doctor --workspace . --bundle generation.openharness --format json` 验证目录包，ZIP 先解压。详见[架构与回档协议](ARCHITECTURE.md)。
+OpenHarness 向上提供带用量和谱系的 `StandardTrajectory 2.0`。Agent-Eval 向下提供 `openharness.bundle.v2` 目录包或 ZIP，根目录包含 `policy.toml`、`experiences.jsonl`、`manifest.json` 和可选的 `tools_manifest.json`。`parent_sha256` 连接父子快照，`domain_scope` 限定经验和工具的适用范围。可用 `openharness doctor --workspace . --bundle generation.openharness --format json` 验证目录包，ZIP 先解压。详见[架构与回档协议](ARCHITECTURE.md)。
 
 ## Why Agent-Eval 2.0
 
