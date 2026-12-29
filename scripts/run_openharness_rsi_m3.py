@@ -47,6 +47,7 @@ CORE = (G0, G1, G2, NOISY, HEAD)
 FACTORS = ("A1_threshold_040", "A2_topk_3", "A4_max_chars_1000", "A5_guardrail_off")
 SHORT = "A4_max_chars_80"
 LIMITS = {"max_steps": 16, "timeout_s": 180}
+GENERATION = {"temperature": 0}
 
 
 def arms():
@@ -106,31 +107,35 @@ def provider():
                 self.send_error(404)
                 return
             try:
-                data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                if data["model"] != MODEL:
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                if json.loads(body)["model"] != MODEL:
                     self.send_error(400)
                     return
-                # The sidecar HTTP schema does not expose temperature.
-                data.update(temperature=0, stream=False, thinking={"type": "disabled"})
                 request = urllib.request.Request(
-                    url.rstrip("/") + "/chat/completions", data=json.dumps(data).encode(),
+                    url.rstrip("/") + "/chat/completions", data=body,
                     headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
                 )
-                with opener.open(request, timeout=90) as upstream:
-                    response = upstream.read()
-                status = 200
+                upstream = opener.open(request, timeout=90)
             except Exception as exc:
                 status = getattr(exc, "code", 502)
                 response = b'{"error":{"message":"Upstream unavailable"}}'
                 print("provider HTTP", status, flush=True)
-            try:
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(response)))
                 self.end_headers()
                 self.wfile.write(response)
-            except OSError:
-                pass
+                return
+            with upstream:
+                try:
+                    self.send_response(upstream.status)
+                    self.send_header("Content-Type", upstream.headers.get_content_type())
+                    self.end_headers()
+                    # Relay each available chunk without waiting for the final event.
+                    while chunk := upstream.read1(64 * 1024):
+                        self.wfile.write(chunk)
+                except OSError:
+                    pass
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Relay) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -167,10 +172,9 @@ def trial(task, split, name, relay, bank=None):
     trace = uuid.uuid4().hex
     profile = arms()[name]
     config = dict(profile=profile["profile"], base_url=relay, provider="openai",
-                  wire_api="chat_completions", langfuse=False, **LIMITS)
+                  wire_api="chat_completions", langfuse=False, **LIMITS, **GENERATION)
     if bank:
-        config.update(experience_pack_path=str(bank), retrieval_policy=profile["retrieval_policy"],
-                      context_token_budget=32000)
+        config.update(experience_pack_path=str(bank), retrieval_policy=profile["retrieval_policy"])
     snapshot = {"model_id": MODEL, "version": name, "config": config, "trial_id": trace, "trace_id": trace}
     # Do not pass any hidden tests, reference patches or split labels to the adapter.
     visible = {k: task[k] for k in ("id", "suite_id", "repo", "base_commit", "problem_statement", "verifier_config")}
@@ -466,8 +470,9 @@ def publish(tasks, bank, cards, workers):
     with ThreadPoolExecutor(workers) as pool:
         readback = sum(pool.map(audit, report["trials"]))
     report.update(
-        schema_version="1.0", model=MODEL, endpoint="OpenAI-Compatible Endpoint", temperature=0,
-        thinking="disabled", budget=LIMITS, trace_count=len(report["trials"]), langfuse_verified=readback,
+        schema_version="1.0", model=MODEL, endpoint="OpenAI-Compatible Endpoint",
+        temperature=GENERATION.get("temperature"), thinking=GENERATION.get("thinking", "auto"),
+        budget=LIMITS, trace_count=len(report["trials"]), langfuse_verified=readback,
         preflight_verified=len(tasks), bank_sha256=hashlib.sha256(bank.read_bytes()).hexdigest(),
         binary_sha256=hashlib.sha256(Path(find_binary()).read_bytes()).hexdigest(),
         split_manifest=tasks, published_bundle=None,
@@ -528,7 +533,7 @@ def main():
     RUN.mkdir(parents=True, exist_ok=True)
     with (RUN / "run.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        signature = {"model": MODEL, "temperature": 0, "limits": LIMITS, "arms": arms(),
+        signature = {"model": MODEL, "generation": GENERATION, "limits": LIMITS, "arms": arms(),
                      "binary_sha256": hashlib.sha256(Path(find_binary()).read_bytes()).hexdigest()}
         marker = RUN / "config.json"
         if marker.exists():

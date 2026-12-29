@@ -13,10 +13,12 @@ import sys
 import tempfile
 import threading
 import time
+import tomllib
 from collections import Counter
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any, Iterator
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from .common import EvalError, redact
@@ -43,16 +45,22 @@ def find_binary() -> str:
 
 
 _PROFILES = {"G0": "bare_loop", "G1": "hard_guard", "G2": "experience_pack"}
-SNAPSHOT_KEYS = ("profile", "mode", "experience_pack_path", "experience", "retrieval_policy",
-                 "threshold", "enabled", *EXPERIENCE_DEFAULTS)
 _GUARDS = {
     "fold_max_bytes": 16 * 1024,
     "fold_max_lines": 200,
-    "context_token_budget": 32_000,
+    "context_token_budget": 128_000,
+    "compaction_high_watermark_tokens": 128_000,
+    "compaction_low_watermark_tokens": 80_000,
     "repeat_call_threshold": 3,
-    "inspection_loop_threshold": 5,
+    "inspection_loop_threshold": 8,
     "remaining_step_warn_threshold": 2,
 }
+_SESSION_FIELDS = ("thinking", "reasoning_effort", "temperature", "system_prompt", "preset")
+SNAPSHOT_KEYS = (
+    "profile", "mode", "experience_pack_path", "experience", "retrieval_policy",
+    "threshold", "enabled", *EXPERIENCE_DEFAULTS, *_GUARDS, *_SESSION_FIELDS,
+    "max_steps", "max_output_tokens", "max_tokens", "check_git_hygiene", "allow_test_file_edits",
+)
 
 
 def resolve_profile(config: dict[str, Any]) -> str:
@@ -67,10 +75,15 @@ def resolve_profile(config: dict[str, Any]) -> str:
 
 
 def snapshot_config(payload: dict, defaults: dict | None = None) -> dict:
-    config = {**(defaults or {}), **(payload.get("extra_config") or {}), **(payload.get("config") or {})}
-    for key in SNAPSHOT_KEYS:
-        if key in payload:
-            config[key] = payload[key]
+    config = {}
+    fields = {key: payload[key] for key in SNAPSHOT_KEYS if key in payload}
+    for layer in (defaults, payload.get("extra_config"), payload.get("config"), fields):
+        if layer:
+            config.update(layer)
+            # Resolve aliases per layer so a snapshot can override an adapter default.
+            if "max_tokens" in layer:
+                config["max_output_tokens"] = layer.get("max_output_tokens", layer["max_tokens"])
+                del config["max_tokens"]
     if config.get("experience_pack_path"):
         config["experience_pack_path"] = str(config["experience_pack_path"])
     return config
@@ -88,6 +101,11 @@ def configure_experience(workspace: Path, profile: str, config: dict) -> dict:
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     try:
         merged, settings = merge_experience_toml(text, overrides)
+        # A mounted budget overrides coding defaults, but not explicit snapshot options.
+        workspace_defaults = tomllib.loads(text)
+        for key in ("context_budget", "context_token_budget"):
+            if key in workspace_defaults:
+                config.setdefault("context_token_budget", workspace_defaults[key])
     except (TypeError, ValueError) as exc:
         raise EvalError("invalid_config", "Invalid OpenHarness experience settings") from exc
     # A legacy, context-only pack remains readable by pre-experience sidecars.
@@ -103,23 +121,23 @@ def session_options(profile: str, config: dict[str, Any], snapshot: dict[str, An
     if profile == "G0":
         guards = dict.fromkeys(guards, 1 << 30)
         guards["remaining_step_warn_threshold"] = 0
-    if profile == "G2" and config.get("experience_pack_path"):
-        # Let the mounted TOML supply its own context_budget, if present.
-        guards.pop("context_token_budget")
     for key in _GUARDS:
         if key in config:
             guards[key] = config[key]
     budget = snapshot.get("budget") or {}
     options = {
         **guards,
-        "max_steps": config.get("max_steps", budget.get("max_steps", 24)),
+        "max_steps": config.get("max_steps", budget.get("max_steps", 48)),
+        "max_output_tokens": config.get("max_output_tokens", config.get("max_tokens", 16_384)),
+        "check_git_hygiene": config.get("check_git_hygiene", profile != "G0"),
+        "allow_test_file_edits": config.get("allow_test_file_edits", False),
         "permission_ruleset": "none",
         "permission_rules": [
             {"tool": name, "action": "allow"}
             for name in ("read", "glob", "grep", "ls", "code_search", "read_artifact", "write", "edit", "apply_patch")
         ] + [{"tool": "bash", "action": "ask"}],
     }
-    for key in ("provider", "base_url", "wire_api", "required_files", "required_commands"):
+    for key in ("provider", "base_url", "wire_api", "required_files", "required_commands", *_SESSION_FIELDS):
         if key in config:
             options[key] = config[key]
     model = str(config.get("model") or snapshot.get("model_id") or "").strip()
@@ -216,7 +234,9 @@ def trial_env(root: Path, venv: Path, trace_id: str, options: dict[str, Any], la
     return env
 
 
-def _command(binary: str, workspace: Path, root: Path, venv: Path, deny_paths: list[Path]) -> list[str]:
+def _command(
+    binary: str, workspace: Path, root: Path, venv: Path, deny_paths: list[Path], *, loopback_only: bool,
+) -> list[str]:
     cmd = [
         binary, "serve", "--host", "127.0.0.1", "--port", "0",
         "--workspace", str(workspace), "--session-root", str(root / "sessions"),
@@ -229,6 +249,10 @@ def _command(binary: str, workspace: Path, root: Path, venv: Path, deny_paths: l
             allow_write_extra=[root],
             extra_deny_paths=[Path.home(), *deny_paths],
         )
+        if loopback_only:
+            # The sidecar and its shell children share this profile. A local
+            # provider or relay needs no external sockets when telemetry is off.
+            profile += '(deny network-outbound)\n(allow network-outbound (remote ip "localhost:*"))\n'
         # uv can link to the interpreter through a minor-version directory symlink.
         if python_home.is_relative_to(Path.home()):
             profile += f'(allow file-read-metadata (subpath "{python_home.parent}"))\n'
@@ -255,16 +279,34 @@ def _reap(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
-# Shell approval is intentionally limited to simple test and inspection commands.
-_TEST_COMMAND = re.compile(
-    r"(?:pytest|py\.test|python3? -m (?:pytest|unittest)|git (?:status|diff))"
-    r"(?: [a-zA-Z0-9_./:=,+-]+)*"
-)
+# Defense in depth for already isolated workspaces. Inspect the entire command,
+# including pipelines and inline scripts. The sandbox must still enforce isolation.
+_DENIED_COMMAND_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    r"\b(?:curl|wget|nc|ncat|netcat|socat|ssh|scp|sftp|rsync|ftp|telnet|https?|aria2c)\b",
+    r"\b(?:pip(?:\d+(?:\.\d+)?)?|uv|conda|npm|yarn|pnpm|brew|apt(?:-get)?|yum)\s+"
+    r"(?:-\S+\s+)*(?:install|add|download|i)\b",
+    r"\b(?:sudo|su|doas|mount|umount|mkfs|fdisk|shutdown|reboot|halt|launchctl|osascript|chown|killall|pkill)\b",
+    r"\b(?:defaults\s+write|chmod\s+(?:-\w+\s+)*[0-7]*777|kill\s+-9\s+-1)\b|\bdd\s+if=",
+    r"\bgit\s+(?:(?:-c\s+\S+|--\S+)\s+)*"
+    r"(?:push|fetch|pull|clone|remote|commit|rebase|filter-branch|gc|"
+    r"reset\b[^\n;&|]*\s--hard|config\b[^\n;&|]*\s--global)\b",
+    r"(?<!\w)\.(?:ssh|aws|pi|claude|gnupg)\b|/etc/+(?:shadow|passwd)\b|\.git/+(?:hooks|config)\b",
+    r"(?<![\w.])\.\.(?=$|[\s/;&|)])",
+    r"\b(?:rm|rmdir|unlink)\s+(?:[^\s;&|]+\s+)*(?:[/~$]|[^\s;&|]*/\*)",
+    r"(?:^|[;&|(\n])\s*(?:\S*/)?(?:sh|bash|zsh|fish|dash)(?:\s+-i)?\s*(?=$|[;&|)\n])",
+))
 
 
 def _approve(request: dict[str, Any]) -> bool:
-    command = (request.get("input") or {}).get("command", "")
-    return request.get("tool_name") == "bash" and isinstance(command, str) and bool(_TEST_COMMAND.fullmatch(command))
+    args = request.get("input")
+    if request.get("tool_name") != "bash" or not isinstance(args, dict):
+        return False
+    command = args.get("command")
+    if not isinstance(command, str) or len(command) > 16_384 or "\0" in command or not command.strip():
+        return False
+    # Check quoted arguments and shell line continuations as well as plain words.
+    normalized = command.replace("\\\n", "").translate(str.maketrans("", "", "'\"\\"))
+    return not any(pattern.search(normalized) for pattern in _DENIED_COMMAND_PATTERNS)
 
 
 class _Sidecar:
@@ -386,8 +428,10 @@ def run_trial(
     turn, session = {}, {}
     with tempfile.TemporaryDirectory(prefix="ae2-oh-session-") as tmp:
         root = Path(tmp).resolve()
-        env = trial_env(root, venv, trace_id, options, config.get("langfuse", True))
-        cmd = _command(binary, workspace_dir, root, venv, deny_paths)
+        langfuse = config.get("langfuse", True)
+        env = trial_env(root, venv, trace_id, options, langfuse)
+        local = urlsplit(options.get("base_url") or "").hostname in ("127.0.0.1", "localhost", "::1")
+        cmd = _command(binary, workspace_dir, root, venv, deny_paths, loopback_only=local and not langfuse)
         client = _Sidecar(env["OPENHARNESS_SERVER_TOKEN"], started + min(900, timeout), cancel_event)
         log = root / "server.log"
         try:
@@ -503,6 +547,7 @@ def trajectory_from_turn(
         **protection,
         "profile": profile, "mode": _PROFILES[profile], "session_id": session.get("session_id"),
         "turn_id": turn.get("turn_id"), "steps": usage["turns"], "tool_calls": usage["tool_calls"],
+        "reasoning_tokens": usage["reasoning_tokens"],
         "status": turn["status"], "stop_reason": turn.get("stop_reason") or turn["status"],
         "artifacts": artifacts,
         "guard_metrics": turn.get("guard_metrics"), "warnings": turn.get("warnings", []),

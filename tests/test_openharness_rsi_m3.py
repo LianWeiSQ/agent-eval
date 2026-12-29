@@ -1,10 +1,77 @@
 """Replay the published live evidence without model calls, credentials or a local seed cache."""
 import hashlib
+import http.client
+import inspect
 import json
+import re
+import threading
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from uuid import uuid4
 
 import pytest
 
 from scripts import run_openharness_rsi_m3 as m3
+
+
+def test_relay_has_no_generation_policy():
+    assert not re.search(r"\b(thinking|temperature|stream)\b", inspect.getsource(m3.provider))
+
+
+def test_loopback_relay_preserves_native_generation_and_auth(monkeypatch):
+    received = []
+    first_event = threading.Event()
+    token = uuid4().hex
+
+    class Upstream(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            received.append((self.path, self.headers.get("Authorization"), body))
+            streaming = json.loads(body).get("stream")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream" if streaming else "application/json")
+            self.end_headers()
+            if streaming:
+                self.wfile.write(b"data: {}\n\n")
+                if first_event.wait(3):
+                    self.wfile.write(b"data: [DONE]\n\n")
+            else:
+                self.wfile.write(b"{}")
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Upstream) as server:
+        host = f"127.0.0.1:{server.server_port}"
+        monkeypatch.setattr(m3, "credentials", lambda: (f"https://{host}/v1", token))
+
+        # Use cleartext only for this test's loopback upstream. The relay still requires TLS.
+        def local_open(handler, request):
+            assert request.host == host
+            return handler.do_open(http.client.HTTPConnection, request)
+
+        monkeypatch.setattr(urllib.request.HTTPSHandler, "https_open", local_open)
+        monkeypatch.setenv("no_proxy", "127.0.0.1")
+        thread = threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True)
+        thread.start()
+        try:
+            with m3.provider() as relay:
+                for params in ({}, {"thinking": {"type": "enabled"}, "temperature": 0.7, "stream": True}):
+                    body = json.dumps({"model": m3.MODEL, "messages": [], **params}, indent=2).encode()
+                    with urllib.request.urlopen(relay + "/chat/completions", data=body, timeout=5) as response:
+                        if params:
+                            assert response.headers.get_content_type() == "text/event-stream"
+                            assert response.readline() == b"data: {}\n"
+                            assert response.readline() == b"\n"
+                            first_event.set()
+                            assert response.read() == b"data: [DONE]\n\n"
+                        else:
+                            assert response.read() == b"{}"
+                    assert received[-1] == ("/v1/chat/completions", f"Bearer {token}", body)
+        finally:
+            server.shutdown()
+            thread.join()
+    assert len(received) == 2
 
 
 @pytest.fixture(scope="module")

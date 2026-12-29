@@ -832,6 +832,15 @@ class OpenHarnessAdapter(HarnessEngineAdapter):
             # The sidecar is reaped and the original config and index restored before grading.
             kernel = trajectory["metadata"]["openharness_kernel"]
             kernel["experience"] = config["experience"]
+            # Keep the per-attempt check format. A hygiene nudge is advisory and
+            # describes the state at the warning step, before any follow-up edits.
+            checks = {
+                warning["code"]: {
+                    "ok": False, "detail": warning.get("message", ""), "metrics": warning.get("metrics", {}),
+                }
+                for warning in kernel.get("warnings") or []
+                if isinstance(warning, dict) and warning.get("code") == "handover_hygiene_warning"
+            }
             elapsed = trajectory["usage"]["duration_s"]
             canceled = cancel_event.is_set() or kernel["status"] == "cancelled"
             timed_out = kernel["status"] == "timed_out"
@@ -845,8 +854,9 @@ class OpenHarnessAdapter(HarnessEngineAdapter):
                 "attempts_meta": [{
                     "attempt": 1, "elapsed_s": elapsed, "exit_code": 0 if kernel["status"] == "completed" else 1,
                     "timed_out": timed_out, "canceled": canceled, "stop_reason": kernel["stop_reason"],
+                    "checks": checks,
                 }],
-                "pre_submit_checks": [],
+                "pre_submit_checks": [checks] if checks else [],
             }
 
 
