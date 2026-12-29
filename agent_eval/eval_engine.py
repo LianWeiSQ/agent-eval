@@ -170,8 +170,7 @@ class AgentEvalPlatform:
         suites = self.storage.list_suites()
         runs = self.storage.list_eval_runs()
         snapshots = self.storage.list_snapshots()
-        # Preserve the three built-in templates until the first OpenHarness snapshot is configured.
-        engines = probe_all_engines(include_openharness=any(s["engine_type"] == "openharness" for s in snapshots))
+        engines = probe_all_engines()
         docker = probe_docker_daemon()
         models = scan_available_models()
         active_runs = [r for r in runs if r["status"] in {"queued", "running"}]
@@ -254,12 +253,19 @@ class AgentEvalPlatform:
             if isinstance(payload.get("extra_config"), dict)
             else (base_snap.get("extra_config") or {})
         )
+        if engine_type == "claude-code" and isinstance(payload.get("config"), dict):
+            extra_config = {**extra_config, **payload["config"]}
         if engine_type == "openharness":
             extra_config = snapshot_config(payload, base_snap.get("extra_config"))
             resolve_profile(extra_config)
             self.storage.upsert_target({
                 "id": target_id, "engine_type": engine_type, "name": "OpenHarness",
                 "capabilities": {"profiles": ["G0", "G1", "G2"], "supports_prompt_append": True},
+            })
+        elif engine_type == "claude-code":
+            self.storage.upsert_target({
+                "id": target_id, "engine_type": engine_type, "name": "Claude Code",
+                "capabilities": {"supports_prompt_append": True},
             })
 
         canonical = {

@@ -12,7 +12,7 @@ from .common import new_id, redact, utc_now
 from .dsh_trajectory import load_session_trajectories
 
 INTEGRATION_FILES = ('agent_eval/harbor_dsh.py', 'agent_eval/dsh_process_guard.js',
-    'agent_eval/terminal_bench.py', 'agent_eval/dsh_trajectory.py', 'agent_eval/adapters.py',
+    'agent_eval/terminal_bench.py', 'agent_eval/dsh_trajectory.py', 'agent_eval/legacy_adapters.py',
     'agent_eval/grading_pipeline.py', 'scripts/run_harbor_trial.py')
 AGENT_EXCEPTIONS = {'AgentTimeoutError', 'NonZeroAgentExitCodeError'}
 

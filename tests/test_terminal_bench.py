@@ -41,7 +41,7 @@ class TerminalBenchTest(unittest.TestCase):
             (subprocess.CompletedProcess([], 0, "windows\n", ""), False, "Linux 容器"),
         ]
         for probe, expected, message in cases:
-            with self.subTest(probe=probe), patch("agent_eval.adapters.subprocess.run", return_value=probe):
+            with self.subTest(probe=probe), patch("agent_eval.legacy_adapters.subprocess.run", return_value=probe):
                 health = TerminalBenchHarborAdapter().healthcheck(config)
                 self.assertEqual(health["ok"], expected)
                 self.assertEqual(health["docker_available"], expected)
@@ -51,13 +51,13 @@ class TerminalBenchTest(unittest.TestCase):
         config = {"python": sys.executable, "dataset_root": str(Path(__file__).parent)}
         for error, message in [(FileNotFoundError(), "找不到 Docker"),
                                (subprocess.TimeoutExpired("docker", 10), "超时")]:
-            with self.subTest(error=error), patch("agent_eval.adapters.subprocess.run", side_effect=error):
+            with self.subTest(error=error), patch("agent_eval.legacy_adapters.subprocess.run", side_effect=error):
                 health = TerminalBenchHarborAdapter().healthcheck(config)
                 self.assertFalse(health["ok"])
                 self.assertIn(message, health["message"])
 
     def test_missing_local_environment_does_not_probe_docker(self):
-        with patch("agent_eval.adapters.subprocess.run") as probe:
+        with patch("agent_eval.legacy_adapters.subprocess.run") as probe:
             self.assertFalse(TerminalBenchHarborAdapter().healthcheck({})["ok"])
             probe.assert_not_called()
 
@@ -219,7 +219,7 @@ class TerminalBenchTest(unittest.TestCase):
             source["terminal_bench"]["task_digest"] = task_digest(path)
             config = {"dataset_root": str(path.parent), "output_root": str(root / "runs"),
                       "runtime_archive_sha256": "pinned-original-hash"}
-            with patch("agent_eval.adapters.__file__", str(root / "agent_eval/adapters.py")), self.assertRaises(AdapterFailure) as caught:
+            with patch("agent_eval.legacy_adapters.__file__", str(root / "agent_eval/legacy_adapters.py")), self.assertRaises(AdapterFailure) as caught:
                 TerminalBenchHarborAdapter().run(snapshot={"config": config}, task=source, fixture={}, cancel_event=threading.Event())
             self.assertEqual(caught.exception.failure_type, "runtime_changed")
 
@@ -259,7 +259,7 @@ class TerminalBenchTest(unittest.TestCase):
                 complete_trial(args, **kwargs)
                 return FinishedProcess()
 
-            with patch('agent_eval.adapters.__file__', str(root/'agent_eval/adapters.py')), patch('agent_eval.adapters.subprocess.Popen', side_effect=launch) as process:
+            with patch('agent_eval.legacy_adapters.__file__', str(root/'agent_eval/legacy_adapters.py')), patch('agent_eval.legacy_adapters.subprocess.Popen', side_effect=launch) as process:
                 run = TerminalBenchHarborAdapter().run(snapshot={'config': config}, task=source, fixture={}, cancel_event=threading.Event())
                 self.assertEqual(run['official_verification']['reward'], 1)
                 process.assert_called_once()

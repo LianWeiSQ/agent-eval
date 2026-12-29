@@ -691,7 +691,7 @@ class TerminalBenchHarborAdapter(AgentAdapter):
         source_dir = output / "runtime-source"
         source_dir.mkdir()
         files = config.get('integration_files') or ('agent_eval/harbor_dsh.py','agent_eval/terminal_bench.py',
-                  'agent_eval/adapters.py','agent_eval/grading_pipeline.py','scripts/run_harbor_trial.py')
+                  'agent_eval/legacy_adapters.py','agent_eval/grading_pipeline.py','scripts/run_harbor_trial.py')
         if not set(files).issubset(INTEGRATION_FILES):
             raise AdapterFailure('integration_changed', '快照中的适配代码文件清单无效')
         if config.get('integration_digest') and content_hash({name:(root/name).read_text(encoding='utf-8') for name in files}) != config['integration_digest']:

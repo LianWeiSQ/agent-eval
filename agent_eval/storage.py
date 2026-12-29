@@ -807,9 +807,9 @@ class EvalStorage:
     def save_trajectory_file(self, eval_run_id: str, trial_id: str, trajectory: dict[str, Any]) -> str:
         run_folder = self.trajectories_dir / eval_run_id
         run_folder.mkdir(parents=True, exist_ok=True)
-        rel = f"trajectories/{eval_run_id}/{trial_id}.json"
+        rel = f"trajectories/{eval_run_id}/{trial_id}.jsonl"
         target = self.data_dir / rel
-        target.write_text(json.dumps(redact(trajectory), ensure_ascii=False), encoding="utf-8")
+        target.write_text(json.dumps(redact(trajectory), ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
         return rel
 
     def load_trajectory_file(self, relpath: str) -> dict[str, Any] | None:

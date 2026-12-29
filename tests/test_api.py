@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 
 from agent_eval.api import ApiV2Handler, EvaluationHTTPServer
-from agent_eval.eval_engine import AgentEvalPlatform
+from offline_seed import seeded_platform
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +21,7 @@ class AgentEvalV2ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.temp = tempfile.TemporaryDirectory()
-        cls.platform = AgentEvalPlatform(Path(cls.temp.name), auto_seed=True)
+        cls.platform = seeded_platform(Path(cls.temp.name))
         handler = type(
             "TestApiV2Handler",
             (ApiV2Handler,),
@@ -63,6 +63,7 @@ class AgentEvalV2ApiTest(unittest.TestCase):
     def test_health_and_four_page_console_assets(self) -> None:
         health = self._get("/health")
         self.assertEqual(health["status"], "ok")
+        self.assertEqual(health["service"], "agent-eval")
         self.assertEqual(health["version"], "2.0.0")
 
         for asset_path, expected_marker in (
@@ -74,6 +75,9 @@ class AgentEvalV2ApiTest(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 text = resp.read().decode("utf-8")
                 self.assertIn(expected_marker, text)
+                if asset_path == "/":
+                    for label in ("Agent-Eval 2.0", "Claude Code", "openharness"):
+                        self.assertIn(label, text)
                 self.assertNotIn("mmlu", text.lower())
 
     def test_overview_and_models_expose_zero_secrets(self) -> None:
@@ -89,7 +93,7 @@ class AgentEvalV2ApiTest(unittest.TestCase):
         self.assertGreaterEqual(overview["counts"]["suites"], 3)
         self.assertGreaterEqual(overview["counts"]["trial_results"], 68)
         engine_types = {e["engine_type"] for e in overview["engines"]}
-        self.assertEqual(engine_types, {"pi", "codex", "dsh"})
+        self.assertEqual(engine_types, {"pi", "codex", "dsh", "claude-code", "openharness"})
 
     def test_migrated_matrix_and_four_generation_evolution_ledger(self) -> None:
         matrix = self._get("/api/v2/matrix?suite_id=swebench-lite&split=dev")

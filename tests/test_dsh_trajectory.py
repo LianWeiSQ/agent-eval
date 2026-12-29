@@ -21,7 +21,7 @@ class DshTrajectoryTest(unittest.TestCase):
         self.assertEqual(_render_dsh_instruction(instruction, "dsh"), instruction)
 
     def test_dsh_healthcheck_runs_in_snapshot_working_directory(self) -> None:
-        with tempfile.TemporaryDirectory() as directory, patch("agent_eval.adapters.subprocess.run") as run:
+        with tempfile.TemporaryDirectory() as directory, patch("agent_eval.legacy_adapters.subprocess.run") as run:
             run.return_value.returncode = 0
             run.return_value.stdout = "dsh test"
             result = DeepSeekHarnessHeadlessAdapter().healthcheck(

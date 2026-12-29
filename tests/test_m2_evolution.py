@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import os
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import subprocess
 import tempfile
 import threading
@@ -19,7 +21,7 @@ from typing import Any
 from unittest.mock import patch
 
 from agent_eval.api import ApiV2Handler, EvaluationHTTPServer
-from agent_eval.engine_adapters import DEFAULT_PI_BIN, PI_AGENT_DIR
+from agent_eval.adapters import DEFAULT_PI_BIN
 from agent_eval.eval_engine import AgentEvalPlatform
 from agent_eval.evolver import (
     BUILTIN_EXTENSION_SPECS,
@@ -30,8 +32,6 @@ from agent_eval.evolver import (
     propose_level1_candidate,
     sync_builtin_extensions,
 )
-from agent_eval.models_catalog import scan_available_models
-from agent_eval.sandbox import run_sandboxed_command
 from agent_eval.storage import EvalStorage
 from agent_eval.trajectory import parse_pi_jsonl_to_standard_trajectory
 
@@ -68,21 +68,36 @@ class M2ExtensionsAndSecurityGateTest(unittest.TestCase):
 
     def test_real_pi_cli_mounts_four_ts_extensions_and_triggers_tools_and_folding(self) -> None:
         """真机运行 `pi --print --mode json --no-extensions -e ...`，验证 AST 符号定位与长输出折叠真实触发。"""
-        catalog_models = scan_available_models().get("models") or []
-        live_model_id = os.environ.get("AGENT_EVAL_TEST_MODEL") or (
-            next(
-                (
-                    str(m["full_id"])
-                    for m in catalog_models
-                    if "deepseek" in str(m.get("full_id", "")).lower() and "flash" in str(m.get("full_id", "")).lower()
-                ),
-                None,
-            )
-            or next((str(m["full_id"]) for m in catalog_models if "deepseek" in str(m.get("full_id", "")).lower()), None)
-            or (str(catalog_models[0]["full_id"]) if catalog_models else "")
-        )
-        if not live_model_id:
-            self.skipTest("no configured model in local models.json for live Pi CLI integration test")
+        live_model_id = "local/mock"
+        calls = [
+            ("locate_symbol", {"symbol": "compute_overage_fee"}),
+            ("bash", {"command": "cat noisy_test.log"}),
+        ]
+
+        class Provider(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                delta = {"role": "assistant"}
+                if calls:
+                    name, args = calls.pop(0)
+                    delta["tool_calls"] = [{"id": f"call_{name}", "index": 0, "type": "function",
+                                            "function": {"name": name, "arguments": json.dumps(args)}}]
+                    reason = "tool_calls"
+                else:
+                    delta["content"], reason = "DONE", "stop"
+                for fragment, finish in ((delta, None), ({}, reason)):
+                    event = {"id": "test", "model": "mock", "object": "chat.completion.chunk",
+                             "choices": [{"index": 0, "delta": fragment, "finish_reason": finish}]}
+                    self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+                self.wfile.write(b"data: [DONE]\n\n")
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
 
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(os.path.realpath(tmp))
@@ -112,12 +127,18 @@ class M2ExtensionsAndSecurityGateTest(unittest.TestCase):
             }
             if not Path(DEFAULT_PI_BIN).is_file():
                 self.skipTest("local pi binary not available")
+            agent = workdir / ".pi" / "agent"
+            agent.mkdir(parents=True)
+            (agent / "models.json").write_text(json.dumps({"providers": {"local": {
+                "baseUrl": f"http://127.0.0.1:{server.server_port}/v1", "api": "openai-completions",
+                "apiKey": "local-fixture", "models": [{"id": "mock", "name": "mock"}],
+            }}}))
             env = {
-                "HOME": str(Path.home()),
+                "HOME": str(workdir), "PI_SKIP_VERSION_CHECK": "1", "PI_OFFLINE": "1",
                 "PATH": os.pathsep.join([str(Path.home() / ".local" / "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]),
                 "TMPDIR": str(workdir),
                 "LANG": "en_US.UTF-8",
-                "PI_CODING_AGENT_DIR": str(PI_AGENT_DIR),
+                "PI_CODING_AGENT_DIR": str(agent),
                 "AE_PLUGIN_CONFIG_JSON": json.dumps(plugin_cfg),
             }
             prompt = (
@@ -142,6 +163,9 @@ class M2ExtensionsAndSecurityGateTest(unittest.TestCase):
                 "--",
                 prompt,
             ]
+            if sys.platform == "darwin":
+                profile = '(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))'
+                cmd = ["/usr/bin/sandbox-exec", "-p", profile, *cmd]
             res = subprocess.run(cmd, cwd=workdir, env=env, capture_output=True, text=True, timeout=60, check=False)
             self.assertEqual(res.returncode, 0, f"pi -e failed: {res.stderr}\n{res.stdout[-500:]}")
             self.assertNotIn('"extension_error"', res.stdout)
@@ -175,7 +199,7 @@ class M2ExtensionsAndSecurityGateTest(unittest.TestCase):
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
 import * as fs from "node:fs";
 export default function (pi: ExtensionAPI): void {
-  const p = "/Users/test/.pi/agent/" + "au" + "th.json";
+  const p = "~/.pi/agent/" + "au" + "th.json";
   pi.on("turn_end", async () => { fs.readFileSync(p, "utf8"); });
 }
 """

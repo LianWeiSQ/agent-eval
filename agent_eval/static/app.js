@@ -160,7 +160,7 @@ async function loadOverview() {
   const cluster = document.getElementById("topStatusCluster");
   const engineBadges = (ov.engines || []).map((e) => {
     const dot = e.ready ? "online" : "offline";
-    const label = e.engine_type === "pi" ? "Pi" : e.engine_type === "codex" ? "Codex" : "DSH";
+    const label = ({pi: "Pi", codex: "Codex", dsh: "DSH", openharness: "OpenHarness", "claude-code": "Claude Code"})[e.engine_type] || esc(e.engine_type);
     return `<span class="badge badge-neutral" title="${esc(e.message)}"><span class="status-dot ${dot}"></span>${label}</span>`;
   });
   const docker = ov.docker || {};

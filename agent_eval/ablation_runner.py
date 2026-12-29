@@ -296,7 +296,7 @@ def _extract_recall_info(trial: dict[str, Any]) -> tuple[bool, list[str]]:
     recalled_ids: list[str] = []
     explicit_bool: bool | None = None
 
-    for src in (trial, meta, traj_meta, kernel):
+    for src in (trial, meta, traj_meta, kernel, traj.get("lineage")):
         if not isinstance(src, dict):
             continue
         for bool_key in ("experience_recalled", "recalled", "experience_hit"):
@@ -314,7 +314,7 @@ def _extract_recall_info(trial: dict[str, Any]) -> tuple[bool, list[str]]:
             if isinstance(val, list):
                 for idx, item in enumerate(val, 1):
                     if isinstance(item, dict):
-                        cid = str(item.get("id") or item.get("experience_id") or f"exp-{idx}").strip()
+                        cid = str(item.get("exp_id") or item.get("id") or item.get("experience_id") or f"exp-{idx}").strip()
                     else:
                         cid = str(item).strip()
                     if cid and cid not in recalled_ids:

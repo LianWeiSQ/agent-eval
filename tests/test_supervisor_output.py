@@ -61,7 +61,7 @@ class SupervisorOutputTest(unittest.TestCase):
         self.assertLess(len(json.dumps(review)), 5000)
 
     def test_oversized_normalized_input_is_rejected_before_provider_call(self) -> None:
-        with patch.dict(os.environ, {"TEST_SUPERVISOR_KEY": "mock-key"}), patch("agent_eval.adapters.urllib.request.urlopen") as provider:
+        with patch.dict(os.environ, {"TEST_SUPERVISOR_KEY": "mock-key"}), patch("agent_eval.legacy_adapters.urllib.request.urlopen") as provider:
             with self.assertRaises(AdapterFailure) as caught:
                 LlmSupervisorAdapter().run(snapshot={"config": {"api_key_env": "TEST_SUPERVISOR_KEY"}},
                     task={"supervision_input": {"attempt": {"final_output": "x" * 256001}}}, fixture={}, cancel_event=threading.Event())
@@ -108,7 +108,7 @@ class SupervisorOutputTest(unittest.TestCase):
         body = response(json.dumps(RESULT))
         config = {"base_url": "https://api.example.com/v1", "api_key_env": "TEST_SUPERVISOR_KEY", "thinking": "disabled", "budget": {"max_output_tokens": 4000}}
         with patch.dict(os.environ, {"TEST_SUPERVISOR_KEY": "mock-key"}), patch(
-            "agent_eval.adapters.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(body).encode())
+            "agent_eval.legacy_adapters.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(body).encode())
         ) as request:
             run = LlmSupervisorAdapter().run(snapshot={"config": config}, task={"supervision_input": {}}, fixture={}, cancel_event=threading.Event())
         payload = json.loads(request.call_args.args[0].data)
@@ -140,7 +140,7 @@ class SupervisorOutputTest(unittest.TestCase):
                 trial = before["trials"][0]
                 self.assertIsNotNone(trial["outcome"])
                 with patch.dict(os.environ, {"TEST_SUPERVISOR_KEY": "mock-key"}), patch(
-                    "agent_eval.adapters.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(response("", "length")).encode())
+                    "agent_eval.legacy_adapters.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(response("", "length")).encode())
                 ), self.assertRaises(EvalError) as caught:
                     service.supervise_trial(actor, trial["id"])
                 self.assertEqual(caught.exception.code, "supervisor_output_truncated")
@@ -150,7 +150,7 @@ class SupervisorOutputTest(unittest.TestCase):
                 audit = service.database.one("SELECT * FROM audit_events WHERE action='supervision.failed'")
                 self.assertEqual(audit["details"]["failure_type"], "output_truncated")
                 with patch.dict(os.environ, {"TEST_SUPERVISOR_KEY": "mock-key"}), patch(
-                    "agent_eval.adapters.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(response(json.dumps(RESULT))).encode())
+                    "agent_eval.legacy_adapters.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(response(json.dumps(RESULT))).encode())
                 ):
                     check = service.supervise_trial(actor, trial["id"])
                 self.assertEqual(check["status"], "pending_review")
