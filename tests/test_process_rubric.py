@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from agent_eval.api import ApiV2Handler, EvaluationHTTPServer
-from agent_eval.eval_engine import AgentEvalPlatform
+from offline_seed import seeded_platform
 from agent_eval.process_rubric import (
     DIMENSION_KEYS,
     evaluate_trajectory,
@@ -581,7 +581,7 @@ class ProcessRubricHttpApiTest(unittest.TestCase):
         )
         cls._env_patch.start()
         cls.temp = tempfile.TemporaryDirectory()
-        cls.platform = AgentEvalPlatform(Path(cls.temp.name), auto_seed=True)
+        cls.platform = seeded_platform(Path(cls.temp.name))
         handler = type(
             "TestProcessRubricApiHandler",
             (ApiV2Handler,),

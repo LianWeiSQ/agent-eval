@@ -190,6 +190,7 @@ def run_idempotent_seed_migration(
             "swebench_tasks": swe_res,
             "terminal_bench_2_tasks": tb2_res,
             "seed_runs_imported": 0,
+            "trials_imported": 0,
             "note": f"未检测到 {base_seed}，仅完成本地题库初始化",
         }
 
@@ -301,7 +302,10 @@ def run_idempotent_seed_migration(
             per_run_outcomes[folder_name][iid] = "resolved" if resolved else (failure_class or "empty_or_invalid_patch")
 
             trial_id = f"trial-{folder_name.replace('_', '-')}-{iid}"
-            rel_traj = f"trajectories/{run_id}/{trial_id}.json"
+            rel_traj = f"trajectories/{run_id}/{trial_id}.jsonl"
+            legacy = f"trajectories/{run_id}/{trial_id}.json"
+            if not (storage.data_dir / rel_traj).exists() and (storage.data_dir / legacy).is_file():
+                rel_traj = legacy
             traj_target = storage.data_dir / rel_traj
             events_path = inst_dir / "events.jsonl"
             if (force_reparse_trajectories or not traj_target.is_file()) and events_path.is_file():

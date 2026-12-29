@@ -2,11 +2,44 @@
 
 **Zero-leakage multi-engine × multi-model evaluation and holdout-gated runtime extension optimization for coding and CLI agents.**
 
-**中文导览**：Agent-Eval 2.0 是面向 Coding / CLI Agent 的多引擎（`Pi` / `OpenHarness` / `DSH` / `Codex`）× 多模型零泄漏沙盒评测、题目级过程诊断与自进化调优平台。在不修改底层模型权重的前提下，平台通过隔离沙盒实跑 `SWE-bench_Lite`（32 道黄金等价预检真题）与 `Terminal-Bench 2`（89 道官方终端任务），提供两套互补的外层优化与准入闭环：
+**中文导览**：Agent-Eval 2.0 是面向 Coding / CLI Agent 的多引擎（`Pi` / `OpenHarness` / `Claude Code` / `DSH` / `Codex`）× 多模型零泄漏沙盒评测、题目级过程诊断与自进化调优平台。在不修改底层模型权重的前提下，平台通过隔离沙盒实跑 `SWE-bench_Lite`（32 道黄金等价预检真题）与 `Terminal-Bench 2`（89 道官方终端任务），提供两套互补的外层优化与准入闭环：
 1. **Pi 原生 `.ts` 运行时插件进化闭环**：针对失败轨迹调优或合成 `extensions/*.ts`，经静态 AST 安全扫描、`Dev` 帕累托门禁与 `Hard-Holdout` 盲测门禁校验后，原子同步至本机 `~/.pi/agent/extensions/` 或导出 `Harness Profile Bundle (.zip)`；
 2. **OpenHarness × Agent-Eval × Langfuse 经验飞轮与五维消融闭环**：结合「结果硬断言 + 题目级四维过程 Rubric」双层评估器（`process_rubric.py`）、`G0 → G1 → G2` 递进对照、五维单因子消融与 `Hard-Holdout` 三重晋级门禁（`ablation_runner.py`），量化检验历史经验注入的净收益与零负迁移边界。
 
 ---
+
+## 如何验证跨局自进化
+
+两名智能体在六局里各通过三局。一个先输三局再连胜，另一个先连胜再连败。两者的平均 `pass@1` 都是 50%。每局都清空经验，就无法检验先前的反馈是否改变了下一局的决策。评估递归自我改进（RSI）时，需要固定模型、题序和预算，并保留得分与快照的先后关系。
+
+| 代际 | 跨局保留的状态 | 可以验证的问题 |
+| --- | --- | --- |
+| $H^1$ 一阶静态执行壳 | 每题从干净的工作区开始，仅在外部保留分数 | 第一次尝试能否解题 |
+| $H^2$ 二阶静态补丁 | 将一次复盘写成固定的提示、插件或经验包 | 补丁能否提高留出集成绩。反复筛选少量开发题可能强化同一误判，使策略逐步漂移 |
+| $H^n$ 跨 $1 \to N$ 局受控进化 | 每局接收父快照，按领域召回经验。候选可从同一父节点分叉，稀疏验证失败后撤回到最近的健康快照 | 能力能否累积、旧技能能否保留、错误经验能否撤销 |
+
+### 三份动态考卷
+
+下表每行的条件都要满足。学习卷取 $k=\max(1,\lfloor N/3\rfloor)$。两类保留率都用对应阶段的均分计算，分母下限为 $10^{-9}$。
+
+| 考卷 | 题序 | 晋级条件 |
+| --- | --- | --- |
+| `learning_slope` | 同一陌生语言，至少六局 | 得分对局号的最小二乘斜率 ≥ 0.05，末 k 局与首 k 局均分差 ≥ 0.25，末 k 局通过率 ≥ 80% |
+| `cross_domain_retention` | A 基线 → B 演进 → A 回测 | A 回测与基线均分比 ≥ 95%，均分差 ≥ −0.02，回测中召回 A 和 `global` 之外的经验数为 0 |
+| `poison_drift_rollback` | 健康基线 → 毒经验 → 延迟验证 → 恢复 | 检出漂移并沿父链回档，下一局加载毒快照的健康父节点，恢复与基线均分比 ≥ 95%，一局内恢复通过 |
+
+```bash
+python3 -m agent_eval stateful-exams --list
+python3 -m pytest -q tests/test_stateful_exams.py
+```
+
+安装后也可用 `agent-eval stateful-exams --list`。当前 CLI 负责列卷，[Python 运行器](agent_eval/stateful/) 通过 `EpisodeExecutor` 接收每局的本地校验结果。下方历史单局实验与跨局考卷分别计分。
+
+### Agent-Eval 与 OpenHarness 的边界
+
+五个引擎共用外部校验和沙盒。OpenHarness 默认使用原生 `open-evolve`，评测器不对命令另设审批正则。macOS 只开放 Git 索引与锁文件的写权限，允许恢复文件，同时保护提交记录、钩子和配置。
+
+OpenHarness 向上提供带用量和谱系的 `StandardTrajectory 2.0`。Agent-Eval 向下提供 `openharness.bundle.v2` 目录包或 ZIP，根目录包含 `policy.toml`、`experiences.jsonl`、`manifest.json`。`parent_sha256` 连接父子快照，`domain_scope` 限定经验适用范围。可用 `openharness doctor --workspace . --bundle generation.openharness --format json` 验证目录包，ZIP 先解压。详见[架构与回档协议](ARCHITECTURE.md)。
 
 ## Why Agent-Eval 2.0
 
@@ -15,7 +48,7 @@ Evaluating and tuning repository-level coding agents fails in practice for three
 2. **Dev-set overfitting during prompt/tool tuning**: Aggressive heuristics or synthesized tools often boost a small development split while silently degrading unseen repositories or breaking existing `PASS_TO_PASS` tests.
 3. **Unverified runtime extensions**: Auto-generated agent plugins can accidentally read local credential files, access environment secrets, or open outbound network sockets.
 
-Agent-Eval 2.0 separates **sandboxed execution**, **external out-of-process verification**, **task-level process rubric diagnostics**, and **three-gate holdout admission** across `Pi`, `OpenHarness`, `DeepSeek-Harness (DSH)`, and `Codex` CLI adapters under a unified `StandardTrajectory 2.0` schema.
+Agent-Eval 2.0 separates **sandboxed execution**, **external out-of-process verification**, **task-level process rubric diagnostics**, and **three-gate holdout admission** across `Pi`, `OpenHarness`, `Claude Code`, `DeepSeek-Harness (DSH)`, and `Codex` CLI adapters under a unified `StandardTrajectory 2.0` schema.
 
 ---
 
@@ -254,11 +287,14 @@ agent_eval/
   ablation_runner.py      G0/G1/G2 progressive controls, 5-factor RSI ablation & 3-gate referee
   api.py                  HTTP REST server and static asset handler
   benchmarks_ingestor.py  SWE-bench Lite, Terminal-Bench 2, and Custom Git importers
-  engine_adapters.py      Unified Pi, OpenHarness, Codex, and DeepSeek-Harness (DSH) adapters
+  adapters/               Shared sandbox and five black-box engine adapters
+  engine_adapters.py      Compatibility exports for the engine registry
   evolver.py              FailureAttributor, Level 1/2 evolver, and ExtensionValidator
   exporter.py             PiLocalSyncManager and HarnessProfileBundleExporter
   models_catalog.py       Credential-free model metadata scanner
-  openharness_driver.py   Trial-scoped OpenHarness HTTP/SSE sidecar client & telemetry mapper
+  openharness_driver.py   Compatibility exports for the OpenHarness sidecar driver
+  openharness_bundle.py   Snapshot export, verification, deployment and rollback
+  stateful/               Episode protocol, lineage, rollback and deterministic exam scoring
   process_rubric.py       Dual-layer Result Gate + 4-dimension Task-Level Process Rubric engine
   rubrics/                32-task SWE-bench Lite process rubric ruleset (swe_bench_rubrics.json)
   sandbox.py              git-archive worktree builder and macOS sandbox-exec runner

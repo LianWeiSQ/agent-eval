@@ -423,6 +423,7 @@ def build_sandbox_profile(
     allow_read_extra: list[Path] | None = None,
     allow_write_extra: list[Path] | None = None,
     extra_deny_paths: list[Path] | None = None,
+    allow_git_index_write: bool = False,
 ) -> str:
     """生成 macOS sandbox-exec 零泄露策略：显式封禁 .data、判分器源码、HF 缓存与其他工作区。"""
     deny_candidates = [
@@ -431,9 +432,12 @@ def build_sandbox_profile(
         Path.home() / ".cache" / "huggingface",
         *(extra_deny_paths or []),
     ]
+    def escape(path: Path) -> str:
+        return os.path.realpath(path).replace("\\", "\\\\").replace('"', '\\"')
+
     real_denies: list[str] = []
     for p in deny_candidates:
-        rp = os.path.realpath(str(p))
+        rp = escape(p)
         if rp not in real_denies:
             real_denies.append(rp)
 
@@ -444,11 +448,17 @@ def build_sandbox_profile(
         lines.append(f"(deny file-write* {subpaths})")
 
     for p in [workdir, *(allow_read_extra or [])]:
-        rp = os.path.realpath(str(p))
+        rp = escape(p)
         lines.append(f'(allow file-read* (subpath "{rp}"))')
+    if allow_git_index_write:
+        lines.extend(['(deny file-write*)', '(allow file-write* (literal "/dev/null"))'])
     for p in [workdir, *(allow_write_extra or [])]:
-        rp = os.path.realpath(str(p))
+        rp = escape(p)
         lines.append(f'(allow file-write* (subpath "{rp}"))')
+    git = f"{escape(workdir)}/.git"
+    lines.append(f'(deny file-write* (subpath "{git}"))')
+    if allow_git_index_write:
+        lines.append(f'(allow file-write* (literal "{git}/index") (literal "{git}/index.lock"))')
     return "\n".join(lines) + "\n"
 
 
@@ -462,6 +472,7 @@ def run_sandboxed_command(
     allow_read_extra: list[Path] | None = None,
     allow_write_extra: list[Path] | None = None,
     extra_deny_paths: list[Path] | None = None,
+    allow_git_index_write: bool = False,
     use_sandbox_exec: bool = True,
 ) -> dict[str, Any]:
     """在 macOS sandbox-exec 沙盒与干净环境变量中执行命令，支持超时与中途取消。"""
@@ -473,6 +484,7 @@ def run_sandboxed_command(
             allow_read_extra=allow_read_extra,
             allow_write_extra=allow_write_extra,
             extra_deny_paths=extra_deny_paths,
+            allow_git_index_write=allow_git_index_write,
         )
         fd, profile_path = tempfile.mkstemp(prefix="ae2-sb-", suffix=".sb")
         os.close(fd)

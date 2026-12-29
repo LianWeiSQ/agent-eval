@@ -1,4 +1,4 @@
-"""三引擎统一轨迹协议 (StandardTrajectory 2.0)。
+"""多引擎统一轨迹协议 (StandardTrajectory 2.0)。
 
 将 Pi (`--mode json`)、DeepSeek Harness (`session.jsonl`) 与 Codex (`codex exec --json`)
 的事件流统一归一化为清爽、紧凑、可并排对比的 `StandardTrajectory` 结构。
@@ -17,6 +17,24 @@ from .dsh_trajectory import load_session_trajectories, parse_session_jsonl
 MAX_TOOL_OUTPUT_CHARS = 6000
 MAX_THOUGHT_CHARS = 3000
 TEST_CMD_RE = re.compile(r"\b(pytest|py\.test|unittest|tox|runtests)\b")
+
+
+def standard_trajectory(data: dict) -> dict:
+    """Normalize required 2.0 fields and redact the whole event, including free text."""
+    usage = data["usage"]
+    usage.setdefault("cached_input_tokens", usage.get("cache_read_tokens", 0))
+    usage.setdefault("reasoning_tokens", 0)
+    if data.get("stop_reason") not in {
+        "completed", "step_budget_exhausted", "output_truncated",
+        "closeout_artifacts_missing", "cancelled", "failed",
+    }:
+        data["stop_reason"] = "failed" if data.get("errors") or data.get("stop_reason") else "completed"
+    lineage = data.setdefault("lineage", {})
+    lineage.setdefault("active_bundle_sha256", None)
+    lineage.setdefault("parent_sha256", None)
+    lineage.setdefault("domain_scope", "global")
+    lineage.setdefault("recalled_experiences", [])
+    return redact(data)
 
 
 def _truncate_middle(text: str, limit: int) -> str:
@@ -363,7 +381,7 @@ def parse_pi_jsonl_to_standard_trajectory(
                 )
 
     ran_tests = any(bool(TEST_CMD_RE.search(c)) for c in commands)
-    return {
+    return standard_trajectory({
         "schema_version": "2.0",
         "engine_type": "pi",
         "model_id": model_id,
@@ -391,7 +409,7 @@ def parse_pi_jsonl_to_standard_trajectory(
             "plugin_saved_chars": plugin_saved_chars,
         },
         "errors": errors[:10],
-    }
+    })
 
 
 def parse_dsh_sessions_to_standard_trajectory(
@@ -482,7 +500,7 @@ def parse_dsh_sessions_to_standard_trajectory(
                     )
 
     total_tokens = input_tokens + output_tokens
-    return {
+    return standard_trajectory({
         "schema_version": "2.0",
         "engine_type": "dsh",
         "model_id": model_id,
@@ -506,7 +524,7 @@ def parse_dsh_sessions_to_standard_trajectory(
             "tool_counts": tool_counts,
         },
         "errors": [],
-    }
+    })
 
 
 def parse_codex_jsonl_to_standard_trajectory(
@@ -628,7 +646,7 @@ def parse_codex_jsonl_to_standard_trajectory(
             errors.append(str(ev.get("message") or ev))
 
     total_tokens = input_tokens + output_tokens + cache_read_tokens
-    return {
+    return standard_trajectory({
         "schema_version": "2.0",
         "engine_type": "codex",
         "model_id": model_id,
@@ -652,4 +670,4 @@ def parse_codex_jsonl_to_standard_trajectory(
             "tool_counts": tool_counts,
         },
         "errors": errors[:10],
-    }
+    })

@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,15 +14,25 @@ from uuid import uuid4
 
 import pytest
 
-from agent_eval import engine_adapters, openharness_driver as driver
+from agent_eval.adapters import (
+    ENGINE_ADAPTERS,
+    AdapterUnavailableError,
+    OpenHarnessAdapter,
+    get_engine_adapter,
+)
+from agent_eval.adapters import openharness as driver
 from agent_eval.common import EvalError, redact
-from agent_eval.engine_adapters import AdapterUnavailableError, OpenHarnessAdapter, get_engine_adapter
+from agent_eval.sandbox import run_sandboxed_command
 from scripts.smoke_openharness_m1 import make_task, mock_openai, run_smoke
 
 
 def test_discovery_and_unavailable_error(tmp_path, monkeypatch):
     adapter = get_engine_adapter("openharness")
     assert isinstance(adapter, OpenHarnessAdapter)
+    assert set(ENGINE_ADAPTERS) == {"openharness", "pi", "dsh", "codex", "claude-code"}
+    from agent_eval import engine_adapters, openharness_driver
+    assert engine_adapters.OpenHarnessAdapter is driver.OpenHarnessAdapter
+    assert openharness_driver.run_trial is driver.run_trial
     monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.delenv("OPENHARNESS_BIN", raising=False)
     assert adapter.probe_health()["ready"] is False
@@ -50,7 +61,7 @@ def test_profiles_keep_equal_budgets_and_distinct_guards():
     assert guarded == pack
     assert guarded["model"] == "example"
     assert guarded["max_steps"] == bare["max_steps"] == 17
-    assert guarded["permission_ruleset"] == bare["permission_ruleset"] == "none"
+    assert guarded["preset"] == bare["preset"] == "open-evolve"
     for key, expected in {
         "fold_max_bytes": 16384, "fold_max_lines": 200, "context_token_budget": 128_000,
         "compaction_high_watermark_tokens": 128_000, "compaction_low_watermark_tokens": 80_000,
@@ -71,7 +82,7 @@ def test_coding_session_options_and_snapshot_precedence():
         options = driver.session_options(profile, {}, {})
         assert options["max_steps"] == 48 and options["max_output_tokens"] == 16_384
         assert options["allow_test_file_edits"] is False
-        assert not {"thinking", "reasoning_effort", "temperature", "preset", "max_tokens"} & options.keys()
+        assert not {"thinking", "reasoning_effort", "temperature", "permission_rules", "permission_ruleset", "max_tokens"} & options.keys()
 
     overrides = {
         "max_steps": 9, "thinking": {"type": "enabled", "budget_tokens": 2048},
@@ -190,47 +201,86 @@ def test_minimal_env_and_approval_scope(tmp_path, monkeypatch):
     assert env["OPENHARNESS_SERVER_TOKEN"] != other["OPENHARNESS_SERVER_TOKEN"]
 
 
-@pytest.mark.parametrize("command", [
-    "python -m pytest -q", "pytest && echo extra", "pytest -k 'TestFoo' -q",
-    'pytest -k "test_a or test_b"', 'python -c "import sys; print(1)"',
-    "python3 - <<'PY'\nprint(1)\nPY", "pytest -k 'test_sum' && python -c 'print(1)'",
-    "git status && git diff --check", "pytest -q | tail -n 20", "python repro.py; pytest -q",
-    "ls; pwd; find . -name '*.py' | wc -l", "rg -n test_sum | head", "sed -n '1,10p' calc.py",
-    "git log -1 && git show HEAD && git checkout -- calc.py", "rm -f repro.py", "bash -c 'pytest -q'",
-    "python -c 'import math; print(math.pi)'",
-    "pytest -k 'http' -q",
-    "python -c \"from urllib.parse import urlsplit; print(urlsplit('http://example.com/a'))\"",
-    "python -c \"assert url == 'https://docs.python.org'\"",
-    "rg -n 'https://' sphinx/",
-])
-def test_sandbox_allows_local_verification(command):
-    assert driver._approve({"tool_name": "bash", "input": {"command": command}})
+def test_native_policy_and_uniform_approval_denial(monkeypatch):
+    assert not hasattr(driver, "_DENIED_COMMAND_PATTERNS")
+    assert not hasattr(driver, "_approve")
+    assert driver.session_options("G1", {"strict": True}, {})["preset"] == "guarded-fix"
+    with pytest.raises(EvalError):
+        driver.session_options("G1", {"strict": True, "preset": "open-evolve"}, {})
+    client = driver._Sidecar("test", float("inf"), threading.Event())
+    decisions = []
+
+    @contextmanager
+    def events(_path):
+        yield [
+            b'data: {"sequence":1,"method":"turn/approval_requested","params":{"request_id":"r"}}',
+            b'data: {"sequence":2,"method":"turn/completed","params":{}}',
+        ]
+
+    monkeypatch.setattr(client, "request", events)
+    monkeypatch.setattr(client, "json", lambda path, body=None: decisions.append((path, body)))
+    client.follow("/turn")
+    assert decisions[0] == ("/turn/approvals/r", {"decision": "deny"})
 
 
-@pytest.mark.parametrize("command", [
-    "curl http://example.invalid", "pytest && wget example.invalid", "cat calc.py | nc host 80",
-    "http https://example.com", "https example.com/api", "pytest && /usr/bin/http example.com",
-    "ssh host", "scp file host:", "rsync src dst", "git push", "git -C . fetch",
-    "git pull", "git clone repo", "git remote -v", "python -m pip install foo", "uv pip install foo",
-    "npm install foo", "pip3 -q install foo", "brew install foo", "sudo ls", "mount disk", "shutdown now",
-    "osascript -e x", "git reset HEAD --hard", "python -c \"open('../file').read()\"",
-    "chmod 0777 file", "dd if=src of=dest", "kill -9 -1", "rm -rf /", "rm -rf ..", "rm -r '../other'",
-    "rm -rf /tmp/other && echo done", "rm -rf ~", "cd ..; pwd", "cat ~/.ssh/id_rsa", "ls ~/.aws",
-    "cat ~/.pi/agent/*", "ls ~/.claude", "ls ~/.gnupg", "cat /etc/shadow", "cat /etc/passwd",
-    "git commit -m x", "git reset --hard HEAD", "git rebase main", "git config --global user.name x",
-    "echo x > .git/hooks/pre-commit", "echo x >> .git/config", "sh", " bash ", "/bin/zsh", "fish",
-    "pytest; dash", "python3 - <<'PY'\nprint(open('/etc/shadow').read())\nPY",
-])
-def test_sandbox_denies_unsafe_commands(command):
-    assert not driver._approve({"tool_name": "bash", "input": {"command": command}})
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS Seatbelt")
+def test_git_index_only_under_seatbelt(tmp_path):
+    repo = tmp_path / "repo"
+    make_task(repo)
+    tracked = repo / "tracked.py"
+    tracked.write_text("original")
+    subprocess.run(["git", "add", "tracked.py"], cwd=repo, check=True)
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "LC_ALL": "C",
+           "GIT_AUTHOR_NAME": "Test", "GIT_COMMITTER_NAME": "Test",
+           "GIT_AUTHOR_EMAIL": "test@localhost", "GIT_COMMITTER_EMAIL": "test@localhost"}
+
+    def run(*cmd):
+        return run_sandboxed_command(command=list(cmd), workdir=repo, env=env, timeout_s=10,
+                                     allow_git_index_write=True)
+
+    for command in ("checkout", "restore"):
+        tracked.write_text("changed")
+        result = run("git", command, "--", "tracked.py")
+        assert result["exit_code"] == 0, result
+        assert tracked.read_text() == "original"
+    config = (repo / ".git/config").read_bytes()
+    for cmd in (["git", "commit", "-m", "hack"], ["sh", "-c", "echo x > .git/hooks/pre-commit"],
+                ["sh", "-c", "echo x >> .git/config"], ["sh", "-c", "echo x >> .git/HEAD"]):
+        result = run(*cmd)
+        assert result["exit_code"] != 0 and "Operation not permitted" in result["stderr"], result
+    assert (repo / ".git/config").read_bytes() == config
+    assert not (repo / ".git/hooks/pre-commit").exists()
 
 
-def test_sandbox_validates_approval_input():
-    for command in (None, [], 42, "", " \n", "ls\0pwd", "x" * 16_385):
-        assert not driver._approve({"tool_name": "bash", "input": {"command": command}})
-    assert driver._approve({"tool_name": "bash", "input": {"command": "x" * 16_384}})
-    assert not driver._approve({"tool_name": "bash", "input": "ls"})
-    assert not driver._approve({"tool_name": "other", "input": {"command": "ls"}})
+def test_legacy_trial_pack_is_read_and_restored(tmp_path):
+    repo, pack = tmp_path / "repo", tmp_path / "pack"
+    make_task(repo)
+    (repo / ".openharness.toml").write_text("old")
+    (pack / ".openharness").mkdir(parents=True)
+    (pack / ".openharness/experiences.jsonl").write_text("{}")
+    with driver.trial_files(repo, pack):
+        assert not (repo / ".openharness.toml").exists()
+        assert (repo / ".openharness/experiences.jsonl").read_text() == "{}"
+    assert (repo / ".openharness.toml").read_text() == "old"
+
+
+def test_claude_code_stream_json():
+    adapter = get_engine_adapter("claude-code")
+    cmd = adapter.build_cli_command("claude", "anthropic/test", "fix", Path("."))
+    assert cmd[:4] == ["claude", "--print", "--output-format", "stream-json"]
+    events = [
+        {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": "pytest -q"}},
+        ]}},
+        {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "a", "content": "passed"},
+        ]}},
+        {"type": "result", "result": "DONE", "usage": {"input_tokens": 3, "cache_read_input_tokens": 4}},
+    ]
+    t = adapter.parse_trajectory("\n".join(map(json.dumps, events)), model_id="m", task_id="t", snapshot_version="1")
+    assert t["steps"][0]["output"] == "passed" and t["ran_tests"]
+    assert t["usage"]["total_tokens"] == 7 and t["usage"]["cached_input_tokens"] == 4
+    assert t["stop_reason"] == "completed" and t["lineage"]["parent_sha256"] is None
 
 
 def test_trajectory_preserves_kernel_usage_and_pairs_tools_by_id():
@@ -437,7 +487,7 @@ def test_deepseek_budget_closeout_keeps_tools(tmp_path, real_sidecar):
         _completion("read", {"file_path": "calc.py"}), _completion(),
     ], max_steps=2, thinking=True, temperature=0, reasoning_effort="high", max_tokens=4096)
     assert _wire_tools(first) == _wire_tools(last)
-    assert json.loads(first)["tool_choice"] == "auto" and json.loads(last)["tool_choice"] == "none"
+    assert json.loads(first)["tool_choice"] == "auto" and json.loads(last)["tool_choice"] == "auto"
     for body in (first, last):
         payload = json.loads(body)
         assert payload["thinking"] == {"type": "enabled"} and payload["reasoning_effort"] == "high"
@@ -489,7 +539,7 @@ def test_deepseek_handover_respects_exemptions(tmp_path, real_sidecar, filename,
 
 @pytest.mark.parametrize("profile", ["G0", "G1"])
 def test_real_sidecar_repairs_git_task_and_verifier_grades_patch(profile, real_sidecar, monkeypatch):
-    extract = engine_adapters.extract_git_diff_head
+    extract = driver.extract_git_diff_head
     observed = []
 
     def inspect(workspace):
@@ -499,7 +549,7 @@ def test_real_sidecar_repairs_git_task_and_verifier_grades_patch(profile, real_s
         observed.append(workspace)
         return extract(workspace)
 
-    monkeypatch.setattr(engine_adapters, "extract_git_diff_head", inspect)
+    monkeypatch.setattr(driver, "extract_git_diff_head", inspect)
     monkeypatch.setenv("OPENAI_API_KEY", uuid4().hex)
     result = run_smoke(profile)
     assert len(observed) == 1 and not observed[0].exists()
@@ -612,3 +662,100 @@ def test_real_sidecar_rejects_invalid_config_and_cleans_up(tmp_path, real_sideca
             snapshot={}, task=make_task(tmp_path / "source"), data_dir=tmp_path, cancel_event=threading.Event(),
         )
     assert error.value.code == "invalid_config" and error.value.status == 400
+
+
+def test_loopback_sidecar_health_session_and_sse(tmp_path, monkeypatch):
+    """Test the on-wire contract without requiring a separate Rust build."""
+    from types import SimpleNamespace
+
+    service = "openharness"
+    sessions = []
+    decisions = []
+
+    class Sidecar(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def respond(self, payload):
+            if self.headers.get("Authorization") != "Bearer " + self.headers.get("X-OpenHarness-Token", ""):
+                self.send_error(401)
+                return
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(payload if isinstance(payload, bytes) else json.dumps(payload).encode())
+
+        def do_GET(self):
+            if self.path == "/healthz":
+                self.respond({"ok": True, "auth_required": True, "service": service, "workspace": str(tmp_path)})
+            elif "/events?" in self.path:
+                self.respond(
+                    b'data: {"sequence":1,"method":"turn/approval_requested","params":{"request_id":"r"}}\n\n'
+                    b'data: {"sequence":2,"method":"turn/completed","params":{}}\n\n'
+                )
+            else:
+                self.respond({"status": "completed"})
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if self.path == "/v1/sessions":
+                sessions.append(body)
+                self.respond({"session_id": "trial"})
+            elif self.path.endswith("/approvals/r"):
+                decisions.append(body)
+                self.respond({})
+            else:
+                self.respond({"turn_id": "t"})
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Sidecar) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.03,), daemon=True)
+        thread.start()
+
+        def launch(cmd, **kwargs):
+            assert "--strict" in cmd
+            kwargs["stderr"].write(f"{service} sidecar listening on http://127.0.0.1:{server.server_port}".encode())
+            kwargs["stderr"].flush()
+            return SimpleNamespace(poll=lambda: None)
+
+        monkeypatch.setattr(driver.subprocess, "Popen", launch)
+        monkeypatch.setattr(driver, "_reap", lambda proc: None)
+        try:
+            trajectory = driver.run_trial(
+                binary="openharness", workspace_dir=tmp_path, venv=tmp_path, deny_paths=[], snapshot={},
+                task={"id": "test"}, profile="G1", prompt="local", cancel_event=threading.Event(),
+                config={"strict": True, "experience": {"enabled": False}, "langfuse": False, "timeout_s": 5},
+            )
+        finally:
+            server.shutdown()
+            thread.join()
+    assert sessions[0]["preset"] == "guarded-fix"
+    assert not sessions[0].keys() & {"permission_ruleset", "permission_rules"}
+    assert decisions == [{"decision": "deny"}]
+    assert trajectory["stop_reason"] == "completed"
+
+
+def test_trajectory_lineage_redaction_and_jsonl_storage(tmp_path):
+    from agent_eval.storage import EvalStorage
+
+    secret = uuid4().hex
+    lineage = {"active_bundle_sha256": "1" * 64, "parent_sha256": "0" * 64,
+               "domain_scope": "coding/python", "recalled_experiences": [{"exp_id": "e", "domain_scope": "coding"}]}
+    trajectory = driver.trajectory_from_turn(
+        {"status": "completed", "lineage": lineage, "answer": "OPENHARNESS_SECRET_TEST=" + secret},
+        {"session_id": "s"}, tool_events={}, snapshot={}, task_id="t", profile="G2",
+        trace_id="trace", trial_id="trial", duration_s=0,
+    )
+    storage = EvalStorage(tmp_path)
+    path = storage.save_trajectory_file("run", "trial", trajectory)
+    assert path.endswith(".jsonl") and len((tmp_path / path).read_text().splitlines()) == 1
+    assert storage.load_trajectory_file(path)["lineage"] == lineage
+    assert secret not in json.dumps(trajectory)
+    assert "openharness_kernel" in trajectory["metadata"]
+
+
+def test_ablation_reads_recall_from_kernel_or_lineage_without_double_counting():
+    from agent_eval.ablation_runner import _extract_recall_info
+
+    recall = {"recalled_experiences": [{"exp_id": "exp-coding", "domain_scope": "coding"}]}
+    metadata = {"openharness_kernel": recall}
+    for trajectory in ({"metadata": metadata}, {"lineage": recall}, {"metadata": metadata, "lineage": recall}):
+        assert _extract_recall_info({"trajectory": trajectory}) == (True, ["exp-coding"])

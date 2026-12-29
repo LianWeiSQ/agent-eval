@@ -89,7 +89,11 @@ def parse_json(text: str, *, label: str = "JSON") -> Any:
 
 
 _BEARER_RE = re.compile(r"(?i)bearer\s+[a-z0-9._~+/=-]+")
-_SK_KEY_RE = re.compile(r"\b(sk-[a-zA-Z0-9_-]{16,})\b")
+_SK_KEY_RE = re.compile(r"\b((?:sk-|pk-lf-|ghp_)[a-zA-Z0-9_-]{10,}|AKIA[A-Z0-9]{16})\b")
+_ENV_SECRET_RE = re.compile(
+    r"(?i)\bOPENHARNESS_(?:SECRET_\w+|SERVER_TOKEN|API_KEY|LANGFUSE_(?:SECRET|PUBLIC)_KEY)"
+    r"\s*=\s*[^\s]+"
+)
 
 
 def redact(value: Any) -> Any:
@@ -104,12 +108,16 @@ def redact(value: Any) -> Any:
     if isinstance(value, str):
         cleaned = _BEARER_RE.sub("Bearer [REDACTED]", value)
         cleaned = _SK_KEY_RE.sub("[REDACTED_KEY]", cleaned)
-        return cleaned
+        return _ENV_SECRET_RE.sub("[REDACTED]", cleaned)
     return value
 
 
 def _secret_key(key: str) -> bool:
     normalised = key.lower().replace("-", "_")
+    if normalised.startswith("openharness_secret_") or normalised.endswith(
+        ("langfuse_public_key", "langfuse_secret_key", "openharness_token")
+    ):
+        return True
     if normalised.endswith("_env") or normalised.endswith("_ref"):
         return False
     if normalised in {

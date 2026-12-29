@@ -54,11 +54,13 @@ class ExperienceRecord:
     created_at_ms: int
     status: str
     ablation_metrics: dict[str, float]
+    domain_scope: str = "global"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
+DOMAIN_SCOPE = re.compile(r"[a-z0-9][a-z0-9/_-]{0,63}")
 _SECRET = re.compile(
     r"(?<![a-z0-9])(?:sk-|pk-lf-|gh[pousr]_|github_pat_|AKIA|ASIA[A-Z0-9]{16})"
     r"|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|Bearer\s+\S+"
@@ -105,13 +107,15 @@ class ExperienceSanitizer:
     @staticmethod
     def validate_and_clean(record: ExperienceRecord | dict) -> ExperienceRecord:
         data = record.to_dict() if isinstance(record, ExperienceRecord) else dict(record)
+        data.setdefault("domain_scope", data.get("domain") or "global")
         reason = SanitizerRejectionReason
         assert_no_secrets(data)
         try:
             card = ExperienceRecord(**data)
         except TypeError as exc:
             raise SanitizerRejection(reason.INVALID) from exc
-        if (card.status != "active" or not isinstance(card.source_trace_ids, list) or not card.source_trace_ids
+        if (not isinstance(card.domain_scope, str) or not DOMAIN_SCOPE.fullmatch(card.domain_scope)
+                or card.status != "active" or not isinstance(card.source_trace_ids, list) or not card.source_trace_ids
                 or not isinstance(card.trigger_keywords, list) or not card.trigger_keywords
                 or type(card.version) is not int or not 1 <= card.version <= 0xFFFFFFFF
                 or type(card.created_at_ms) is not int or card.created_at_ms < 0
@@ -328,7 +332,7 @@ class ExperienceMiner:
         identity = json.dumps([tag, traces, fields], sort_keys=True, ensure_ascii=False)
         record = ExperienceRecord(
             exp_id="exp-" + hashlib.sha256(identity.encode()).hexdigest()[:16],
-            version=1, domain="coding", source_trace_ids=traces,
+            version=1, domain="coding", domain_scope="coding", source_trace_ids=traces,
             langfuse_url_hint=f"{self.langfuse_host}/trace/{traces[0]}", tool_error_fingerprint=tag,
             created_at_ms=timestamp, status="active", ablation_metrics=metrics, **fields,
         )

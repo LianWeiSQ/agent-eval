@@ -18,8 +18,11 @@ DEFAULT_DATA_DIR = Path(os.environ.get("AGENT_EVAL_DATA_DIR", PROJECT_ROOT / ".d
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Agent-Eval 2.0: Coding / CLI Agent 评测准入与 Pi 自循环调优平台")
+    parser = argparse.ArgumentParser(prog="agent-eval", description="Agent-Eval 2.0: Coding / CLI Agent 评测准入与 Pi 自循环调优平台")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    exams = subparsers.add_parser("stateful-exams", help="列出有状态跨局考卷与晋级条件（离线）")
+    exams.add_argument("--list", action="store_true", required=True, help="显示考卷、指标定义与阈值")
 
     serve_p = subparsers.add_parser("serve", help="启动 Agent-Eval 2.0 Web 控制台与 REST API")
     serve_p.add_argument("--host", default="127.0.0.1")
@@ -46,6 +49,8 @@ def _parser() -> argparse.ArgumentParser:
     eval_run_p.add_argument("--split", default="dev")
     eval_run_p.add_argument("--engine", default="pi", choices=tuple(ENGINE_ADAPTERS))
     eval_run_p.add_argument("--base-snapshot-id")
+    eval_run_p.add_argument("--preset")
+    eval_run_p.add_argument("--strict", action="store_true", default=None)
     eval_run_p.add_argument("--profile", choices=("G0", "G1", "G2", "bare_loop", "hard_guard", "experience_pack"))
     eval_run_p.add_argument("--experience-pack-path")
     eval_run_p.add_argument("--min-similarity-threshold", type=float)
@@ -85,6 +90,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "stateful-exams":
+        from .stateful import EXAMS
+        print(json.dumps(EXAMS, ensure_ascii=False, indent=2))
+        return 0
     if args.command == "init":
         platform = AgentEvalPlatform(args.data_dir, auto_seed=False)
         print(json.dumps(platform.bootstrap(), ensure_ascii=False, indent=2))
@@ -93,7 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     platform = AgentEvalPlatform(args.data_dir, auto_seed=True)
     if args.command == "eval-run":
         config = {
-            key: getattr(args, key) for key in ("profile", "experience_pack_path", *EXPERIENCE_DEFAULTS)
+            key: getattr(args, key) for key in ("profile", "preset", "strict", "experience_pack_path", *EXPERIENCE_DEFAULTS)
             if getattr(args, key) is not None
         }
         try:
@@ -108,7 +117,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return int(result["status"] != "completed" or any(t["status"] != "completed" for t in result["trials"]))
         finally:
             platform.close()
-    if args.command == "snapshot-create" and args.engine == "openharness":
+    if args.command == "snapshot-create" and args.engine in ("openharness", "claude-code"):
         try:
             snapshot = platform.create_or_reuse_snapshot({
                 "name": args.name, "version": args.version, "engine_type": args.engine,

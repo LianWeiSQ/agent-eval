@@ -4,17 +4,24 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import subprocess
-import tomllib
+import threading
+import time
 import zipfile
 from pathlib import Path
 from unittest.mock import Mock
+
+try:
+    import tomllib
+except ImportError:  # Python 3.10
+    import tomli as tomllib
 
 import pytest
 
 from agent_eval import cli, engine_adapters
 from agent_eval import openharness_bundle as bundle
-from agent_eval import openharness_driver as driver
+from agent_eval.adapters import openharness as driver
 from agent_eval.eval_engine import AgentEvalPlatform
 from agent_eval.experience_miner import (
     ExperienceMiner,
@@ -136,35 +143,45 @@ def test_sanitizer_blocks_specific_project_names_and_requires_provenance(card):
     assert cleaned.langfuse_url_hint == "http://127.0.0.1:3000/trace/trace-a"
 
 
-def export(path, card, **kwargs):
+def export(path, *cards, **kwargs):
     args = {
         "version": "rsi-1", "dev_scorecard": {"passed": True, "pass_at_1": 0.75},
         "hard_holdout_scorecard": {"passed": True, "p2p_failed_tests": 0},
     }
-    return bundle.export_openharness_bundle(path, [card], **{**args, **kwargs})
+    return bundle.export_openharness_bundle(path, cards, **{**args, **kwargs})
 
 
-@pytest.mark.parametrize("name", ["v1", "v1.zip"])
+@pytest.mark.parametrize("name", ["generation.openharness", "generation.zip"])
 def test_export_manifest_checks_every_member_and_rejects_tampering(tmp_path, card, name):
     path = export(tmp_path / name, card)
     manifest = bundle.verify_openharness_bundle(path)
-    assert manifest["source_trace_ids"] == card.source_trace_ids
-    assert manifest["scorecards"]["dev"]["pass_at_1"] == 0.75
-    assert manifest["zero_secret_scan"]["hits"] == 0
+    assert manifest["schema_version"] == bundle.BUNDLE_SCHEMA_VERSION == "openharness.bundle.v2"
+    assert set(manifest) == {
+        "schema_version", "bundle_id", "version", "domain", "domain_scope", "parent_sha256",
+        "preset", "issuer", "created_at_ms", "gate_summary", "files", "bundle_sha256",
+    }
+    gate = manifest["gate_summary"]
+    assert gate["langfuse_host"] == "http://127.0.0.1:3000"
+    assert gate["source_trace_ids"] == card.source_trace_ids
+    assert gate["scorecards"]["dev"]["pass_at_1"] == 0.75
+    assert gate["experience_count"] == 1 and gate["zero_secret_scan"]["hits"] == 0
     if path.is_dir():
         files = {p.relative_to(path).as_posix(): p.read_bytes() for p in path.rglob("*") if p.is_file()}
     else:
         with zipfile.ZipFile(path) as archive:
             files = {key: archive.read(key) for key in archive.namelist()}
-    assert set(files) == {".openharness.toml", ".openharness/experiences.jsonl", "manifest.json"}
-    assert json.loads(files[bundle.BANK]) == card.to_dict()
-    config = tomllib.loads(files[bundle.CONFIG].decode())
-    assert config["experience"] == {"enabled": True, **bundle.EXPERIENCE_DEFAULTS}
-    assert config["telemetry"]["enabled"]
-    for key in (bundle.CONFIG, bundle.BANK):
-        assert manifest["files"][key]["sha256"] == hashlib.sha256(files[key]).hexdigest()
+    assert set(files) == {"policy.toml", "experiences.jsonl", "manifest.json"}
+    assert json.loads(files["manifest.json"]) == manifest
+    assert json.loads(files["experiences.jsonl"]) == card.to_dict()
+    config = tomllib.loads(files["policy.toml"].decode())
+    assert set(config) == {"preset", "experience"} and config["preset"] == manifest["preset"]
+    assert config["experience"] == {"enabled": True, "active_domain_scope": "coding", **bundle.EXPERIENCE_DEFAULTS}
+    assert manifest["files"] == [
+        {"path": key, "role": role, "bytes": len(files[key]), "sha256": hashlib.sha256(files[key]).hexdigest()}
+        for key, role in (("policy.toml", "policy"), ("experiences.jsonl", "experiences"))
+    ]
     if path.is_dir():
-        (path / bundle.BANK).write_bytes(b"tampered\n")
+        (path / "experiences.jsonl").write_bytes(b"tampered\n")
         with pytest.raises(ValueError, match="SHA-256"):
             bundle.verify_openharness_bundle(path)
     else:
@@ -234,10 +251,11 @@ def test_corrupt_backup_and_linked_deployment_are_rejected(tmp_path, card):
     root.mkdir()
     (root / bundle.CONFIG).write_bytes(b"original")
     backup = bundle.deploy_openharness_bundle(path, root)
+    deployed = (root / bundle.CONFIG).read_bytes()
     (backup / bundle.CONFIG).write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="Corrupt"):
         bundle.rollback_openharness_bundle(root, backup)
-    assert (root / bundle.CONFIG).read_bytes() == (path / bundle.CONFIG).read_bytes()
+    assert (root / bundle.CONFIG).read_bytes() == deployed
     other = tmp_path / "other"
     other.mkdir()
     (other / ".openharness").symlink_to(root / ".openharness", target_is_directory=True)
@@ -309,11 +327,11 @@ def test_native_zip_recall_toml_turn_and_verifier(tmp_path, card, monkeypatch):
     except driver.AdapterUnavailableError:
         pytest.skip("Set OPENHARNESS_BIN to a native experience-enabled binary")
     if "--exp-top-k" not in subprocess.check_output([binary, "serve", "--help"], text=True):
-        pytest.skip("OpenHarness predates the experience bank")
+        pytest.skip("The binary predates the experience bank")
     pack = export(tmp_path / "experience.zip", card)
     observed = {}
     request = driver._Sidecar.json
-    extract = engine_adapters.extract_git_diff_head
+    extract = driver.extract_git_diff_head
 
     def capture(self, path, body=None, **kwargs):
         data = request(self, path, body, **kwargs)
@@ -330,7 +348,7 @@ def test_native_zip_recall_toml_turn_and_verifier(tmp_path, card, monkeypatch):
         return extract(workdir)
 
     monkeypatch.setattr(driver._Sidecar, "json", capture)
-    monkeypatch.setattr(engine_adapters, "extract_git_diff_head", inspect)
+    monkeypatch.setattr(driver, "extract_git_diff_head", inspect)
     platform = AgentEvalPlatform(tmp_path / "data", auto_seed=False)
     try:
         platform.import_custom_git_bug(make_task(tmp_path / "original"))
@@ -345,7 +363,7 @@ def test_native_zip_recall_toml_turn_and_verifier(tmp_path, card, monkeypatch):
         assert detail["resolved"], detail["meta"]["errors"]
         assert detail["f2p_pass"] == detail["p2p_pass"] == 1
         assert ".openharness" not in observed["status"] and ".openharness" not in detail["model_patch"]
-        assert observed["turn"] == observed["startup"] == {"enabled": True, **OVERRIDES}
+        assert observed["turn"] == observed["startup"] == {"enabled": True, "active_domain_scope": "coding", **OVERRIDES}
         metadata = detail["trajectory"]["metadata"]
         assert metadata["trace_id"] == metadata["trial_id"] == detail["id"]
         assert metadata["openharness_kernel"]["recalled_experiences"][0]["exp_id"] == card.exp_id
@@ -355,3 +373,166 @@ def test_native_zip_recall_toml_turn_and_verifier(tmp_path, card, monkeypatch):
         assert "optional historical reference" not in message["content"]
     finally:
         platform.close()
+
+
+@pytest.mark.parametrize("command", ["doctor", "serve"])
+def test_native_openharness_accepts_exported_bundle(tmp_path, card, command):
+    binary = os.environ.get("OPENHARNESS_BIN")
+    if not binary:
+        pytest.skip("Set OPENHARNESS_BIN to test native .openharness bundle verification")
+    ws = tmp_path.resolve() / "workspace"
+    ws.mkdir()
+    parent = "a4" * 32
+    python_card = {**card.to_dict(), "domain_scope": "coding/python"}
+    decoy = {**card.to_dict(), "domain_scope": "ops/k8s", "exp_id": "exp-k8s-01"}
+    pack = export(tmp_path / "generation.openharness", python_card, decoy, parent_sha256=parent,
+                  domain_scope="coding/python", experience={"top_k": 2, "min_similarity_threshold": 0.1})
+    manifest = bundle.verify_openharness_bundle(pack)
+    args = [binary, command, "--workspace", str(ws), "--bundle", str(pack)]
+    env = {"HOME": str(tmp_path), "OPENHARNESS_SERVER_TOKEN": secrets.token_hex(32)}
+    if command == "doctor":
+        proc = subprocess.run([*args, "--format", "json"], env=env, capture_output=True, text=True, timeout=10)
+        assert proc.returncode == 0, proc.stderr
+        report = json.loads(proc.stdout)
+        assert report["ok"] is True and report["bundle"]["verified"] is True
+        assert report["bundle"]["bundle_sha256"] == manifest["bundle_sha256"]
+        assert report["bundle"]["parent_sha256"] == parent
+        assert report["bundle"]["domain_scope"] == "coding/python"
+        return
+
+    log = tmp_path / "serve.log"
+    args.extend(["--host", "127.0.0.1", "--port", "0", "--session-root", str(tmp_path / "sessions")])
+    with log.open("wb") as stream:
+        server = subprocess.Popen(args, env=env, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        client = driver._Sidecar(env["OPENHARNESS_SERVER_TOKEN"], time.monotonic() + 10, threading.Event())
+        client.ready(server, log, ws)
+        # No workspace bank exists. Only a loaded bundle can supply this recall.
+        with mock_openai() as (url, requests):
+            client.json("/v1/sessions", {
+                "session_id": "probe", "max_steps": 1, "provider": "openai",
+                "model": "mock", "base_url": url, "wire_api": "chat_completions",
+            })
+            turn = client.json("/v1/sessions/probe/turns", {"async": True, "prompt": " ".join(card.trigger_keywords)})
+            result = client.follow("/v1/turns/" + turn["turn_id"])
+            assert [r["exp_id"] for r in result["recalled_experiences"]] == [card.exp_id]
+            prompt = json.dumps(requests[0]["messages"])
+            assert card.exp_id in prompt and decoy["exp_id"] not in prompt
+    finally:
+        driver._reap(server)
+
+
+@pytest.mark.parametrize("archive", [True, False])
+def test_openharness_v2_lineage_and_workspace_round_trip(tmp_path, card, archive):
+    parent = "a4" * 32
+    path = export(tmp_path / "generation.openharness", card, archive=archive,
+                  parent_sha256=parent, domain_scope="coding/python",
+                  langfuse_host="http://127.0.0.1:3200",
+                  gate_summary={"exam_kind": "learning_slope", "passed": True, "metrics": {"learning_slope": .14}})
+    assert path.is_file() == archive
+    manifest = bundle.verify_openharness_bundle(path)
+    assert manifest["schema_version"] == "openharness.bundle.v2"
+    assert manifest["parent_sha256"] == parent and manifest["domain_scope"] == "coding/python"
+    assert manifest["gate_summary"]["metrics"] == {"learning_slope": .14}
+    canonical = json.dumps(manifest["files"], sort_keys=True, separators=(",", ":")).encode()
+    assert hashlib.sha256(canonical).hexdigest() == manifest["bundle_sha256"]
+    assert manifest["issuer"] == "agent-eval" and manifest["preset"] == "open-evolve"
+    workspace = tmp_path / "workspace"
+    make_task(workspace)
+    with driver.trial_files(workspace, path):
+        assert json.loads((workspace / ".openharness/manifest.json").read_bytes()) == manifest
+        assert driver.configure_experience(workspace, "G2", {})["active_domain_scope"] == "coding/python"
+    assert not list(workspace.glob(".openharness*"))
+    backup = bundle.deploy_openharness_bundle(path, workspace)
+    config = tomllib.loads((workspace / ".openharness.toml").read_text())
+    assert config["preset"] == manifest["preset"]
+    assert config["experience"]["active_domain_scope"] == "coding/python"
+    assert config["telemetry"] == {"enabled": True, "langfuse_host": "http://127.0.0.1:3200"}
+    assert json.loads((workspace / ".openharness/manifest.json").read_bytes()) == manifest
+    assert json.loads((workspace / ".openharness/experiences.jsonl").read_bytes())["domain_scope"] == "coding"
+    bundle.rollback_openharness_bundle(workspace, backup)
+    assert not list(workspace.glob(".openharness*"))
+
+
+@pytest.mark.parametrize("key,value", [
+    ("parent_sha256", "A" * 64), ("parent_sha256", "abc"), ("parent_sha256", "z" * 64),
+    ("parent_sha256", 4), ("domain_scope", None), ("domain_scope", ""),
+    ("domain_scope", " "), ("domain_scope", "/root"), ("domain_scope", "a" * 65),
+])
+def test_scope_and_parent_rejected_on_export_and_verify(tmp_path, card, key, value):
+    with pytest.raises(ValueError, match=key):
+        export(tmp_path / "invalid.openharness", card, **{key: value})
+    path = export(tmp_path / "valid.openharness", card)
+    manifest = bundle.verify_openharness_bundle(path)
+    assert manifest["parent_sha256"] is None
+    manifest[key] = value
+    (path / "manifest.json").write_bytes(bundle._json(manifest))
+    with pytest.raises(ValueError, match=key):
+        bundle.verify_openharness_bundle(path)
+
+
+def test_cross_repo_v2_checks_lineage_without_eval_specific_fields(tmp_path, card):
+    files = {"policy.toml": b'preset = "open-evolve"\n', "experiences.jsonl": json.dumps(card.to_dict()).encode()}
+    entries = []
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+        entries.append({"path": name, "role": Path(name).stem, "bytes": len(data),
+                        "sha256": hashlib.sha256(data).hexdigest()})
+    digest = hashlib.sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    manifest = {
+        "schema_version": "openharness.bundle.v2", "bundle_id": "coding-gen1", "version": "0.3.0",
+        "issuer": "agent-eval", "created_at_ms": 42, "domain": "coding", "domain_scope": "coding/python",
+        "preset": "open-evolve", "files": entries, "bundle_sha256": digest,
+        "gate_summary": {"exam_kind": "learning_slope", "passed": True, "metrics": {"learning_slope": .14}},
+    }
+    path = tmp_path / "manifest.json"
+    for invalid in (manifest, dict(manifest, parent_sha256=digest)):
+        path.write_text(json.dumps(invalid))
+        with pytest.raises(ValueError, match="parent_sha256"):
+            bundle.verify_openharness_bundle(tmp_path)
+    manifest["parent_sha256"] = None
+    path.write_text(json.dumps(manifest))
+    assert bundle.verify_openharness_bundle(tmp_path) == manifest
+
+
+def test_cross_repo_v1_falls_back_to_domain_and_checks_every_byte(tmp_path, card):
+    data = card.to_dict()
+    del data["domain_scope"]
+    assert ExperienceSanitizer.validate_and_clean(data).domain_scope == data["domain"]
+    bank = json.dumps(data).encode()
+    entries = [{"path": "experiences.jsonl", "role": "experiences", "bytes": len(bank),
+                "sha256": hashlib.sha256(bank).hexdigest()}]
+    raw = {"schema_version": "openharness.bundle.v1", "version": "0.2.0", "domain": "coding",
+           "files": entries, "bundle_sha256": hashlib.sha256(
+               json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
+    (tmp_path / "manifest.json").write_text(json.dumps(raw))
+    (tmp_path / "experiences.jsonl").write_bytes(bank)
+    manifest = bundle.verify_openharness_bundle(tmp_path)
+    assert manifest["domain_scope"] == "coding" and manifest["parent_sha256"] is None
+    assert bundle.verified_files(tmp_path)[bundle.BANK] == bank
+    (tmp_path / "experiences.jsonl").write_text("{}")
+    with pytest.raises(ValueError, match="SHA-256"):
+        bundle.verify_openharness_bundle(tmp_path)
+
+
+def test_old_python_manifest_and_legacy_bank_paths(tmp_path, card):
+    config, bank = ".openharness.toml", ".openharness/experiences.jsonl"
+    legacy = card.to_dict()
+    del legacy["domain_scope"]
+    files = {bank: bundle._json(legacy), config: (
+        '[telemetry]\nenabled = true\nlangfuse_host = "http://127.0.0.1:3000"\n[experience]\nenabled = true\n'
+    ).encode()}
+    manifest = {
+        "schema_version": 1, "version": "v1", "experience_count": 1, "source_trace_ids": card.source_trace_ids,
+        "scorecards": {"dev": {"passed": True}, "hard_holdout": {"passed": True}},
+        "files": {n: {"bytes": len(v), "sha256": hashlib.sha256(v).hexdigest()} for n, v in files.items()},
+        "zero_secret_scan": {"passed": True, "hits": 0, "files": [config, bank, "manifest.json"]},
+    }
+    manifest["manifest_sha256"] = hashlib.sha256(bundle._json(manifest)).hexdigest()
+    archive = tmp_path / "legacy.zip"
+    with zipfile.ZipFile(archive, "w") as stream:
+        stream.writestr("manifest.json", bundle._json(manifest))
+        for name, data in files.items():
+            stream.writestr(name, data)
+    assert bundle.verify_openharness_bundle(archive)["parent_sha256"] is None
+    assert bundle.verified_files(archive)[bundle.BANK] == files[bank]
