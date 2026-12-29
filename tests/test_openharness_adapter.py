@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import threading
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import uuid4
@@ -94,6 +95,42 @@ def test_coding_session_options_and_snapshot_precedence():
     assert bare["max_output_tokens"] == 512
 
 
+def test_high_override_drops_only_the_default_low_watermark():
+    options = driver.session_options("G1", {"compaction_high_watermark_tokens": 64_000}, {})
+    assert options["context_token_budget"] == 128_000
+    assert options["compaction_high_watermark_tokens"] == 64_000
+    assert "compaction_low_watermark_tokens" not in options
+
+
+@pytest.mark.parametrize("config,snapshot", [
+    ({"context_token_budget": 32_000}, {}),
+    ({"context_budget": 32_000}, {}),
+    ({}, {"context_budget": 32_000}),
+    ({}, {"budget": {"context_token_budget": 32_000}}),
+    ({}, {"config": {"context_token_budget": 32_000}}),
+])
+def test_budget_override_drops_default_watermarks(config, snapshot):
+    options = driver.session_options("G1", config, snapshot)
+    assert options["context_token_budget"] == 32_000
+    assert "context_budget" not in options
+    assert "compaction_high_watermark_tokens" not in options
+    assert "compaction_low_watermark_tokens" not in options
+
+
+def test_pack_budget_keeps_only_explicit_watermarks(tmp_path):
+    (tmp_path / ".openharness.toml").write_text("context_budget = 32000\n")
+    config = {}
+    driver.configure_experience(tmp_path, "G2", config)
+    options = driver.session_options("G2", config, {})
+    assert options["context_token_budget"] == 32_000
+    assert "compaction_high_watermark_tokens" not in options
+    assert "compaction_low_watermark_tokens" not in options
+    config["compaction_low_watermark_tokens"] = 16_000
+    options = driver.session_options("G2", config, {})
+    assert "compaction_high_watermark_tokens" not in options
+    assert options["compaction_low_watermark_tokens"] == 16_000
+
+
 def test_staged_pack_cleanup_restores_base_and_preserves_source_patch(tmp_path):
     repo, pack = tmp_path / "repo", tmp_path / "pack"
     make_task(repo)
@@ -161,6 +198,10 @@ def test_minimal_env_and_approval_scope(tmp_path, monkeypatch):
     "ls; pwd; find . -name '*.py' | wc -l", "rg -n test_sum | head", "sed -n '1,10p' calc.py",
     "git log -1 && git show HEAD && git checkout -- calc.py", "rm -f repro.py", "bash -c 'pytest -q'",
     "python -c 'import math; print(math.pi)'",
+    "pytest -k 'http' -q",
+    "python -c \"from urllib.parse import urlsplit; print(urlsplit('http://example.com/a'))\"",
+    "python -c \"assert url == 'https://docs.python.org'\"",
+    "rg -n 'https://' sphinx/",
 ])
 def test_sandbox_allows_local_verification(command):
     assert driver._approve({"tool_name": "bash", "input": {"command": command}})
@@ -168,6 +209,7 @@ def test_sandbox_allows_local_verification(command):
 
 @pytest.mark.parametrize("command", [
     "curl http://example.invalid", "pytest && wget example.invalid", "cat calc.py | nc host 80",
+    "http https://example.com", "https example.com/api", "pytest && /usr/bin/http example.com",
     "ssh host", "scp file host:", "rsync src dst", "git push", "git -C . fetch",
     "git pull", "git clone repo", "git remote -v", "python -m pip install foo", "uv pip install foo",
     "npm install foo", "pip3 -q install foo", "brew install foo", "sudo ls", "mount disk", "shutdown now",
@@ -320,6 +362,33 @@ def _deepseek_trial(tmp_path, task, responses, **config):
             thread.join()
     assert len(bodies) == len(responses)
     return result, bodies
+
+
+@pytest.mark.parametrize("overrides", [
+    {"compaction_high_watermark_tokens": 64_000}, {"context_token_budget": 32_000},
+])
+def test_real_sidecar_budget_overrides(tmp_path, real_sidecar, monkeypatch, overrides):
+    request = driver._Sidecar.request
+    statuses = []
+
+    @contextmanager
+    def observe(self, path, body=None, **kwargs):
+        with request(self, path, body, **kwargs) as response:
+            if path == "/v1/sessions":
+                assert "compaction_low_watermark_tokens" not in body
+                high = "compaction_high_watermark_tokens"
+                assert body.get(high) == overrides.get(high)
+                statuses.append(response.status)
+            elif path.startswith("/v1/sessions/") and body is None:
+                statuses.append(response.status)
+            yield response
+
+    monkeypatch.setattr(driver._Sidecar, "request", observe)
+    result, _ = _deepseek_trial(tmp_path, make_task(tmp_path / "source"), [_completion()], **overrides)
+    assert statuses == [201, 200]  # POST creates the session, GET reads it after the turn.
+    kernel = result["trajectory"]["metadata"]["openharness_kernel"]
+    assert kernel["status"] == kernel["stop_reason"] == "completed"
+    assert kernel["context_token_budget"] == overrides.get("context_token_budget", 128_000)
 
 
 def _wire_tools(body):

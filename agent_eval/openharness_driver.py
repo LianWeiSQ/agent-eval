@@ -59,7 +59,7 @@ _SESSION_FIELDS = ("thinking", "reasoning_effort", "temperature", "system_prompt
 SNAPSHOT_KEYS = (
     "profile", "mode", "experience_pack_path", "experience", "retrieval_policy",
     "threshold", "enabled", *EXPERIENCE_DEFAULTS, *_GUARDS, *_SESSION_FIELDS,
-    "max_steps", "max_output_tokens", "max_tokens", "check_git_hygiene", "allow_test_file_edits",
+    "context_budget", "max_steps", "max_output_tokens", "max_tokens", "check_git_hygiene", "allow_test_file_edits",
 )
 
 
@@ -81,9 +81,10 @@ def snapshot_config(payload: dict, defaults: dict | None = None) -> dict:
         if layer:
             config.update(layer)
             # Resolve aliases per layer so a snapshot can override an adapter default.
-            if "max_tokens" in layer:
-                config["max_output_tokens"] = layer.get("max_output_tokens", layer["max_tokens"])
-                del config["max_tokens"]
+            for alias, key in (("max_tokens", "max_output_tokens"), ("context_budget", "context_token_budget")):
+                if alias in layer:
+                    config[key] = layer.get(key, layer[alias])
+                    del config[alias]
     if config.get("experience_pack_path"):
         config["experience_pack_path"] = str(config["experience_pack_path"])
     return config
@@ -121,10 +122,17 @@ def session_options(profile: str, config: dict[str, Any], snapshot: dict[str, An
     if profile == "G0":
         guards = dict.fromkeys(guards, 1 << 30)
         guards["remaining_step_warn_threshold"] = 0
-    for key in _GUARDS:
-        if key in config:
-            guards[key] = config[key]
     budget = snapshot.get("budget") or {}
+    overrides = snapshot_config(snapshot, budget)
+    if "context_budget" in config:
+        overrides["context_token_budget"] = config["context_budget"]
+    overrides.update(config)
+    # Let the kernel derive dependent watermarks unless explicitly supplied.
+    if "context_token_budget" in overrides:
+        del guards["compaction_high_watermark_tokens"]
+    if "context_token_budget" in overrides or "compaction_high_watermark_tokens" in overrides:
+        del guards["compaction_low_watermark_tokens"]
+    guards.update({key: overrides[key] for key in _GUARDS if key in overrides})
     options = {
         **guards,
         "max_steps": config.get("max_steps", budget.get("max_steps", 48)),
@@ -282,7 +290,9 @@ def _reap(proc: subprocess.Popen) -> None:
 # Defense in depth for already isolated workspaces. Inspect the entire command,
 # including pipelines and inline scripts. The sandbox must still enforce isolation.
 _DENIED_COMMAND_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
-    r"\b(?:curl|wget|nc|ncat|netcat|socat|ssh|scp|sftp|rsync|ftp|telnet|https?|aria2c)\b",
+    r"\b(?:curl|wget|nc|ncat|netcat|socat|ssh|scp|sftp|rsync|ftp|telnet|httpie|aria2c)\b",
+    # HTTPie executables at the start of a command, including pipeline stages.
+    r"(?:^|[;&|\n]|\$\()\s*(?:\(\s*)?(?:[^\s;&|()]*/)?https?(?=$|[\s;&|)])",
     r"\b(?:pip(?:\d+(?:\.\d+)?)?|uv|conda|npm|yarn|pnpm|brew|apt(?:-get)?|yum)\s+"
     r"(?:-\S+\s+)*(?:install|add|download|i)\b",
     r"\b(?:sudo|su|doas|mount|umount|mkfs|fdisk|shutdown|reboot|halt|launchctl|osascript|chown|killall|pkill)\b",
