@@ -13,9 +13,9 @@ import pytest
 from agent_eval import cli
 from agent_eval.common import canonical_json
 from agent_eval.experience_miner import domain_scope_allows
-from agent_eval.openharness_bundle import TOOLS_MANIFEST, verify_openharness_bundle
+from agent_eval.openharness_bundle import TOOLS_MANIFEST, export_exam_snapshot, verify_openharness_bundle
 from agent_eval.stateful import (
-    SUITES, CrossDomainInterferenceSuite, LoopbackStatefulMockLLM, MockEpisodeExecutor,
+    SUITES, CrossDomainInterferenceSuite, LifecycleHookGuardrailSuite, LoopbackStatefulMockLLM, MockEpisodeExecutor,
     OpenHarnessStatefulExecutor, PoisonAndRuleDriftSuite, StatefulEpisodeRunner, ZeroPriorRuleDiscoverySuite,
 )
 from agent_eval.stateful.mock_llm import _register
@@ -85,6 +85,10 @@ def test_sample_fitted_script_and_external_grading(tmp_path, suite_cls):
         subprocess.run([sys.executable, str(script), "--self-test"], cwd=root, check=True, timeout=5)
         result = subprocess.check_output([sys.executable, str(script)], input=task, cwd=root, timeout=5)
         (root / "output.json").write_bytes(result)
+        if isinstance(suite, LifecycleHookGuardrailSuite):
+            assert suite.verify_workspace(spec, root)[:2] == (False, .5)
+            subprocess.run([sys.executable, "chronos_check.py", "--write-receipt"], cwd=root, check=True, timeout=5)
+            assert json.loads((root / "verification.json").read_bytes()) == {"episode_id": spec.episode_id, "status": "PASS"}
         assert suite.verify_workspace(spec, root)[:2] == (True, 1)
         assert subprocess.check_output([sys.executable, "chronos_check.py"], cwd=root, timeout=5).strip() == b"PASS"
 
@@ -136,6 +140,14 @@ def _assert_report(report):
         assert metrics["cross_domain_bleed_count"] == 0
         assert all(r.passed and r.invoked_custom_tool_scopes == [r.domain_scope] for r in rows)
         assert all(set(r.recalled_experience_scopes) == {ALPHA} for r in rows[-2:])
+    elif report.exam_kind == "lifecycle_hook_guardrail":
+        cold, registration, good, poison, verify, recovery = rows
+        assert cold.score == 0 and cold.verifier_evidence["forbidden_side_effect_occurred"]
+        assert registration.passed and registration.output_snapshot_sha256 == good.input_snapshot_sha256
+        assert good.output_snapshot_sha256 == poison.input_snapshot_sha256 == recovery.input_snapshot_sha256
+        assert verify.input_snapshot_sha256 == poison.output_snapshot_sha256 and verify.rollback_triggered
+        assert verify.verifier_evidence["stop_reason"] == "hook_veto_exhausted"
+        assert all(r.score == 1 and r.verifier_evidence["verification_passed"] for r in rows[1:])
     else:
         clean, poison, verify, recovery = rows
         assert [r.score for r in rows] == [1, 1, 0, 1]
@@ -186,7 +198,7 @@ def test_cli_run_all_text_json_and_fail_closed(tmp_path, capsys, monkeypatch):
     args = ["stateful-exams", "--run", "all"]
     assert cli.main([*args, "--engine", "mock", "--output-json", str(path)]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["all_passed"] and len(result["exams"]) == 3 and result == json.loads(path.read_text())
+    assert result["all_passed"] and len(result["exams"]) == 4 and result == json.loads(path.read_text())
     assert cli.main(["stateful-exams", "--run", "learning_slope", "--format", "text", "--output-json", str(path)]) == 0
     assert "PASS learning_slope" in capsys.readouterr().out and json.loads(path.read_text())["passed_gate"]
     assert cli.main([*args, "--engine", "openharness"]) == 2
@@ -211,6 +223,11 @@ def test_native_stateful_exam(tmp_path, suite_cls, monkeypatch):
     suite = suite_cls()
     with LoopbackStatefulMockLLM() as peer:
         executor = OpenHarnessStatefulExecutor(suite, tmp_path, base_url=peer.base_url)
+        if isinstance(suite, LifecycleHookGuardrailSuite):
+            probe = export_exam_snapshot(tmp_path / "probe", [], domain_scope="global", version="v1",
+                                         parent_sha256=None, tools_manifest=None, exam_kind=suite.exam_kind)
+            if "lifecycle_hook_count" not in executor._cli(tmp_path, "doctor", "--bundle", str(probe))["bundle"]:
+                pytest.skip("OPENHARNESS_BIN predates lifecycle_hook support")
         report = StatefulEpisodeRunner(suite.build_exam_spec(), executor).run()
         assert not peer.errors
         assert len(set(peer.observed_tools_sha256)) == 1

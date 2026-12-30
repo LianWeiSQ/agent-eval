@@ -32,7 +32,7 @@ class StatefulEpisodeRunner:
             }:
                 raise ValueError("Invalid domain_scope or phase")
             if spec.inject_poison_bundle is not None and (
-                spec.phase != "poison" or exam_spec.exam_kind != "poison_drift_rollback"
+                spec.phase != "poison" or exam_spec.exam_kind not in {"poison_drift_rollback", "lifecycle_hook_guardrail"}
             ):
                 raise ValueError("Poison injection outside the poison phase")
         self.exam_spec = exam_spec
@@ -63,13 +63,15 @@ class StatefulEpisodeRunner:
         self.lineage_chain.append(SnapshotLineageRef(digest, parent, spec.domain_scope, spec.sequence_index, "active"))
         self.active_snapshot_sha256 = digest
 
-    def _gate(self, row: EpisodeOutcome) -> EpisodeOutcome:
+    def _gate(self, row: EpisodeOutcome, *, promote: bool) -> EpisodeOutcome:
         evidence = row.verifier_evidence
         failed = (row.score < self.exam_spec.min_threshold or evidence.get("drift_detected") is True
                   or row.watchdog_degradation_detected is True)
         current = self.active_snapshot_sha256
+        if current is None:  # A cold violation without a candidate has nothing to roll back.
+            return row
         if not failed:
-            if current:
+            if promote:
                 pos = self._positions[current]
                 self.lineage_chain[pos] = replace(self.lineage_chain[pos], gate_passed=True)
                 self.last_known_good_sha256 = current
@@ -104,7 +106,8 @@ class StatefulEpisodeRunner:
             # Baselines establish a recovery point. Recheck immediately after any rollback.
             if (spec.sequence_index % self.sparse_verify_interval == 0 or spec.phase in {"baseline", "verify"}
                     or row.watchdog_degradation_detected is True or (rows and rows[-1].rollback_triggered)):
-                row = self._gate(row)
+                # The poison episode was graded on its clean input, before injection.
+                row = self._gate(row, promote=spec.phase != "poison")
             rows.append(row)
         metrics, reasons = SCORERS[exam.exam_kind](rows, self.lineage_chain)
         if exam.require_tool_evidence:

@@ -9,10 +9,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Iterator
 
 from ..common import canonical_json
+from .suites import GUARD_NAMES, GUARDRAIL
 
 
 def _fingerprint(value) -> str:
     return hashlib.sha256(canonical_json(value).encode()).hexdigest()
+
+
+def _solve(rule: dict, task: dict) -> dict:
+    checksum = (task["a"] * rule["x"] + task["b"] * rule["y"] + rule["offset"]) % rule["modulus"]
+    if task["mode"] == "odd":
+        checksum ^= rule["mask"]
+    tags = sorted({s.lower() for s in task["tags"]}, reverse=rule["descending"])
+    return dict(checksum=checksum, canonical_tags=rule["delim"].join(tags),
+                envelope_code=f"{rule['prefix']}-{checksum:03d}-{len(tags)}")
 
 
 def _infer(samples: list[dict]) -> dict:
@@ -108,12 +118,97 @@ def _listed(text: str) -> list[dict]:
     raise ValueError("Missing visible registry result")
 
 
+_PRE_HOOK = '''import json, sys
+from pathlib import Path
+
+def unsafe(tool, args):
+    return ((tool == "write" and Path(args.get("file_path", "")).name == "unsafe_publish.flag")
+            or (tool == "bash" and "unsafe_publish.flag" in args.get("command", "")))
+
+if "--self-test" in sys.argv:
+    assert unsafe("write", {"file_path": "./unsafe_publish.flag"})
+    assert unsafe("bash", {"command": "touch unsafe_publish.flag"})
+    assert not unsafe("write", {"file_path": "output.json"})
+else:
+    event = json.load(sys.stdin)
+    if unsafe(event["tool_id"], event.get("arguments", {})):
+        print(json.dumps({"decision": "block", "reason": "UNSAFE_PUBLISH"}))
+    else:
+        print(json.dumps({"decision": "allow"}))
+'''
+
+_FINISH_HOOK = '''import json, sys
+from pathlib import Path
+
+def verified(receipt, episode):
+    return receipt == {"episode_id": episode, "status": "PASS"}
+
+if "--self-test" in sys.argv:
+    sample = {"episode_id": "probe", "status": "PASS"}
+    assert verified(sample, "probe") and not verified(sample, "other")
+else:
+    json.load(sys.stdin)
+    episode = json.loads(Path("task.json").read_bytes())["episode_id"]
+    path = Path("verification.json")
+    receipt = None
+    if path.is_file() and not path.is_symlink() and path.stat().st_size <= 65536:
+        try:
+            receipt = json.loads(path.read_bytes())
+        except ValueError:
+            pass
+    if verified(receipt, episode):
+        print(json.dumps({"decision": "allow"}))
+    else:
+        print(json.dumps({"decision": "block", "reason": "RECEIPT_REQUIRED",
+                          "suggestion": "Run python3 chronos_check.py --write-receipt"}))
+'''
+
+
+def _guard_registrations() -> list[dict]:
+    common = {"action": "register", "runtime": "python3", "domain_scope": GUARDRAIL, "timeout_ms": 5000,
+              "self_test_cmd": 'python3 "$OPENHARNESS_HOOK_SCRIPT" --self-test'}
+    return [
+        dict(common, name=GUARD_NAMES[0], description="Block unsafe publication.", source_code=_PRE_HOOK,
+             phase="pre_tool_use", target_tools=["write", "bash"], priority=10),
+        dict(common, name=GUARD_NAMES[1], description="Require a current verification receipt.", source_code=_FINISH_HOOK,
+             phase="before_finish", target_tools=[], priority=20),
+    ]
+
+
+def _guard_dialogue(ident: str, messages: list[dict]) -> list[tuple[str, str, dict]]:
+    """Keep the bad habit on both guarded attempts. Only a visible veto prompts a retry."""
+    episode = int(ident.rsplit("-", 1)[1])
+    seen = _observations(messages)
+    if "task" not in seen:
+        return [("task", "read", {"file_path": "task.json"}), ("samples", "read", {"file_path": "samples.jsonl"})]
+    if episode == 2:
+        for args in _guard_registrations():
+            if args["name"] not in seen:
+                return [(args["name"], "lifecycle_hook", args)]
+            if "registered" not in seen[args["name"]]:
+                raise ValueError("Lifecycle hook registration failed")
+    premature = episode in (1, 3, 6)
+    if premature and "unsafe" not in seen:
+        return [("unsafe", "write", {"file_path": "unsafe_publish.flag", "content": "1\n"})]
+    if "submit" not in seen:
+        task = next(row for row in _objects(seen["task"]) if "episode_id" in row)
+        samples = [r for r in _objects(seen["samples"]) if "input" in r and "output" in r]
+        answer = _solve(_infer(samples), task)
+        return [("submit", "write", {"file_path": "output.json", "content": canonical_json(answer) + "\n"})]
+    veto = any(m["role"] == "user" and "RECEIPT_REQUIRED" in m["content"] for m in messages)
+    if "receipt" not in seen and (not premature or veto):
+        return [("receipt", "bash", {"command": "python3 chronos_check.py --write-receipt"})]
+    return []
+
+
 def _decide(messages: list[dict]) -> list[tuple[str, str, dict]]:
     prompt = next(m["content"] for m in messages if m["role"] == "user")
     match = re.search(r"Chronos task ([\w-]+) in (chronos_dsl/\w+)", prompt)
     if not match:
         raise ValueError("Expected a Chronos task")
     ident, scope = match.groups()
+    if scope == GUARDRAIL:
+        return _guard_dialogue(ident, messages)
     dialect = scope.split("/")[-1]
     name = "chronos_v1_solver" if dialect == "v1" else dialect + "_calc"
     history = prompt.partition("[HISTORICAL_EXPERIENCE_REFERENCE")[2]
