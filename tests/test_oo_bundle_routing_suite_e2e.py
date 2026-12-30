@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import zipfile
@@ -104,8 +105,23 @@ def test_safe_portable_modes_and_explicit_export_mode(tmp_path, filename):
         bundle.verify_openharness_bundle(path)
     for mode in (0o755, 0o666, 0o662, 0o4644, 0o2644, 0o1644):
         member.chmod(mode)
+        actual_mode = stat.S_IMODE(member.stat().st_mode)
+        if mode == 0o2644 and actual_mode != mode:
+            # Some filesystems clear setgid when the owner is outside the file's group.
+            continue
+        assert actual_mode == mode
         with pytest.raises(ValueError, match="Executable|world-writable"):
             bundle.verify_openharness_bundle(path)
+
+    # Exercise setgid rejection independently of the temporary directory's group.
+    archive = tmp_path / "setgid.zip"
+    with zipfile.ZipFile(archive, "w") as stream:
+        for item in path.iterdir():
+            info = zipfile.ZipInfo(item.name)
+            info.external_attr = (stat.S_IFREG | (0o2644 if item == member else 0o644)) << 16
+            stream.writestr(info, item.read_bytes())
+    with pytest.raises(ValueError, match="Unexpected archive members"):
+        bundle.verify_openharness_bundle(archive)
 
 
 @pytest.mark.parametrize("patch", [
@@ -490,6 +506,35 @@ def _native(tmp_path, *args):
     result = subprocess.run([os.environ["OPENHARNESS_BIN"], "bundle", *args, "--format", "json"], check=True,
                             cwd=tmp_path, capture_output=True, timeout=15, env={"HOME": str(tmp_path), "PATH": os.defpath})
     return json.loads(result.stdout)
+
+
+@pytest.fixture
+def retired_library(tmp_path):
+    card = dict(_card(), exp_id="exp-retired", domain_scope="global")
+    root = tmp_path / "library"
+    bundle.build_oo_bundle_library(root, [
+        dict(bundle_id="base", domain_scope="global", records=[card]),
+        dict(bundle_id="child", domain_scope=ALPHA, parent_id="base"),
+    ])
+    # Native declarations may retire an ID even though the admission exporter only emits active cards.
+    _reseal(root / "child", bundle.EXPERIENCES, bundle._json(dict(card, status="deprecated")))
+    return bundle.load_bundle_library(root)
+
+
+def test_deprecated_override_retires_inherited_experience(retired_library):
+    assert bundle.resolve_effective_bundle(retired_library, "base")["effective_experience_count"] == 1
+    child = bundle.resolve_effective_bundle(retired_library, "child")
+    assert child["effective_experience_count"] == 0
+    record, = retired_library.effective[child["bundle_sha256"]]["experiences"]
+    assert (record["exp_id"], record["status"]) == ("exp-retired", "deprecated")
+
+
+@NATIVE
+def test_native_deprecated_override_digest(tmp_path, retired_library):
+    native = _native(tmp_path, "resolve", "--library", retired_library.root, "--bundle", "child")
+    resolved = bundle.resolve_effective_bundle(retired_library, "child")
+    assert native["effective_experience_count"] == resolved["effective_experience_count"] == 0
+    assert native["effective_sha256"] == resolved["effective_sha256"]
 
 
 @pytest.mark.parametrize("preset", ["airgap-diag", "k8s-triage", "gpu-doctor"])

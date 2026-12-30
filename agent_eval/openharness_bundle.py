@@ -983,11 +983,10 @@ def _merge_chain(chain: list[dict], strict: bool) -> dict:
                 key = record["exp_id" if kind == "experiences" else "name"]
                 if key in names:
                     raise ValueError("Asset is both defined and disabled")
-                if kind == "experiences" and record["status"] == "deprecated":
-                    continue
                 if kind != "experiences" and not domain_scope_allows(record["domain_scope"], scope):
                     raise ValueError("Asset outside bundle scope")
                 disabled[kind].discard(key)
+                # A retirement replaces the inherited record and participates in the effective digest.
                 records[key] = record
     if len(assets["tools"]) > 32 or len(assets["hooks"]) > 16:
         raise ValueError("Effective bundle exceeds asset limits")
@@ -1094,7 +1093,8 @@ def resolve_effective_bundle(library: BundleLibrary, bundle_ref: Path | str) -> 
                                     "inheritance_chain_ids", "disabled_tool_names", "disabled_hook_names")},
             "effective_tool_names": [r["name"] for r in node["tools"]],
             "effective_hook_names": [r["name"] for r in node["hooks"]],
-            "effective_experience_count": len(node["experiences"]), "effective_preset": node["preset"]}
+            "effective_experience_count": sum(r.get("status") != "deprecated" for r in node["experiences"]),
+            "effective_preset": node["preset"]}
 
 
 def _build_members(specs: Iterable[dict], existing: dict[str, str] | None = None) -> dict[str, dict[str, bytes]]:
