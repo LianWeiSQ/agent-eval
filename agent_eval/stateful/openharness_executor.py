@@ -90,7 +90,7 @@ class OpenHarnessStatefulExecutor:
 
     def __init__(self, suite: StatefulExamSuite, run_dir: Path, *, openharness_bin: str | None = None,
                  base_url: str | None = None, provider: str = "openai", model: str = "mock-stateful-v1",
-                 api_key: str = "local-mock-zero-cost", loopback_only: bool = True):
+                 api_key: str = "local-mock-zero-cost", loopback_only: bool = True, tool_surface: str = "full"):
         url = urlsplit(base_url or "")
         if (url.scheme != "http" or url.hostname not in {"127.0.0.1", "localhost", "::1"} or not url.port
                 or url.username is not None or url.query or url.fragment or "\\" in url.netloc):
@@ -113,6 +113,8 @@ class OpenHarnessStatefulExecutor:
         self.rollback_receipts: list[dict] = []
         self.base_url, self.provider, self.model = base_url, provider, model
         self.api_key, self.loopback_only = api_key, loopback_only
+        # All five exams share one schema, including those that register tools or hooks.
+        self.tool_surface = tool_surface
 
     def _bundle(self, digest: str) -> Path:
         if digest not in self.parents:
@@ -152,7 +154,7 @@ class OpenHarnessStatefulExecutor:
             client.ready(proc, log, workspace)
             options = {
                 "session_id": spec.episode_id, "max_steps": 16, "check_git_hygiene": False,
-                "wire_api": "chat_completions",
+                "wire_api": "chat_completions", "tool_surface": self.tool_surface,
             }
             if not self.routed:
                 options["experience"] = {"active_domain_scope": spec.domain_scope}

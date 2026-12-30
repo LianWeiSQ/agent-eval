@@ -83,11 +83,13 @@ def test_coding_session_options_and_snapshot_precedence():
         assert options["max_steps"] == 48 and options["max_output_tokens"] == 16_384
         assert options["allow_test_file_edits"] is False
         assert not {"thinking", "reasoning_effort", "temperature", "permission_rules", "permission_ruleset", "max_tokens"} & options.keys()
+        assert not {"tool_surface", "default_bash_timeout_ms", "turn_timeout_ms"} & options.keys()
 
     overrides = {
         "max_steps": 9, "thinking": {"type": "enabled", "budget_tokens": 2048},
         "reasoning_effort": "high", "temperature": 0, "check_git_hygiene": False,
         "allow_test_file_edits": True, "system_prompt": "Keep the patch small.", "preset": "coding-sandbox",
+        "tool_surface": "full", "default_bash_timeout_ms": 2_000, "turn_timeout_ms": 15_000,
         "compaction_high_watermark_tokens": 60_000, "compaction_low_watermark_tokens": 40_000,
     }
     snapshot = {
@@ -358,14 +360,14 @@ def real_sidecar(monkeypatch):
         os.killpg(proc.pid, 0)
 
 
-def _completion(tool=None, args=None, *, reasoning=None, tokens=0, finish="stop"):
+def _completion(tool=None, args=None, *, reasoning=None, tokens=0, finish="stop", call_id="call_1"):
     message = {"role": "assistant", "content": "DONE" if finish == "stop" else "partial"}
     if reasoning:
         message["reasoning_content"] = reasoning
     if tool:
         finish = "tool_calls"
         message.update(content="", tool_calls=[{
-            "id": "call_1", "type": "function", "function": {"name": tool, "arguments": json.dumps(args)},
+            "id": call_id, "type": "function", "function": {"name": tool, "arguments": json.dumps(args)},
         }])
     return {
         "choices": [{"message": message, "finish_reason": finish}],
@@ -447,6 +449,54 @@ def _wire_tools(body):
     tools, end = json.JSONDecoder().raw_decode(body, start)
     assert tools
     return body[start:end].encode()
+
+
+def test_slim_worker_surface_workspace_rm_rf_and_short_timeout_recovery(tmp_path, real_sidecar, monkeypatch):
+    trial_env, trial_files = driver.trial_env, driver.trial_files
+
+    def missing_tmpdir(root, *args, **kwargs):
+        # Set it on the sidecar itself. The boundary check runs before bash starts.
+        return {**trial_env(root, *args, **kwargs), "TMPDIR": str(root / "missing")}
+
+    @contextmanager
+    def inspect_workspace(workspace, pack):
+        with trial_files(workspace, pack):
+            marker = workspace / ".openharness/hooks/marker"
+            marker.parent.mkdir(parents=True)
+            marker.write_text("protected")
+            yield
+            assert not (workspace / "_scratch").exists()
+            assert marker.read_text() == "protected"
+            assert json.loads((workspace / "output.json").read_bytes()) == {"ok": True}
+
+    monkeypatch.setattr(driver, "trial_env", missing_tmpdir)
+    monkeypatch.setattr(driver, "trial_files", inspect_workspace)
+    result, bodies = _deepseek_trial(tmp_path, make_task(tmp_path / "source"), [
+        _completion("bash", {"command": "mkdir -p _scratch && printf ok > _scratch/a.txt && rm -rf _scratch"},
+                    call_id="call_cleanup"),
+        _completion("bash", {"command": "rm -rf .openharness"}, call_id="call_root"),
+        _completion("bash", {"command": "rm -rf .openharness/hooks"}, call_id="call_hooks"),
+        _completion("bash", {"command": 'python3 -c "import time; time.sleep(60)"'}, call_id="call_sleep"),
+        _completion("write", {"file_path": "output.json", "content": '{"ok":true}\n'}, call_id="call_write"),
+        _completion(),
+    ], default_bash_timeout_ms=1_000)
+
+    wire, = {_wire_tools(body) for body in bodies}
+    tools = json.loads(wire)
+    assert [t["function"]["name"] for t in tools] == ["bash", "edit", "read", "write"]
+    assert len(json.dumps(tools, ensure_ascii=False, separators=(",", ":")).encode()) <= 3_200
+
+    trajectory = result["trajectory"]
+    cleanup, root, hooks, sleep, write = [s for s in trajectory["steps"] if s["kind"] == "tool_call"]
+    assert cleanup["is_error"] is False
+    for blocked in (root, hooks):
+        assert blocked["is_error"] is True and "workspace_boundary_denied" in blocked["output"]
+    assert sleep["is_error"] is True and sleep["duration_ms"] < 5_000
+    feedback, = [m["content"] for m in json.loads(bodies[4])["messages"]
+                 if m["role"] == "tool" and m["tool_call_id"] == "call_sleep"]
+    assert all(text in feedback for text in ("timed out", "terminated", "timeout_sec"))
+    assert write["is_error"] is False and write["turn"] == sleep["turn"] + 1
+    assert trajectory["metadata"]["openharness_kernel"]["status"] == "completed"
 
 
 def test_deepseek_reasoning_replay_and_bash_timeout(tmp_path, real_sidecar):
@@ -664,12 +714,21 @@ def test_real_sidecar_rejects_invalid_config_and_cleans_up(tmp_path, real_sideca
     assert error.value.code == "invalid_config" and error.value.status == 400
 
 
-def test_loopback_sidecar_health_session_and_sse(tmp_path, monkeypatch):
+@pytest.mark.parametrize("timeout_s,session_options,turn_options", [
+    (5, {}, {"turn_timeout_ms": 5_000}),
+    (0.75, {}, {}),
+    (1.0, {}, {"turn_timeout_ms": 1_000}),
+    (2.125, {}, {"turn_timeout_ms": 2_125}),
+    (950, {}, {"turn_timeout_ms": 900_000}),
+    (5, {"tool_surface": "full", "default_bash_timeout_ms": 1_000, "turn_timeout_ms": 4_000}, {}),
+])
+def test_loopback_sidecar_health_session_and_sse(tmp_path, monkeypatch, timeout_s, session_options, turn_options):
     """Test the on-wire contract without requiring a separate Rust build."""
     from types import SimpleNamespace
 
     service = "openharness"
     sessions = []
+    turns = []
     decisions = []
 
     class Sidecar(BaseHTTPRequestHandler):
@@ -703,8 +762,11 @@ def test_loopback_sidecar_health_session_and_sse(tmp_path, monkeypatch):
             elif self.path.endswith("/approvals/r"):
                 decisions.append(body)
                 self.respond({})
-            else:
+            elif self.path == "/v1/sessions/trial/turns":
+                turns.append(body)
                 self.respond({"turn_id": "t"})
+            else:
+                self.send_error(404)
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Sidecar) as server:
         thread = threading.Thread(target=server.serve_forever, args=(0.03,), daemon=True)
@@ -720,15 +782,19 @@ def test_loopback_sidecar_health_session_and_sse(tmp_path, monkeypatch):
         monkeypatch.setattr(driver, "_reap", lambda proc: None)
         try:
             trajectory = driver.run_trial(
-                binary="openharness", workspace_dir=tmp_path, venv=tmp_path, deny_paths=[], snapshot={},
+                binary="openharness", workspace_dir=tmp_path, venv=tmp_path, deny_paths=[], snapshot=session_options,
                 task={"id": "test"}, profile="G1", prompt="local", cancel_event=threading.Event(),
-                config={"strict": True, "experience": {"enabled": False}, "langfuse": False, "timeout_s": 5},
+                config={"strict": True, "experience": {"enabled": False}, "langfuse": False, "timeout_s": timeout_s},
             )
         finally:
             server.shutdown()
             thread.join()
     assert sessions[0]["preset"] == "guarded-fix"
     assert not sessions[0].keys() & {"permission_ruleset", "permission_rules"}
+    fields = {"tool_surface", "default_bash_timeout_ms", "turn_timeout_ms"}
+    assert {k: v for k, v in sessions[0].items() if k in fields} == session_options
+    assert turns == [{"prompt": "local", "async": True, "trace_id": sessions[0]["session_id"],
+                      "experience": {"enabled": False}, **turn_options}]
     assert decisions == [{"decision": "deny"}]
     assert trajectory["stop_reason"] == "completed"
 

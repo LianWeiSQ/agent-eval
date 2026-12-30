@@ -76,7 +76,10 @@ _GUARDS = {
     "inspection_loop_threshold": 8,
     "remaining_step_warn_threshold": 2,
 }
-_SESSION_FIELDS = ("thinking", "reasoning_effort", "temperature", "system_prompt", "preset")
+_SESSION_FIELDS = (
+    "thinking", "reasoning_effort", "temperature", "system_prompt", "preset",
+    "tool_surface", "default_bash_timeout_ms", "turn_timeout_ms",
+)
 SNAPSHOT_KEYS = (
     "profile", "mode", "strict", "active_domain_scope", "experience_pack_path", "experience", "retrieval_policy",
     "threshold", "enabled", *EXPERIENCE_DEFAULTS, *_GUARDS, *_SESSION_FIELDS,
@@ -465,9 +468,12 @@ def run_trial(
             client.ready(proc, log, workspace_dir)
             session = client.json("/v1/sessions", {**options, "session_id": trace_id})
             session_path = f"/v1/sessions/{session['session_id']}"
-            turn = client.json(f"{session_path}/turns", {
+            turn_payload = {
                 "prompt": prompt, "async": True, "trace_id": trace_id, "experience": config["experience"],
-            })
+            }
+            if "turn_timeout_ms" not in options and timeout >= 1.0:
+                turn_payload["turn_timeout_ms"] = int(min(900, timeout) * 1000)
+            turn = client.json(f"{session_path}/turns", turn_payload)
             path = f"/v1/turns/{turn['turn_id']}"
             turn = client.follow(path)
             session = client.json(session_path)
