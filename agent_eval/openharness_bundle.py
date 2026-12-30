@@ -1,4 +1,4 @@
-"""Export, audit and deploy the three files of an OpenHarness experience bundle."""
+"""Export, audit and deploy OpenHarness experience and synthesized tool bundles."""
 from __future__ import annotations
 
 import hashlib
@@ -25,6 +25,7 @@ from .experience_miner import (
     ExperienceRecord,
     ExperienceSanitizer,
     assert_no_secrets,
+    domain_scope_allows,
     validate_host,
 )
 
@@ -36,7 +37,14 @@ BANK = ".openharness/experiences.jsonl"
 MANIFEST = "manifest.json"
 POLICY = "policy.toml"
 EXPERIENCES = "experiences.jsonl"
-_ROLES = {POLICY: "policy", EXPERIENCES: "experiences"}
+TOOLS_MANIFEST = "tools_manifest.json"
+TOOLS_SCHEMA_VERSION = "openharness.tools_manifest.v1"
+WORKSPACE_TOOLS_DIR = ".openharness/tools"
+_ROLES = {POLICY: "policy", EXPERIENCES: "experiences", TOOLS_MANIFEST: "tools_manifest"}
+_TOOL_FIELDS = {
+    "name", "description", "runtime", "domain_scope", "args_schema", "self_test_cmd",
+    "source_code", "source_sha256", "created_at_ms", "verified_self_test",
+}
 _MANIFEST_FIELDS = {
     "schema_version", "bundle_id", "version", "domain", "domain_scope", "parent_sha256",
     "preset", "issuer", "created_at_ms", "gate_summary", "files", "bundle_sha256",
@@ -126,6 +134,42 @@ def _validate_scope(scope: str) -> None:
         raise ValueError("Invalid domain_scope")
 
 
+def _validate_tools_manifest(raw: dict) -> dict:
+    if (not isinstance(raw, dict) or raw.keys() != {"schema_version", "tools"}
+            or raw["schema_version"] != TOOLS_SCHEMA_VERSION
+            or not isinstance(raw["tools"], list) or len(raw["tools"]) > 32):
+        raise ValueError("Invalid tools_manifest schema or tool count")
+    assert_no_secrets(raw)
+    names = set()
+    for tool in raw["tools"]:
+        if not isinstance(tool, dict) or tool.keys() != _TOOL_FIELDS:
+            raise ValueError("Invalid tools_manifest record")
+        name, schema = tool["name"], tool["args_schema"]
+        if (not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9_-]{1,47}", name)
+                or name in names or tool["runtime"] not in ("python3", "sh")
+                or not isinstance(schema, dict) or schema.get("type") != "object"
+                or tool["verified_self_test"] is not True or type(tool["created_at_ms"]) is not int
+                or not 0 <= tool["created_at_ms"] < 2**64):
+            raise ValueError("Invalid or unverified custom tool")
+        names.add(name)
+        _validate_scope(tool["domain_scope"])
+        for field in ("description", "self_test_cmd", "source_code"):
+            value = tool[field]
+            if not isinstance(value, str) or not value.strip() or "\0" in value:
+                raise ValueError(f"Invalid tool {field}")
+            assert_no_secrets(value)
+        source = tool["source_code"].encode("utf-8")
+        if (len(source) > 32768 or len(tool["description"]) > 240
+                or len(tool["self_test_cmd"].encode()) > 2048 or tool["source_sha256"] != _digest(source)):
+            raise ValueError("Invalid custom tool size or source_sha256")
+    return raw
+
+
+def tools_for_scope(manifest: dict, active_scope: str | None) -> list[dict]:
+    """Apply the same visibility rule to a verified registry as the runtime."""
+    return [tool for tool in manifest["tools"] if domain_scope_allows(tool["domain_scope"], active_scope)]
+
+
 def _validate_parent(parent: str | None) -> None:
     if parent is not None and (not isinstance(parent, str) or not re.fullmatch("[0-9a-f]{64}", parent)):
         raise ValueError("Invalid parent_sha256")
@@ -156,6 +200,7 @@ def export_openharness_bundle(
     langfuse_host: str = "http://127.0.0.1:3000", domain: str = "coding",
     domain_scope: str = "coding", parent_sha256: str | None = None, preset: str = "open-evolve",
     bundle_id: str | None = None, gate_summary: dict | None = None, archive: bool = False,
+    tools_manifest: dict | None = None,
 ) -> Path:
     """Publish a new directory or ZIP (.zip or archive=True for a .openharness file)."""
     _validate_scope(domain_scope)
@@ -163,22 +208,44 @@ def export_openharness_bundle(
     scores = {"dev": dev_scorecard, "hard_holdout": hard_holdout_scorecard}
     _check_admission(scores)
     cards = _cards(records)
+    _check_scorecard(gate_summary)
+    summary = {
+        "passed": True, "metrics": {}, **(gate_summary or {}),
+        "scorecards": scores, "source_trace_ids": sorted({t for card in cards for t in card.source_trace_ids}),
+        "experience_count": len(cards), "langfuse_host": validate_host(langfuse_host),
+    }
+    return _write_bundle(output_path, cards, version=version, domain=domain, domain_scope=domain_scope,
+                         parent_sha256=parent_sha256, preset=preset, experience=experience, summary=summary,
+                         tools_manifest=tools_manifest, bundle_id=bundle_id, archive=archive)
+
+
+def export_exam_snapshot(output_path: Path, records: list[dict], *, domain_scope: str, version: str,
+                         parent_sha256: str | None, tools_manifest: dict | None, exam_kind: str) -> Path:
+    """Local candidates use the native v2 shape. They carry no Dev or Hard-Holdout admission claim."""
+    _validate_scope(domain_scope)
+    _validate_parent(parent_sha256)
+    return _write_bundle(output_path, _cards(records) if records else [], version=version,
+                         domain="chronos_dsl", domain_scope=domain_scope, parent_sha256=parent_sha256,
+                         preset="open-evolve", experience={"min_similarity_threshold": 0.0, "top_k": 8},
+                         summary={"exam_kind": exam_kind, "sandbox_candidate": True}, tools_manifest=tools_manifest)
+
+
+def _write_bundle(output_path: Path | str, cards: list[ExperienceRecord], *, version: str, domain: str,
+                  domain_scope: str, parent_sha256: str | None, preset: str, experience: dict | None,
+                  summary: dict, tools_manifest: dict | None, bundle_id: str | None = None, archive: bool = False) -> Path:
     settings = experience_settings({**(experience or {}), "active_domain_scope": domain_scope})
     files = {
         POLICY: _policy(preset, settings),
         EXPERIENCES: b"".join(_json(c.to_dict()) for c in cards),
     }
+    if tools_manifest is not None:
+        files[TOOLS_MANIFEST] = _json(_validate_tools_manifest(tools_manifest))
     entries = [
         {"path": name, "role": role, "sha256": _digest(files[name]), "bytes": len(files[name])}
-        for name, role in _ROLES.items()
+        for name, role in _ROLES.items() if name in files
     ]
-    _check_scorecard(gate_summary)
-    summary = {
-        "passed": True, "metrics": {}, **(gate_summary or {}),
-        "scorecards": scores, "source_trace_ids": sorted({t for card in cards for t in card.source_trace_ids}),
-        "experience_count": len(cards), "zero_secret_scan": {"passed": True, "hits": 0, "files": [*files, MANIFEST]},
-        "langfuse_host": validate_host(langfuse_host),
-    }
+    if "scorecards" in summary:
+        summary["zero_secret_scan"] = {"passed": True, "hits": 0, "files": [*files, MANIFEST]}
     manifest = {
         "schema_version": BUNDLE_SCHEMA_VERSION, "bundle_id": bundle_id or f"{domain}-{version}",
         "version": version, "domain": domain, "domain_scope": domain_scope, "preset": preset,
@@ -199,6 +266,8 @@ def export_openharness_bundle(
                 target = staged / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
+                if name == TOOLS_MANIFEST:
+                    target.chmod(0o644)
         verify_openharness_bundle(staged)
         os.replace(staged, dest)
     return dest
@@ -213,6 +282,8 @@ def _read_bundle(path: Path) -> dict[str, bytes]:
         if any(p.is_symlink() or not (p.is_file() or p.is_dir()) for p in members):
             raise ValueError("Invalid bundle directory")
         paths = [p for p in members if p.is_file()]
+        if any(p.stat().st_mode & 0o111 for p in paths):
+            raise ValueError("Executable bundle files are forbidden")
         if sum(p.stat().st_size for p in paths) > _MAX_BYTES:
             raise ValueError("Oversized bundle directory")
         return {p.relative_to(path).as_posix(): p.read_bytes() for p in paths}
@@ -220,7 +291,8 @@ def _read_bundle(path: Path) -> dict[str, bytes]:
         members = archive.infolist()
         if (len(set(archive.namelist())) != len(members)
                 or sum(info.file_size for info in members) > _MAX_BYTES
-                or any(stat.S_ISLNK(info.external_attr >> 16) for info in members)):
+                or any(stat.S_ISLNK(info.external_attr >> 16)
+                       or (not info.is_dir() and (info.external_attr >> 16) & 0o111) for info in members)):
             raise ValueError("Unexpected archive members")
         return {info.filename: archive.read(info) for info in members if not info.is_dir()}
 
@@ -228,6 +300,9 @@ def _read_bundle(path: Path) -> dict[str, bytes]:
 def _verify(files: dict[str, bytes]) -> dict:
     if MANIFEST not in files:
         raise ValueError("Missing manifest")
+    if any(name.lower().endswith((".py", ".sh")) or blob.startswith(b"#!") or b"\0" in blob
+           for name, blob in files.items()):
+        raise ValueError("Executable or binary bundle files are forbidden")
     manifest = json.loads(files[MANIFEST])
     if not isinstance(manifest, dict):
         raise ValueError("Invalid manifest")
@@ -270,12 +345,16 @@ def _verify(files: dict[str, bytes]) -> dict:
         if unsigned.pop("manifest_sha256", None) != _digest(_json(unsigned)):
             raise ValueError("Inconsistent manifest checksum")
     if schema != BUNDLE_SCHEMA_VERSION:
+        if TOOLS_MANIFEST in files:
+            raise ValueError("Tools require a v2 bundle")
         manifest.setdefault("domain_scope", manifest.get("domain", "global"))
         manifest.setdefault("parent_sha256", None)
         manifest.setdefault("bundle_sha256", digest)
     else:
         if "parent_sha256" not in manifest:
             raise ValueError("Missing parent_sha256")
+        if manifest.keys() != _MANIFEST_FIELDS:
+            raise ValueError("Missing v2 manifest field")
         for key in ("domain", "issuer", "bundle_id", "preset"):
             if not isinstance(manifest.get(key), str) or not manifest[key].strip():
                 raise ValueError(f"Invalid manifest {key}")
@@ -298,6 +377,10 @@ def _verify(files: dict[str, bytes]) -> dict:
     _check_scorecard({k: v for k, v in gate.items() if k != "source_trace_ids"} if eval_v2 else gate)
     config, bank = (POLICY, EXPERIENCES) if schema == BUNDLE_SCHEMA_VERSION else (CONFIG, BANK)
     settings = tomllib.loads(files[config].decode()) if config in files else {}
+    if TOOLS_MANIFEST in files:
+        tools = _validate_tools_manifest(json.loads(files[TOOLS_MANIFEST]))
+        if tools["tools"] and settings.get("command_policy", {}).get("strict_disable_shell"):
+            raise ValueError("Tools forbidden under shell-disabled policy")
     if schema == BUNDLE_SCHEMA_VERSION and POLICY in files:
         if settings.keys() - {"preset", "command_policy", "experience"} or settings.get("preset") != manifest["preset"]:
             raise ValueError("Invalid bundle policy")
@@ -307,7 +390,11 @@ def _verify(files: dict[str, bytes]) -> dict:
     if legacy_eval or eval_v2:
         evidence = manifest if legacy_eval else gate
         _check_admission(evidence["scorecards"])
-        if seen != {config, bank, MANIFEST}:
+        scanned = [config, bank]
+        if eval_v2 and TOOLS_MANIFEST in files:
+            scanned.append(TOOLS_MANIFEST)
+        scanned.append(MANIFEST)
+        if seen != set(scanned):
             raise ValueError("Unexpected archive members")
         experience = experience_settings(settings["experience"])
         cards = _cards(json.loads(line) for line in files[bank].splitlines())
@@ -321,7 +408,7 @@ def _verify(files: dict[str, bytes]) -> dict:
                 raise ValueError("Noncanonical bundle")
         if (evidence["experience_count"] != len(cards)
                 or evidence["source_trace_ids"] != sorted({t for c in cards for t in c.source_trace_ids})
-                or evidence["zero_secret_scan"] != {"passed": True, "hits": 0, "files": [config, bank, MANIFEST]}):
+                or evidence["zero_secret_scan"] != {"passed": True, "hits": 0, "files": scanned}):
             raise ValueError("Inconsistent manifest provenance")
     return manifest
 
@@ -343,14 +430,21 @@ def verified_files(path: Path | str) -> dict[str, bytes]:
     manifest, files = _verified_bundle(path)
     config = files.get(POLICY, files.get(CONFIG, b""))
     bank = files.get(EXPERIENCES, files.get(BANK))
-    if bank is None:
+    if bank is None and TOOLS_MANIFEST not in files:
         raise ValueError("Missing experience bank")
     text, _ = merge_experience_toml(config.decode(), {"active_domain_scope": manifest["domain_scope"]})
     if manifest["schema_version"] == BUNDLE_SCHEMA_VERSION:
         host = (manifest.get("gate_summary") or {}).get("langfuse_host")
         if host:
             text += "\n" + _table("telemetry", {"enabled": True, "langfuse_host": validate_host(host)})
-    return {CONFIG: text.encode(), BANK: bank, MANIFEST: _json(manifest)}
+    result = {CONFIG: text.encode(), BANK: bank or b"", MANIFEST: _json(manifest)}
+    if TOOLS_MANIFEST in files:
+        tools = json.loads(files[TOOLS_MANIFEST])
+        result[f"{WORKSPACE_TOOLS_DIR}/manifest.json"] = _json(tools)
+        for tool in tools["tools"]:
+            ext = "py" if tool["runtime"] == "python3" else "sh"
+            result[f"{WORKSPACE_TOOLS_DIR}/{tool['name']}.{ext}"] = tool["source_code"].encode()
+    return result
 
 
 # The workspace may have its own root manifest. Keep deployment metadata private.
@@ -393,29 +487,70 @@ def _replace(target: Path, data: bytes | None) -> None:
         temp.unlink(missing_ok=True)
 
 
-def _current(workspace: Path) -> dict[str, bytes | None]:
-    return {name: (workspace / name).read_bytes() if (workspace / name).exists() else None for name in _DEPLOYED}
+def _current(workspace: Path) -> tuple[dict[str, bytes | None], list[str]]:
+    files = {}
+    directories = []
+    for name in _DEPLOYED:
+        target = workspace / name
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise ValueError("Invalid backup member")
+        files[name] = target.read_bytes() if target.exists() else None
+    tools = workspace / WORKSPACE_TOOLS_DIR
+    if tools.is_symlink() or (tools.exists() and not tools.is_dir()):
+        raise ValueError("Invalid tools directory")
+    if tools.exists():
+        directories.append(WORKSPACE_TOOLS_DIR)
+        for path in sorted(tools.rglob("*")):
+            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                raise ValueError("Invalid tools member")
+            name = path.relative_to(workspace).as_posix()
+            if path.is_dir():
+                directories.append(name)
+            else:
+                files[name] = path.read_bytes()
+    return files, directories
 
 
-def _install(workspace: Path, files: dict[str, bytes | None], *, keep_dir: bool) -> None:
-    # Atomic file replacements, configuration last. Restore all prior bytes on any failed swap.
-    prior = _current(workspace)
+def _install(workspace: Path, files: dict[str, bytes | None], directories: list[str], *, keep_dir: bool) -> None:
+    # Stage a complete registry so no reader can see a mix of old and new scripts.
+    prior, _ = _current(workspace)
     folder = workspace / ".openharness"
+    tools = workspace / WORKSPACE_TOOLS_DIR
     existed = folder.exists()
-    replaced = []
-    try:
-        for name in _DEPLOYED:
-            if files[name] != prior[name]:
-                _replace(workspace / name, files[name])
-                replaced.append(name)
-        if not keep_dir and folder.is_dir() and not any(folder.iterdir()):
-            folder.rmdir()
-    except BaseException:
-        for name in reversed(replaced):
-            _replace(workspace / name, prior[name])
-        if not existed and folder.is_dir() and not any(folder.iterdir()):
-            folder.rmdir()
-        raise
+    with tempfile.TemporaryDirectory(dir=workspace) as tmp:
+        stage = Path(tmp)
+        old, new = stage / "old", stage / WORKSPACE_TOOLS_DIR
+        for name in directories:
+            (stage / name).mkdir(parents=True, exist_ok=True)
+        for name, data in files.items():
+            if name.startswith(WORKSPACE_TOOLS_DIR + "/"):
+                (stage / name).write_bytes(data)
+                (stage / name).chmod(0o644)
+        replaced = []
+        installed = False
+        try:
+            if tools.exists():
+                os.replace(tools, old)
+            if new.exists():
+                folder.mkdir(exist_ok=True)
+                os.replace(new, tools)
+                installed = True
+            for name in _DEPLOYED:
+                if files[name] != prior[name]:
+                    _replace(workspace / name, files[name])
+                    replaced.append(name)
+            if not keep_dir and folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        except BaseException:
+            if installed:
+                os.replace(tools, new)
+            if old.exists():
+                os.replace(old, tools)
+            for name in reversed(replaced):
+                _replace(workspace / name, prior[name])
+            if not existed and folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+            raise
 
 
 def deploy_openharness_bundle(bundle: Path | str, workspace: Path | str) -> Path:
@@ -423,10 +558,13 @@ def deploy_openharness_bundle(bundle: Path | str, workspace: Path | str) -> Path
     files = verified_files(bundle)
     root = Path(workspace).resolve(strict=True)
     with _workspace_lock(root):
-        previous = _current(root)
+        previous, directories = _current(root)
         backup = Path(tempfile.mkdtemp(prefix=".openharness-backup-", dir=root.parent))
-        index = {"workspace": _digest(os.fsencode(root)), "keep_dir": (root / ".openharness").exists(), "files": {}}
+        index = {"workspace": _digest(os.fsencode(root)), "keep_dir": (root / ".openharness").exists(),
+                 "directories": directories, "files": {}}
         try:
+            for name in directories:
+                (backup / name).mkdir(parents=True, exist_ok=True)
             for name, data in previous.items():
                 if data is not None:
                     target = backup / name
@@ -434,28 +572,26 @@ def deploy_openharness_bundle(bundle: Path | str, workspace: Path | str) -> Path
                     target.write_bytes(data)
                 index["files"][name] = _digest(data) if data is not None else None
             (backup / "backup.json").write_bytes(_json(index))
+            files[".openharness/manifest.json"] = files.pop(MANIFEST)
+            mounted = [WORKSPACE_TOOLS_DIR] if f"{WORKSPACE_TOOLS_DIR}/manifest.json" in files else []
+            _install(root, files, mounted, keep_dir=True)
         except BaseException:
             shutil.rmtree(backup)
             raise
-        _install(root, {name: files[MANIFEST if name.endswith(MANIFEST) else name] for name in _DEPLOYED}, keep_dir=True)
         return backup
 
 
 def rollback_openharness_bundle(workspace: Path | str, backup: Path | str) -> None:
     root, source = Path(workspace).resolve(strict=True), Path(backup)
-    if source.is_symlink() or (source / ".openharness").is_symlink():
+    if source.is_symlink() or (source / ".openharness").is_symlink() or (source / "backup.json").is_symlink():
         raise ValueError("Invalid backup path")
     index = json.loads((source / "backup.json").read_bytes())
     if index["workspace"] != _digest(os.fsencode(root)):
         raise ValueError("Backup belongs to another workspace")
-    previous = {}
-    for name in _DEPLOYED:
-        target = source / name
-        if target.is_symlink():
-            raise ValueError("Invalid backup member")
-        data = target.read_bytes() if target.is_file() else None
-        if (_digest(data) if data is not None else None) != index["files"][name]:
-            raise ValueError(f"Corrupt backup for {name}")
-        previous[name] = data
+    # Only discover paths on disk. Never treat names supplied by backup.json as write targets.
+    previous, directories = _current(source)
+    checksums = {name: _digest(data) if data is not None else None for name, data in previous.items()}
+    if checksums != index["files"] or directories != index.get("directories", []):
+        raise ValueError("Corrupt deployment backup")
     with _workspace_lock(root):
-        _install(root, previous, keep_dir=index["keep_dir"])
+        _install(root, previous, directories, keep_dir=index["keep_dir"])

@@ -4,10 +4,17 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
+import sys
+import tempfile
+from contextlib import ExitStack
+from dataclasses import asdict
+from http.client import HTTPException
 from pathlib import Path
 from typing import Sequence
 
 from .api import serve
+from .common import EvalError
 from .engine_adapters import ENGINE_ADAPTERS
 from .eval_engine import AgentEvalPlatform
 from .openharness_bundle import EXPERIENCE_DEFAULTS
@@ -21,8 +28,18 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agent-eval", description="Agent-Eval 2.0: Coding / CLI Agent 评测准入与 Pi 自循环调优平台")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    exams = subparsers.add_parser("stateful-exams", help="列出有状态跨局考卷与晋级条件（离线）")
-    exams.add_argument("--list", action="store_true", required=True, help="显示考卷、指标定义与阈值")
+    from .stateful import EXAMS
+    exams = subparsers.add_parser("stateful-exams", help="列出或执行有状态跨局考卷")
+    action = exams.add_mutually_exclusive_group(required=True)
+    action.add_argument("--list", action="store_true", help="显示考卷、指标定义与阈值")
+    action.add_argument("--run", choices=(*EXAMS, "all"))
+    exams.add_argument("--engine", choices=("mock", "openharness"), default="mock")
+    endpoint = exams.add_mutually_exclusive_group()
+    endpoint.add_argument("--mock-llm", action="store_true", help="启动本地回环模型")
+    endpoint.add_argument("--base-url", help="显式指定回环模型地址")
+    exams.add_argument("--openharness-bin")
+    exams.add_argument("--format", choices=("text", "json"), default="json")
+    exams.add_argument("--output-json", type=Path)
 
     serve_p = subparsers.add_parser("serve", help="启动 Agent-Eval 2.0 Web 控制台与 REST API")
     serve_p.add_argument("--host", default="127.0.0.1")
@@ -88,12 +105,73 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _stateful_exams(args: argparse.Namespace) -> int:
+    from .stateful import (
+        EXAMS, SUITES, LoopbackStatefulMockLLM, MockEpisodeExecutor,
+        OpenHarnessStatefulExecutor, StatefulEpisodeRunner,
+    )
+    if args.list:
+        print(json.dumps(EXAMS, ensure_ascii=False, indent=2))
+        return 0
+    reports = []
+    with ExitStack() as stack:
+        native = args.engine == "openharness"
+        if native and not (args.mock_llm or args.base_url):
+            raise ValueError("openharness requires --mock-llm or an explicit loopback --base-url")
+        peer = stack.enter_context(LoopbackStatefulMockLLM()) if native and args.mock_llm else None
+        for kind in EXAMS if args.run == "all" else [args.run]:
+            suite = SUITES[kind]()
+            if native:
+                root = stack.enter_context(tempfile.TemporaryDirectory(prefix="agent-eval-chronos-"))
+                executor = OpenHarnessStatefulExecutor(
+                    suite, Path(root), openharness_bin=args.openharness_bin,
+                    base_url=peer.base_url if peer else args.base_url,
+                )
+            else:
+                executor = MockEpisodeExecutor(suite)
+            start = len(peer.observed_tools_sha256) if peer else 0
+            report = asdict(StatefulEpisodeRunner(suite.build_exam_spec(), executor).run())
+            if peer:
+                for episode in report["episodes"]:
+                    stop = start + episode["steps"]
+                    episode["verifier_evidence"]["observed_tools_sha256"] = peer.observed_tools_sha256[start:stop]
+                    start = stop
+                if start != len(peer.observed_tools_sha256):
+                    raise ValueError("Wire request count disagrees with OpenHarness step count")
+            if native:
+                receipts = iter(executor.rollback_receipts)
+                for episode in report["episodes"]:
+                    if episode["rollback_triggered"]:
+                        episode["verifier_evidence"]["rollback_receipt"] = next(receipts, None)
+            reports.append(report)
+        if peer and (peer.errors or len(set(peer.observed_tools_sha256)) != 1):
+            raise ValueError("Invalid loopback dialogue or inconsistent wire tool schema")
+    passed = all(r["passed_gate"] for r in reports)
+    result = {"exams": reports, "all_passed": passed} if args.run == "all" else reports[0]
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    if args.output_json:
+        args.output_json.write_text(text + "\n", encoding="utf-8")
+    if args.format == "json":
+        print(text)
+    else:
+        for row in reports:
+            verdict = "PASS" if row["passed_gate"] else "FAIL"
+            print(f"{verdict} {row['exam_kind']} ({row['engine_type']})")
+            for name, value in row["metrics"].items():
+                print(f"  {name} = {value}")
+            if row["gate_reasons"]:
+                print("  " + ", ".join(row["gate_reasons"]))
+    return int(not passed)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "stateful-exams":
-        from .stateful import EXAMS
-        print(json.dumps(EXAMS, ensure_ascii=False, indent=2))
-        return 0
+        try:
+            return _stateful_exams(args)
+        except (EvalError, HTTPException, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            print(f"stateful-exams: {exc}", file=sys.stderr)
+            return 2
     if args.command == "init":
         platform = AgentEvalPlatform(args.data_dir, auto_seed=False)
         print(json.dumps(platform.bootstrap(), ensure_ascii=False, indent=2))

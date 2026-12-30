@@ -19,6 +19,38 @@ MAX_THOUGHT_CHARS = 3000
 TEST_CMD_RE = re.compile(r"\b(pytest|py\.test|unittest|tox|runtests)\b")
 
 
+def read_stateful_turn(path: Path, snapshot: dict, *, session_id: str, active_sha: str | None,
+                       parent_sha: str | None, domain_scope: str) -> dict:
+    """Cross-check the durable 2.0 evidence against the sidecar before grading a native episode."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Missing OpenHarness trajectory")
+    last = ""
+    with path.open(encoding="utf-8") as stream:
+        for line in stream:
+            if line.strip():
+                last = line
+    row = json.loads(last)
+    if (row.get("schema_version") != "2.0" or row.get("engine_type") != "openharness"
+            or row.get("session_id") != session_id or row.get("turn_id") != snapshot["turn_id"]):
+        raise ValueError("Unexpected OpenHarness trajectory identity")
+    lineage = row["lineage"]
+    if (lineage.get("active_bundle_sha256") != active_sha or lineage.get("parent_sha256") != parent_sha
+            or lineage.get("domain_scope") != domain_scope):
+        raise ValueError("Unexpected OpenHarness trajectory lineage")
+    watchdog, kernel = row["watchdog"], row["kernel_protection"]
+    if (watchdog != snapshot["watchdog"] or type(watchdog.get("degradation_detected")) is not bool
+            or watchdog.get("recommended_rollback_sha256") != (parent_sha if watchdog["degradation_detected"] else None)):
+        raise ValueError("Inconsistent OpenHarness watchdog")
+    if not re.fullmatch("[0-9a-f]{64}", kernel.get("tools_sha256") or ""):
+        raise ValueError("Missing OpenHarness tool fingerprint")
+    for key in ("tools_sha256", "synthesized_tools_registered", "synthesized_tools_invoked",
+                "synthesized_tool_scopes_invoked", "custom_tool_failures", "recalled_experiences"):
+        if kernel.get(key) != snapshot["kernel_protection"].get(key):
+            raise ValueError(f"Inconsistent OpenHarness {key}")
+    lineage.setdefault("recalled_experiences", kernel.get("recalled_experiences", []))
+    return standard_trajectory(row)
+
+
 def standard_trajectory(data: dict) -> dict:
     """Normalize required 2.0 fields and redact the whole event, including free text."""
     usage = data["usage"]

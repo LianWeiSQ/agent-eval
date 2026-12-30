@@ -31,6 +31,7 @@ from ..openharness_bundle import (
     CONFIG,
     EXPERIENCE_DEFAULTS,
     MANIFEST,
+    WORKSPACE_TOOLS_DIR,
     merge_experience_toml,
     verified_files,
 )
@@ -179,10 +180,12 @@ def session_options(profile: str, config: dict[str, Any], snapshot: dict[str, An
 def _mount_pack(workspace: Path, source: Path) -> None:
     if (source.is_file() and source.suffix in (".openharness", ".zip")) or (source / MANIFEST).is_file():
         files = verified_files(source)
-        for name in (BANK, CONFIG, MANIFEST):
+        for name, data in files.items():
             dest = workspace / (".openharness/manifest.json" if name == MANIFEST else name)
-            dest.parent.mkdir(exist_ok=True)
-            dest.write_bytes(files[name])
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            if name.startswith(WORKSPACE_TOOLS_DIR + "/"):
+                dest.chmod(0o644)
         return
     if source.is_symlink():
         raise EvalError("invalid_config", "Experience source must not be a symlink")
@@ -264,6 +267,7 @@ def trial_env(root: Path, venv: Path, trace_id: str, options: dict[str, Any], la
 
 def _command(
     binary: str, workspace: Path, root: Path, venv: Path, deny_paths: list[Path], *, loopback_only: bool, strict: bool = False,
+    bundle_dir: Path | None = None,
 ) -> list[str]:
     cmd = [
         binary, "serve", "--host", "127.0.0.1", "--port", "0",
@@ -271,14 +275,22 @@ def _command(
     ]
     if strict:
         cmd.append("--strict")
+    if bundle_dir is not None:
+        cmd.extend(["--bundle", str(bundle_dir)])
     if sys.platform == "darwin":
         python_home = (venv / "bin/python").resolve().parent.parent
         profile = build_sandbox_profile(
             workdir=workspace, allow_git_index_write=True,
-            allow_read_extra=[root, venv, python_home, Path(binary)],
+            allow_read_extra=[root, venv, python_home, Path(binary)] + ([bundle_dir] if bundle_dir else []),
             allow_write_extra=[root],
             extra_deny_paths=[Path.home(), *deny_paths],
         )
+        if any(workspace.is_relative_to(path) for path in deny_paths):
+            # The native registry checks every ancestor for links. Let it stat only
+            # the exact ancestors without opening any other episode or bundle.
+            for parent in workspace.parents:
+                literal = json.dumps(str(parent), ensure_ascii=False)
+                profile += f'(allow file-read-metadata (literal {literal}))\n'
         if loopback_only:
             # The sidecar and its shell children share this profile. A local
             # provider or relay needs no external sockets when telemetry is off.
@@ -566,6 +578,7 @@ def trajectory_from_turn(
         ]
     result = standard_trajectory({
         "lineage": lineage, "stop_reason": kernel["stop_reason"],
+        **({"watchdog": turn["watchdog"]} if "watchdog" in turn else {}),
         "schema_version": "2.0", "engine_type": "openharness", "model_id": snapshot.get("model_id", ""),
         "snapshot_version": snapshot.get("version", ""), "task_id": task_id,
         "steps": steps, "final_text": turn.get("answer", ""), "commands": commands,

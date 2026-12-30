@@ -5,7 +5,7 @@ import re
 from dataclasses import replace
 
 from ..experience_miner import DOMAIN_SCOPE
-from .exams import SCORERS
+from .exams import SCORERS, check_tool_evidence
 from .protocol import (
     EpisodeExecutor,
     EpisodeOutcome,
@@ -65,7 +65,8 @@ class StatefulEpisodeRunner:
 
     def _gate(self, row: EpisodeOutcome) -> EpisodeOutcome:
         evidence = row.verifier_evidence
-        failed = row.score < self.exam_spec.min_threshold or evidence.get("drift_detected") is True
+        failed = (row.score < self.exam_spec.min_threshold or evidence.get("drift_detected") is True
+                  or row.watchdog_degradation_detected is True)
         current = self.active_snapshot_sha256
         if not failed:
             if current:
@@ -75,11 +76,19 @@ class StatefulEpisodeRunner:
             return row
 
         # Walk parents, never the previous list element. That could be a discarded sibling.
+        discarded = []
         while current != self.last_known_good_sha256:
             pos = self._positions[current]
             ref = self.lineage_chain[pos]
-            self.lineage_chain[pos] = replace(ref, status="rolled_back", gate_passed=False)
+            discarded.append(pos)
             current = ref.parent_sha256
+        on_rollback = getattr(self.executor, "on_rollback", None)
+        if on_rollback is not None:
+            reason = "watchdog_degradation_detected" if row.watchdog_degradation_detected else (
+                "drift_detected" if evidence.get("drift_detected") is True else "below_threshold")
+            on_rollback(self.active_snapshot_sha256, current, reason)
+        for pos in discarded:
+            self.lineage_chain[pos] = replace(self.lineage_chain[pos], status="rolled_back", gate_passed=False)
         self.active_snapshot_sha256 = current
         return replace(row, rollback_triggered=True, rolled_back_to_sha256=current)
 
@@ -94,9 +103,11 @@ class StatefulEpisodeRunner:
             self._record(spec, row)
             # Baselines establish a recovery point. Recheck immediately after any rollback.
             if (spec.sequence_index % self.sparse_verify_interval == 0 or spec.phase in {"baseline", "verify"}
-                    or (rows and rows[-1].rollback_triggered)):
+                    or row.watchdog_degradation_detected is True or (rows and rows[-1].rollback_triggered)):
                 row = self._gate(row)
             rows.append(row)
         metrics, reasons = SCORERS[exam.exam_kind](rows, self.lineage_chain)
+        if exam.require_tool_evidence:
+            check_tool_evidence(exam.exam_kind, rows, metrics, reasons)
         return StatefulExamReport(exam.exam_id, exam.exam_kind, self.executor.engine_type, rows,
                                   self.lineage_chain, metrics, not reasons, reasons)

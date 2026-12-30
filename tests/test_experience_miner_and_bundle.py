@@ -536,3 +536,147 @@ def test_old_python_manifest_and_legacy_bank_paths(tmp_path, card):
             stream.writestr(name, data)
     assert bundle.verify_openharness_bundle(archive)["parent_sha256"] is None
     assert bundle.verified_files(archive)[bundle.BANK] == files[bank]
+
+
+def _tools(name="alpha_calc", runtime="python3"):
+    source = "print(42)\n" if runtime == "python3" else "echo 42\n"
+    return {"schema_version": "openharness.tools_manifest.v1", "tools": [{
+        "name": name, "runtime": runtime, "domain_scope": "coding/python", "description": "Calculate a value.",
+        "args_schema": {"type": "object"}, "verified_self_test": True, "created_at_ms": 42,
+        "self_test_cmd": f'{runtime} "$OPENHARNESS_CUSTOM_TOOL_SCRIPT"',
+        "source_code": source, "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
+    }]}
+
+
+@pytest.mark.parametrize("archive", [False, True])
+def test_tools_bundle_round_trip_and_physical_rollback(tmp_path, card, archive):
+    registry = _tools()
+    registry["tools"] += _tools("beta_calc", "sh")["tools"]
+    pack = export(tmp_path / "tools", card, tools_manifest=registry, archive=archive)
+    manifest = bundle.verify_openharness_bundle(pack)
+    assert len(manifest) == 12 and manifest["files"][-1]["role"] == "tools_manifest"
+    assert manifest["gate_summary"]["zero_secret_scan"]["files"] == [
+        "policy.toml", "experiences.jsonl", "tools_manifest.json", "manifest.json",
+    ]
+    files = bundle.verified_files(pack)
+    assert json.loads(files[".openharness/tools/manifest.json"]) == registry
+    root = tmp_path / "ws"
+    root.mkdir()
+    empty = bundle.deploy_openharness_bundle(pack, root)
+    folder = root / ".openharness/tools"
+    for name in ("manifest.json", "alpha_calc.py", "beta_calc.sh"):
+        assert (folder / name).read_bytes() == files[f".openharness/tools/{name}"]
+        assert (folder / name).stat().st_mode & 0o777 == 0o644
+    child = export(tmp_path / "child", card, tools_manifest=_tools("poison"), parent_sha256=manifest["bundle_sha256"])
+    backup = bundle.deploy_openharness_bundle(child, root)
+    assert ".openharness/tools/alpha_calc.py" in json.loads((backup / "backup.json").read_text())["files"]
+    assert (folder / "poison.py").exists() and not (folder / "alpha_calc.py").exists()
+    (folder / "late.sh").write_bytes(b"exit 2")
+    bundle.rollback_openharness_bundle(root, backup)
+    assert {p.name for p in folder.iterdir()} == {"manifest.json", "alpha_calc.py", "beta_calc.sh"}
+    assert json.loads((folder / "manifest.json").read_bytes()) == registry
+    bundle.rollback_openharness_bundle(root, empty)
+    assert not list(root.iterdir())
+
+
+@pytest.mark.parametrize("patch", [
+    {"runtime": "bash"}, {"name": "../bad"}, {"name": "a"}, {"domain_scope": "/bad"}, {"created_at_ms": True},
+    {"created_at_ms": -1}, {"description": "  "}, {"description": "x" * 241}, {"self_test_cmd": ""},
+    {"verified_self_test": 1}, {"source_sha256": "a" * 64}, {"args_schema": {"type": "array"}},
+    {"args_schema": {"type": "object", "password": "placeholder"}}, {"unknown": 1},
+    {"source_code": "x" * 32769}, {"source_code": "\0"}, {"source_code": " "},
+    {"source_code": "api_key = 'placeholder'"}, {"description": "Bearer placeholder"},
+])
+def test_reject_invalid_tools_on_export(tmp_path, card, patch):
+    registry = _tools()
+    record = registry["tools"][0]
+    record.update(patch)
+    if "source_code" in patch:
+        record["source_sha256"] = hashlib.sha256(record["source_code"].encode()).hexdigest()
+    with pytest.raises(ValueError):
+        export(tmp_path / "bad", card, tools_manifest=registry)
+    assert not (tmp_path / "bad").exists()
+
+
+def test_tools_limits_executable_members_and_tampered_sources(tmp_path, card):
+    registry = _tools()
+    registry["tools"] = [_tools(f"calc{i}")["tools"][0] for i in range(32)]
+    for invalid in ({**registry, "extra": 1}, {**registry, "schema_version": "other"},
+                    {**registry, "tools": registry["tools"] + _tools()["tools"]},
+                    {**registry, "tools": _tools()["tools"] * 2}):
+        with pytest.raises(ValueError):
+            export(tmp_path / "invalid", card, tools_manifest=invalid)
+    pack = export(tmp_path / "valid", card, tools_manifest=registry)
+    for filename in ("raw.py", "raw.sh"):
+        member = pack / filename
+        member.write_bytes(b"exit")
+        with pytest.raises(ValueError, match="Executable"):
+            bundle.verify_openharness_bundle(pack)
+        member.unlink()
+    tools = pack / bundle.TOOLS_MANIFEST
+    tools.chmod(0o755)
+    with pytest.raises(ValueError, match="Executable"):
+        bundle.verify_openharness_bundle(pack)
+    tools.chmod(0o644)
+    registry["tools"][0]["source_code"] = "print(41)"
+    tools.write_bytes(bundle._json(registry))
+    with pytest.raises(ValueError, match="SHA-256"):
+        bundle.verify_openharness_bundle(pack)
+    # Recomputing file and bundle hashes cannot authorize a stale source digest.
+    manifest = json.loads((pack / "manifest.json").read_bytes())
+    manifest["files"][-1].update(bytes=tools.stat().st_size, sha256=hashlib.sha256(tools.read_bytes()).hexdigest())
+    manifest["bundle_sha256"] = bundle._fingerprint(manifest["files"])
+    (pack / "manifest.json").write_bytes(bundle._json(manifest))
+    with pytest.raises(ValueError, match="source_sha256"):
+        bundle.verify_openharness_bundle(pack)
+
+
+def test_failed_registry_swap_and_corrupt_backup_are_transactional(tmp_path, card, monkeypatch):
+    tools = tmp_path / "workspace/.openharness/tools"
+    root = tools.parent.parent
+    tools.mkdir(parents=True)
+    old = tools / "previous.py"
+    old.write_bytes(b"original")
+    pack = export(tmp_path / "new", card, tools_manifest=_tools())
+    replace = os.replace
+
+    def fail_config(src, dst):
+        if dst == root / bundle.CONFIG:
+            raise OSError("config write failed")
+        replace(src, dst)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_config)
+        with pytest.raises(OSError):
+            bundle.deploy_openharness_bundle(pack, root)
+    assert old.read_bytes() == b"original" and not (tools / "alpha_calc.py").exists()
+    backup = bundle.deploy_openharness_bundle(pack, root)
+    (backup / bundle.WORKSPACE_TOOLS_DIR / old.name).write_bytes(b"edited")
+    with pytest.raises(ValueError, match="Corrupt"):
+        bundle.rollback_openharness_bundle(root, backup)
+    assert (tools / "alpha_calc.py").read_bytes() == b"print(42)\n"
+    (tools / "linked").symlink_to(tmp_path)
+    with pytest.raises(ValueError, match="tools"):
+        bundle.deploy_openharness_bundle(pack, root)
+
+
+def test_no_tools_preserves_original_bytes(tmp_path, card, monkeypatch):
+    monkeypatch.setattr(bundle.time, "time_ns", lambda: 42_000_000)
+    before = export(tmp_path / "before", card)
+    after = export(tmp_path / "after", card, tools_manifest=None)
+    assert {p.name: p.read_bytes() for p in before.iterdir()} == {p.name: p.read_bytes() for p in after.iterdir()}
+
+
+def test_native_doctor_verifies_tools_manifest(tmp_path, card):
+    binary = os.getenv("OPENHARNESS_BIN")
+    if not binary:
+        pytest.skip("Set OPENHARNESS_BIN for native tool verification")
+    pack = export(tmp_path / "native", card, tools_manifest=_tools(), domain_scope="coding/python")
+    root = tmp_path / "workspace"
+    root.mkdir()
+    proc = subprocess.run([binary, "doctor", "--workspace", str(root), "--bundle", str(pack), "--format", "json"],
+                          env={"HOME": str(tmp_path)}, capture_output=True, text=True, timeout=15)
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert result["ok"] and result["bundle"]["verified"]
+    assert result["bundle"]["bundle_sha256"] == bundle.verify_openharness_bundle(pack)["bundle_sha256"]

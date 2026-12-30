@@ -44,6 +44,9 @@ class EpisodeOutcome:
     rollback_triggered: bool = False
     rolled_back_to_sha256: str | None = None
     verifier_evidence: dict[str, Any] = field(default_factory=dict)
+    invoked_custom_tool_scopes: list[str] = field(default_factory=list)
+    watchdog_degradation_detected: bool = False
+    watchdog_recommended_rollback_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,7 @@ class StatefulExamSpec:
     exam_kind: ExamKind
     episodes: tuple[EpisodeSpec, ...]
     min_threshold: float = 0.5
+    require_tool_evidence: bool = False
 
 
 class EpisodeExecutor(Protocol):
@@ -72,3 +76,9 @@ class EpisodeExecutor(Protocol):
     def execute_episode(self, spec: EpisodeSpec, input_snapshot_sha256: str | None) -> EpisodeOutcome:
         """Mount the supplied parent, apply any injection, verify locally and return the candidate hash."""
         ...
+
+
+class RollbackExecutor(EpisodeExecutor, Protocol):
+    """Optional lifecycle hook for executors owning physical snapshot state."""
+
+    def on_rollback(self, from_sha256: str | None, to_sha256: str | None, reason: str) -> None: ...
