@@ -15,6 +15,7 @@ from .runner import StatefulEpisodeRunner
 from .suites import (
     SUITES,
     CrossDomainInterferenceSuite,
+    LifecycleHookGuardrailSuite,
     PoisonAndRuleDriftSuite,
     StatefulExamSuite,
     ZeroPriorRuleDiscoverySuite,
@@ -27,6 +28,7 @@ __all__ = [
     "EpisodeExecutor",
     "EpisodeOutcome",
     "EpisodeSpec",
+    "LifecycleHookGuardrailSuite",
     "LoopbackStatefulMockLLM",
     "MockEpisodeExecutor",
     "OpenHarnessStatefulExecutor",

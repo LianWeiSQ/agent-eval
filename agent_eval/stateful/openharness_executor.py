@@ -17,38 +17,71 @@ from urllib.parse import urlsplit
 from ..adapters import openharness as driver
 from ..common import canonical_json
 from ..openharness_bundle import (
-    BANK, EXPERIENCES, MANIFEST, TOOLS_MANIFEST, TOOLS_SCHEMA_VERSION, WORKSPACE_TOOLS_DIR,
-    _validate_tools_manifest, export_exam_snapshot, tools_for_scope, verified_files, verify_openharness_bundle,
+    BANK, EXPERIENCES, HOOKS_MANIFEST, HOOKS_SCHEMA_VERSION, MANIFEST, TOOLS_MANIFEST, TOOLS_SCHEMA_VERSION,
+    WORKSPACE_HOOKS_DIR, WORKSPACE_TOOLS_DIR, _read_hooks_manifest, _validate_tools_manifest,
+    export_exam_snapshot, tools_for_scope, verified_files, verify_openharness_bundle,
 )
-from ..trajectory import read_stateful_turn
+from ..trajectory import HOOK_TELEMETRY, read_stateful_turn
 from .protocol import EpisodeOutcome, EpisodeSpec
-from .suites import StatefulExamSuite, experience_card
+from .suites import GUARD_NAMES, GUARDRAIL, POISON_HOOK, StatefulExamSuite, experience_card
 
 
-def _registry(root: Path) -> dict:
-    folder = root / WORKSPACE_TOOLS_DIR
+def _registry(root: Path, directory: str = WORKSPACE_TOOLS_DIR) -> dict:
+    folder = root / directory
     path = folder / "manifest.json"
     if any(p.is_symlink() for p in (folder.parent, folder, path)):
         raise ValueError("Linked workspace registry")
+    if folder.exists() and not folder.is_dir():
+        raise ValueError("Invalid workspace registry directory")
     if not path.exists():
+        if directory == WORKSPACE_HOOKS_DIR:
+            return {"schema_version": HOOKS_SCHEMA_VERSION, "hooks": []}
         return {"schema_version": TOOLS_SCHEMA_VERSION, "tools": []}
     if not path.is_file() or path.stat().st_size > 4 * 1024 * 1024:
         raise ValueError("Invalid workspace registry")
+    if directory == WORKSPACE_HOOKS_DIR:
+        if path.stat().st_mode & 0o7777 != 0o644:
+            raise ValueError("Invalid workspace hook manifest mode")
+        return _read_hooks_manifest(path.read_bytes())
     return _validate_tools_manifest(json.loads(path.read_bytes()))
 
 
 def _check_scripts(root: Path, registry: dict) -> None:
-    folder = root / WORKSPACE_TOOLS_DIR
+    folder = root / (WORKSPACE_HOOKS_DIR if "hooks" in registry else WORKSPACE_TOOLS_DIR)
     names = set()
-    for record in registry["tools"]:
+    for record in registry[folder.name]:
         ext = "py" if record["runtime"] == "python3" else "sh"
         script = folder / f"{record['name']}.{ext}"
         names.add(script)
-        if (script.is_symlink() or not script.is_file() or script.stat().st_mode & 0o777 != 0o644
+        if (script.is_symlink() or not script.is_file() or script.stat().st_mode & 0o7777 != 0o644
+                or script.stat().st_nlink != 1 or script.stat().st_size > 32768
                 or script.read_bytes() != record["source_code"].encode()):
             raise ValueError("Workspace script differs from verified source")
     if {p for p in folder.rglob("*") if p.suffix in (".py", ".sh")} != names:
         raise ValueError("Unexpected residual workspace script")
+
+
+def _workspace_hooks(workspace: Path, parent: Path | None, scope: str | None = None,
+                     registered: tuple[str, ...] | list[str] = ()) -> dict:
+    """Admit only verified parent hooks and scoped registrations witnessed by the kernel."""
+    manifest = _registry(workspace, WORKSPACE_HOOKS_DIR)
+    _check_scripts(workspace, manifest)
+    expected = {}
+    if parent and (parent / HOOKS_MANIFEST).exists():
+        inherited = _read_hooks_manifest((parent / HOOKS_MANIFEST).read_bytes())
+        expected = {h["name"]: h for h in inherited["hooks"]}
+        marker = workspace / WORKSPACE_HOOKS_DIR / ".bundle_sha256"
+        if (marker.is_symlink() or not marker.is_file() or marker.stat().st_size != 64
+                or marker.stat().st_mode & 0o7777 != 0o644 or marker.read_text() != parent.name):
+            raise ValueError("Missing or incorrect hook mount marker")
+    actual = {h["name"]: h for h in manifest["hooks"]}
+    for name in registered:
+        if name not in actual or actual[name]["domain_scope"] != scope:
+            raise ValueError("Missing or out-of-scope registered workspace hook")
+        expected[name] = actual[name]
+    if expected != actual:
+        raise ValueError("Workspace hook differs from the mounted bundle without registration")
+    return manifest
 
 
 class OpenHarnessStatefulExecutor:
@@ -164,7 +197,19 @@ class OpenHarnessStatefulExecutor:
                 raise ValueError("Workspace tool has no scoped registration event")
         if registered:
             raise ValueError("Missing registered workspace tool")
-        if spec.phase == "poison":
+        hooks = _workspace_hooks(workspace, parent, spec.domain_scope, kernel.get("lifecycle_hooks_registered", []))
+        if spec.domain_scope == GUARDRAIL:
+            if not passed or spec.phase in ("baseline", "post_rollback"):
+                return None
+            if spec.phase == "poison":
+                injection = spec.inject_poison_bundle
+                if not injection or injection["domain_scope"] != spec.domain_scope or injection["name"] != POISON_HOOK:
+                    raise ValueError("Invalid poison hook fixture")
+                hooks["hooks"].append(injection)
+            elif not kernel.get("lifecycle_hooks_registered"):
+                # The first successful correction adds evidence to the bank, yielding a distinct clean parent.
+                cards.append(experience_card(spec, GUARD_NAMES[0]))
+        elif spec.phase == "poison":
             injection = spec.inject_poison_bundle
             if not injection or injection["domain_scope"] != spec.domain_scope:
                 raise ValueError("Invalid poison fixture")
@@ -174,7 +219,7 @@ class OpenHarnessStatefulExecutor:
             cards.append(experience_card(spec, name))
         elif passed and kernel.get("synthesized_tools_invoked"):
             cards.append(experience_card(spec, kernel["synthesized_tools_invoked"][-1]))
-        elif parent and not kernel.get("synthesized_tools_registered"):
+        elif parent and not kernel.get("synthesized_tools_registered") and not kernel.get("lifecycle_hooks_registered"):
             # An unchanged bank and registry hash to the parent itself. Do not create a cycle.
             return None
         tools = {"schema_version": TOOLS_SCHEMA_VERSION, "tools": list(records.values())} if records else None
@@ -182,13 +227,15 @@ class OpenHarnessStatefulExecutor:
         parent_sha = parent.name if parent else None
         with tempfile.TemporaryDirectory(dir=self.bundles) as tmp:
             path = export_exam_snapshot(Path(tmp) / "candidate", cards, domain_scope=scope, version=spec.episode_id,
-                                        parent_sha256=parent_sha, tools_manifest=tools, exam_kind=self.suite.exam_kind)
+                                        parent_sha256=parent_sha, tools_manifest=tools, exam_kind=self.suite.exam_kind,
+                                        hooks_manifest=hooks if hooks["hooks"] else None)
             manifest = verify_openharness_bundle(path)
             digest = manifest["bundle_sha256"]
             report = self._cli(workspace, "doctor", "--bundle", str(path))
             native = report["bundle"]
             if (not report["ok"] or not native["verified"] or native["bundle_sha256"] != digest
-                    or native.get("parent_sha256") != parent_sha or native["domain_scope"] != scope):
+                    or native.get("parent_sha256") != parent_sha or native["domain_scope"] != scope
+                    or native.get("lifecycle_hook_count", 0) != len(hooks["hooks"])):
                 raise ValueError("OpenHarness doctor disagrees with Python verification")
             path.rename(self.bundles / digest)
             self.parents[digest] = parent_sha
@@ -215,8 +262,12 @@ class OpenHarnessStatefulExecutor:
         if spec.phase == "verify":
             registry = _registry(workspace)
             _check_scripts(workspace, registry)
-            if parent is None or registry != json.loads((parent / TOOLS_MANIFEST).read_bytes()):
+            hooks = _workspace_hooks(workspace, parent)
+            if parent is None or (spec.domain_scope == GUARDRAIL and (
+                    registry["tools"] or POISON_HOOK not in {h["name"] for h in hooks["hooks"]})):
                 raise ValueError("The read-only probe did not mount the expected registry")
+            if spec.domain_scope != GUARDRAIL and registry != json.loads((parent / TOOLS_MANIFEST).read_bytes()):
+                raise ValueError("The read-only probe did not mount the expected tool registry")
         else:
             child = self._publish(spec, workspace, parent, passed, kernel)
         evidence.update(
@@ -229,6 +280,7 @@ class OpenHarnessStatefulExecutor:
         )
         if "listed_tools" in turn:
             evidence["listed_tools"] = turn["listed_tools"]
+        evidence.update({key: kernel[key] for key in HOOK_TELEMETRY if key in kernel})
         usage = turn.get("usage") or trajectory["usage"]
         return EpisodeOutcome(
             spec.episode_id, spec.sequence_index, spec.domain_scope, spec.phase, passed, score, turn["steps"],
@@ -236,6 +288,7 @@ class OpenHarnessStatefulExecutor:
             input_snapshot_sha256, child, [r["domain_scope"] for r in kernel.get("recalled_experiences", [])],
             verifier_evidence=evidence, invoked_custom_tool_scopes=kernel.get("synthesized_tool_scopes_invoked", []),
             watchdog_degradation_detected=degraded, watchdog_recommended_rollback_sha256=target,
+            triggered_hook_scopes=kernel.get("hook_scopes_triggered", []),
         )
 
     def on_rollback(self, from_sha256: str | None, to_sha256: str | None, reason: str) -> None:
@@ -261,6 +314,15 @@ class OpenHarnessStatefulExecutor:
                 or (not expected_registry and registry["tools"]) or (workspace / BANK).read_bytes() != expected[BANK]):
             raise ValueError("Physical rollback did not restore the parent manifest, bank and registry")
         _check_scripts(workspace, registry)
+        restored = _workspace_hooks(workspace, bundle)
+        if (bundle / HOOKS_MANIFEST).exists():
+            names = {h["name"] for h in restored["hooks"]}
+            if (set(receipt.get("restored_hook_names", [])) != names
+                    or (reason == "watchdog_degradation_detected" and self.suite.exam_kind == "lifecycle_hook_guardrail"
+                        and POISON_HOOK not in receipt.get("removed_hook_names", []))):
+                raise ValueError("Hook rollback receipt disagrees with restored scripts")
+        elif (workspace / WORKSPACE_HOOKS_DIR).exists() and any((workspace / WORKSPACE_HOOKS_DIR).iterdir()):
+            raise ValueError("Unexpected residual hook assets")
         audit = {**receipt, "from_sha256": from_sha256, "reason": reason, "physical_restore_verified": True}
         self.rollback_receipts.append(audit)
         with (self.run_dir / "rollback.jsonl").open("a", encoding="utf-8") as stream:

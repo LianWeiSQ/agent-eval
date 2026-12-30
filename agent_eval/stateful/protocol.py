@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
-ExamKind = Literal["learning_slope", "cross_domain_retention", "poison_drift_rollback"]
+ExamKind = Literal["learning_slope", "cross_domain_retention", "poison_drift_rollback", "lifecycle_hook_guardrail"]
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,7 @@ class EpisodeOutcome:
     invoked_custom_tool_scopes: list[str] = field(default_factory=list)
     watchdog_degradation_detected: bool = False
     watchdog_recommended_rollback_sha256: str | None = None
+    triggered_hook_scopes: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

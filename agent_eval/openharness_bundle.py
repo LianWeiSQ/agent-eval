@@ -1,4 +1,4 @@
-"""Export, audit and deploy OpenHarness experience and synthesized tool bundles."""
+"""Export, audit and deploy OpenHarness experience, tool and lifecycle hook bundles."""
 from __future__ import annotations
 
 import hashlib
@@ -40,11 +40,34 @@ EXPERIENCES = "experiences.jsonl"
 TOOLS_MANIFEST = "tools_manifest.json"
 TOOLS_SCHEMA_VERSION = "openharness.tools_manifest.v1"
 WORKSPACE_TOOLS_DIR = ".openharness/tools"
-_ROLES = {POLICY: "policy", EXPERIENCES: "experiences", TOOLS_MANIFEST: "tools_manifest"}
+HOOKS_MANIFEST = "hooks_manifest.json"
+HOOKS_SCHEMA_VERSION = "openharness.hooks_manifest.v1"
+WORKSPACE_HOOKS_DIR = ".openharness/hooks"
+_ROLES = {POLICY: "policy", EXPERIENCES: "experiences", TOOLS_MANIFEST: "tools_manifest",
+          HOOKS_MANIFEST: "hooks_manifest"}
+_REGISTRIES = {TOOLS_MANIFEST: WORKSPACE_TOOLS_DIR, HOOKS_MANIFEST: WORKSPACE_HOOKS_DIR}
+_BUILTIN_TOOLS = {
+    "cluster_exec", "log_window", "read", "write", "edit", "glob", "grep", "ls", "custom_tool",
+    "bash", "web_fetch", "code_search", "read_artifact", "memory_read", "memory_write", "todowrite",
+    "todoread", "question", "task", "lifecycle_hook",
+}
 _TOOL_FIELDS = {
     "name", "description", "runtime", "domain_scope", "args_schema", "self_test_cmd",
     "source_code", "source_sha256", "created_at_ms", "verified_self_test",
 }
+_HOOK_FIELDS = (_TOOL_FIELDS - {"args_schema"}) | {"phase", "priority", "timeout_ms", "target_tools"}
+# Additional native SecretRedactor formats outside the experience bank's credential rules.
+_HOOK_SECRET = re.compile(
+    r"""\b(?:[A-Za-z][A-Za-z0-9+.-]{1,15}://[^/\s:@"'<>\[\]?#]*:[^/\s@"'<>\[\]?#]+@"""
+    r"|(?:ABIA|ACCA)[0-9A-Z]{16}\b|LTAI[0-9A-Za-z]{12,24}\b|AKID[0-9A-Za-z]{32}\b"
+    r"|xox[baprs]-[A-Za-z0-9-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}\b"
+    r"|hf_[A-Za-z0-9]{24,}\b|AIza[A-Za-z0-9_-]{35}|eyJ[\w-]{10,}\.e[yYwW][\w-]{10,}\.[\w-]{15,}"
+    r"|(?i:(?:client-key|client-certificate|certificate-authority)-data)[\"']?\s*[:=]\s*[\"']?[\w+/=-]{32,}"
+    r"|(?i:(?:\w+_)?(?:access_?key(?:_?(?:id|secret))?|secret_?(?:access_?key|id)|service_?account_?token"
+    r"|kube_?token|k8s_?token))[\"']?\s*[:=]\s*[\"']?[\w.~+/=-]{16,}"
+    r"|(?i:(?:[\w.-]+_)?(?:passwd|pwd|passphrase))[\"']?\s*[:=]\s*[\"']?[\w!#$%&*+./:?@^~|=-]{4,}"
+    r"|token\s*:\s*[\"']?[\w.~+/=-]{20,})", re.ASCII,
+)
 _MANIFEST_FIELDS = {
     "schema_version", "bundle_id", "version", "domain", "domain_scope", "parent_sha256",
     "preset", "issuer", "created_at_ms", "gate_summary", "files", "bundle_sha256",
@@ -170,6 +193,71 @@ def tools_for_scope(manifest: dict, active_scope: str | None) -> list[dict]:
     return [tool for tool in manifest["tools"] if domain_scope_allows(tool["domain_scope"], active_scope)]
 
 
+def _validate_hooks_manifest(raw: dict) -> dict:
+    """Apply the native record schema, including the two serde array defaults."""
+    if (not isinstance(raw, dict) or raw.keys() - {"schema_version", "hooks"}
+            or raw.get("schema_version") != HOOKS_SCHEMA_VERSION
+            or not isinstance(raw.get("hooks", []), list) or len(raw.get("hooks", [])) > 16):
+        raise ValueError("Invalid hooks_manifest schema or hook count")
+    names = set()
+    hooks = []
+    for record in raw.get("hooks", []):
+        if not isinstance(record, dict) or (record.keys() | {"target_tools"}) != _HOOK_FIELDS:
+            raise ValueError("Invalid hooks_manifest record")
+        hook = {"target_tools": [], **record}
+        name, phase, targets = hook["name"], hook["phase"], hook["target_tools"]
+        if (not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9_-]{1,47}", name)
+                or name in names or name in _BUILTIN_TOOLS or hook["runtime"] not in ("python3", "sh")
+                or hook["verified_self_test"] is not True):
+            raise ValueError("Invalid or unverified lifecycle hook")
+        names.add(name)
+        _validate_scope(hook["domain_scope"])
+        for field, low, high in (("priority", 0, 1000), ("timeout_ms", 500, 15000), ("created_at_ms", 0, 2**64 - 1)):
+            if type(hook[field]) is not int or not low <= hook[field] <= high:
+                raise ValueError(f"Invalid lifecycle hook {field}")
+        if phase not in ("pre_tool_use", "post_tool_use", "before_finish") or not isinstance(targets, list):
+            raise ValueError("Invalid lifecycle hook phase or target_tools")
+        if phase == "before_finish":
+            if targets:
+                raise ValueError("before_finish requires empty target_tools")
+        elif (not 1 <= len(targets) <= 16 or any(
+                not isinstance(t, str) or t == "lifecycle_hook"
+                or (t != "*" and not re.fullmatch("[a-z][a-z0-9_-]{1,63}", t)) for t in targets)
+                or len(set(targets)) != len(targets)):
+            raise ValueError("Invalid lifecycle hook target_tools")
+        for field in ("description", "self_test_cmd", "source_code"):
+            value = hook[field]
+            if not isinstance(value, str) or not value.strip() or (field != "description" and "\0" in value):
+                raise ValueError(f"Invalid lifecycle hook {field}")
+            assert_no_secrets(value)
+        source = hook["source_code"].encode("utf-8")
+        if (len(source) > 32768 or len(hook["description"]) > 240
+                or len(hook["self_test_cmd"].encode()) > 2048 or hook["source_sha256"] != _digest(source)):
+            raise ValueError("Invalid lifecycle hook size or source_sha256")
+        assert_no_secrets(hook)
+        if any(_HOOK_SECRET.search(value) for value in (name, *targets, hook["domain_scope"], hook["description"],
+                                                        hook["self_test_cmd"], hook["source_code"])):
+            raise ValueError("Secret detected in lifecycle hook")
+        hooks.append(hook)
+    return {"schema_version": HOOKS_SCHEMA_VERSION, "hooks": hooks}
+
+
+def _read_hooks_manifest(data: bytes) -> dict:
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("Duplicate hooks_manifest field")
+        return fields
+
+    return _validate_hooks_manifest(json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields))
+
+
+def hooks_for_scope(manifest: dict, active_scope: str | None) -> list[dict]:
+    """Return visible hooks in runtime order, without modifying the signed manifest."""
+    return sorted((h for h in manifest.get("hooks", []) if domain_scope_allows(h["domain_scope"], active_scope)),
+                  key=lambda h: (h["priority"], h["name"]))
+
+
 def _validate_parent(parent: str | None) -> None:
     if parent is not None and (not isinstance(parent, str) or not re.fullmatch("[0-9a-f]{64}", parent)):
         raise ValueError("Invalid parent_sha256")
@@ -200,7 +288,7 @@ def export_openharness_bundle(
     langfuse_host: str = "http://127.0.0.1:3000", domain: str = "coding",
     domain_scope: str = "coding", parent_sha256: str | None = None, preset: str = "open-evolve",
     bundle_id: str | None = None, gate_summary: dict | None = None, archive: bool = False,
-    tools_manifest: dict | None = None,
+    tools_manifest: dict | None = None, hooks_manifest: dict | None = None,
 ) -> Path:
     """Publish a new directory or ZIP (.zip or archive=True for a .openharness file)."""
     _validate_scope(domain_scope)
@@ -216,23 +304,26 @@ def export_openharness_bundle(
     }
     return _write_bundle(output_path, cards, version=version, domain=domain, domain_scope=domain_scope,
                          parent_sha256=parent_sha256, preset=preset, experience=experience, summary=summary,
-                         tools_manifest=tools_manifest, bundle_id=bundle_id, archive=archive)
+                         tools_manifest=tools_manifest, hooks_manifest=hooks_manifest, bundle_id=bundle_id, archive=archive)
 
 
 def export_exam_snapshot(output_path: Path, records: list[dict], *, domain_scope: str, version: str,
-                         parent_sha256: str | None, tools_manifest: dict | None, exam_kind: str) -> Path:
+                         parent_sha256: str | None, tools_manifest: dict | None, exam_kind: str,
+                         hooks_manifest: dict | None = None) -> Path:
     """Local candidates use the native v2 shape. They carry no Dev or Hard-Holdout admission claim."""
     _validate_scope(domain_scope)
     _validate_parent(parent_sha256)
     return _write_bundle(output_path, _cards(records) if records else [], version=version,
                          domain="chronos_dsl", domain_scope=domain_scope, parent_sha256=parent_sha256,
                          preset="open-evolve", experience={"min_similarity_threshold": 0.0, "top_k": 8},
-                         summary={"exam_kind": exam_kind, "sandbox_candidate": True}, tools_manifest=tools_manifest)
+                         summary={"exam_kind": exam_kind, "sandbox_candidate": True}, tools_manifest=tools_manifest,
+                         hooks_manifest=hooks_manifest)
 
 
 def _write_bundle(output_path: Path | str, cards: list[ExperienceRecord], *, version: str, domain: str,
                   domain_scope: str, parent_sha256: str | None, preset: str, experience: dict | None,
-                  summary: dict, tools_manifest: dict | None, bundle_id: str | None = None, archive: bool = False) -> Path:
+                  summary: dict, tools_manifest: dict | None, hooks_manifest: dict | None,
+                  bundle_id: str | None = None, archive: bool = False) -> Path:
     settings = experience_settings({**(experience or {}), "active_domain_scope": domain_scope})
     files = {
         POLICY: _policy(preset, settings),
@@ -240,6 +331,8 @@ def _write_bundle(output_path: Path | str, cards: list[ExperienceRecord], *, ver
     }
     if tools_manifest is not None:
         files[TOOLS_MANIFEST] = _json(_validate_tools_manifest(tools_manifest))
+    if hooks_manifest is not None:
+        files[HOOKS_MANIFEST] = _json(_validate_hooks_manifest(hooks_manifest))
     entries = [
         {"path": name, "role": role, "sha256": _digest(files[name]), "bytes": len(files[name])}
         for name, role in _ROLES.items() if name in files
@@ -261,12 +354,14 @@ def _write_bundle(output_path: Path | str, cards: list[ExperienceRecord], *, ver
             with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as stream:
                 for name, data in files.items():
                     stream.writestr(name, data)
+                    if name == HOOKS_MANIFEST:
+                        stream.getinfo(name).external_attr = (stat.S_IFREG | 0o644) << 16
         else:
             for name, data in files.items():
                 target = staged / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
-                if name == TOOLS_MANIFEST:
+                if name in _REGISTRIES:
                     target.chmod(0o644)
         verify_openharness_bundle(staged)
         os.replace(staged, dest)
@@ -284,6 +379,8 @@ def _read_bundle(path: Path) -> dict[str, bytes]:
         paths = [p for p in members if p.is_file()]
         if any(p.stat().st_mode & 0o111 for p in paths):
             raise ValueError("Executable bundle files are forbidden")
+        if (path / HOOKS_MANIFEST) in paths and (path / HOOKS_MANIFEST).stat().st_mode & 0o7777 != 0o644:
+            raise ValueError("hooks_manifest.json must have mode 0644")
         if sum(p.stat().st_size for p in paths) > _MAX_BYTES:
             raise ValueError("Oversized bundle directory")
         return {p.relative_to(path).as_posix(): p.read_bytes() for p in paths}
@@ -292,6 +389,7 @@ def _read_bundle(path: Path) -> dict[str, bytes]:
         if (len(set(archive.namelist())) != len(members)
                 or sum(info.file_size for info in members) > _MAX_BYTES
                 or any(stat.S_ISLNK(info.external_attr >> 16)
+                       or (info.filename == HOOKS_MANIFEST and (info.external_attr >> 16) & 0o7777 != 0o644)
                        or (not info.is_dir() and (info.external_attr >> 16) & 0o111) for info in members)):
             raise ValueError("Unexpected archive members")
         return {info.filename: archive.read(info) for info in members if not info.is_dir()}
@@ -325,6 +423,8 @@ def _verify(files: dict[str, bytes]) -> dict:
                 or any(part in ("", ".", "..") for part in name.split("/"))):
             raise ValueError("Invalid manifest path")
         seen.add(name)
+        if schema != BUNDLE_SCHEMA_VERSION and (name == HOOKS_MANIFEST or item.get("role") == "hooks_manifest"):
+            raise ValueError("Hooks require a v2 bundle")
         if not legacy_map and (not isinstance(item.get("role"), str) or not item["role"].strip()):
             raise ValueError("Missing manifest file role")
         if schema == BUNDLE_SCHEMA_VERSION and (name in _ROLES or item["role"] in _ROLES.values()):
@@ -377,6 +477,11 @@ def _verify(files: dict[str, bytes]) -> dict:
     _check_scorecard({k: v for k, v in gate.items() if k != "source_trace_ids"} if eval_v2 else gate)
     config, bank = (POLICY, EXPERIENCES) if schema == BUNDLE_SCHEMA_VERSION else (CONFIG, BANK)
     settings = tomllib.loads(files[config].decode()) if config in files else {}
+    if HOOKS_MANIFEST in files:
+        hooks = _read_hooks_manifest(files[HOOKS_MANIFEST])
+        if hooks["hooks"] and (settings.get("command_policy", {}).get("strict_disable_shell")
+                               or manifest["preset"] in {"k8s-triage", "gpu-doctor", "airgap-diag"}):
+            raise ValueError("Hooks forbidden under shell-disabled policy")
     if TOOLS_MANIFEST in files:
         tools = _validate_tools_manifest(json.loads(files[TOOLS_MANIFEST]))
         if tools["tools"] and settings.get("command_policy", {}).get("strict_disable_shell"):
@@ -391,8 +496,8 @@ def _verify(files: dict[str, bytes]) -> dict:
         evidence = manifest if legacy_eval else gate
         _check_admission(evidence["scorecards"])
         scanned = [config, bank]
-        if eval_v2 and TOOLS_MANIFEST in files:
-            scanned.append(TOOLS_MANIFEST)
+        if eval_v2:
+            scanned.extend(name for name in _REGISTRIES if name in files)
         scanned.append(MANIFEST)
         if seen != set(scanned):
             raise ValueError("Unexpected archive members")
@@ -430,7 +535,7 @@ def verified_files(path: Path | str) -> dict[str, bytes]:
     manifest, files = _verified_bundle(path)
     config = files.get(POLICY, files.get(CONFIG, b""))
     bank = files.get(EXPERIENCES, files.get(BANK))
-    if bank is None and TOOLS_MANIFEST not in files:
+    if bank is None and not files.keys() & _REGISTRIES.keys():
         raise ValueError("Missing experience bank")
     text, _ = merge_experience_toml(config.decode(), {"active_domain_scope": manifest["domain_scope"]})
     if manifest["schema_version"] == BUNDLE_SCHEMA_VERSION:
@@ -438,12 +543,16 @@ def verified_files(path: Path | str) -> dict[str, bytes]:
         if host:
             text += "\n" + _table("telemetry", {"enabled": True, "langfuse_host": validate_host(host)})
     result = {CONFIG: text.encode(), BANK: bank or b"", MANIFEST: _json(manifest)}
-    if TOOLS_MANIFEST in files:
-        tools = json.loads(files[TOOLS_MANIFEST])
-        result[f"{WORKSPACE_TOOLS_DIR}/manifest.json"] = _json(tools)
-        for tool in tools["tools"]:
-            ext = "py" if tool["runtime"] == "python3" else "sh"
-            result[f"{WORKSPACE_TOOLS_DIR}/{tool['name']}.{ext}"] = tool["source_code"].encode()
+    for filename, folder in _REGISTRIES.items():
+        if filename not in files:
+            continue
+        registry = json.loads(files[filename])
+        if filename == HOOKS_MANIFEST:
+            result[f"{folder}/.bundle_sha256"] = manifest["bundle_sha256"].encode()
+        result[f"{folder}/manifest.json"] = _json(registry)
+        for record in registry.get(Path(folder).name, []):
+            ext = "py" if record["runtime"] == "python3" else "sh"
+            result[f"{folder}/{record['name']}.{ext}"] = record["source_code"].encode()
     return result
 
 
@@ -495,14 +604,16 @@ def _current(workspace: Path) -> tuple[dict[str, bytes | None], list[str]]:
         if target.is_symlink() or (target.exists() and not target.is_file()):
             raise ValueError("Invalid backup member")
         files[name] = target.read_bytes() if target.exists() else None
-    tools = workspace / WORKSPACE_TOOLS_DIR
-    if tools.is_symlink() or (tools.exists() and not tools.is_dir()):
-        raise ValueError("Invalid tools directory")
-    if tools.exists():
-        directories.append(WORKSPACE_TOOLS_DIR)
-        for path in sorted(tools.rglob("*")):
+    for directory in _REGISTRIES.values():
+        folder = workspace / directory
+        if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+            raise ValueError(f"Invalid {folder.name} directory")
+        if not folder.exists():
+            continue
+        directories.append(directory)
+        for path in sorted(folder.rglob("*")):
             if path.is_symlink() or not (path.is_file() or path.is_dir()):
-                raise ValueError("Invalid tools member")
+                raise ValueError(f"Invalid {folder.name} member")
             name = path.relative_to(workspace).as_posix()
             if path.is_dir():
                 directories.append(name)
@@ -512,29 +623,31 @@ def _current(workspace: Path) -> tuple[dict[str, bytes | None], list[str]]:
 
 
 def _install(workspace: Path, files: dict[str, bytes | None], directories: list[str], *, keep_dir: bool) -> None:
-    # Stage a complete registry so no reader can see a mix of old and new scripts.
+    # Stage both complete registries before swapping either under the workspace lock.
     prior, _ = _current(workspace)
     folder = workspace / ".openharness"
-    tools = workspace / WORKSPACE_TOOLS_DIR
     existed = folder.exists()
     with tempfile.TemporaryDirectory(dir=workspace) as tmp:
         stage = Path(tmp)
-        old, new = stage / "old", stage / WORKSPACE_TOOLS_DIR
         for name in directories:
             (stage / name).mkdir(parents=True, exist_ok=True)
         for name, data in files.items():
-            if name.startswith(WORKSPACE_TOOLS_DIR + "/"):
+            if any(name.startswith(directory + "/") for directory in _REGISTRIES.values()):
                 (stage / name).write_bytes(data)
                 (stage / name).chmod(0o644)
         replaced = []
-        installed = False
+        moved = []
         try:
-            if tools.exists():
-                os.replace(tools, old)
-            if new.exists():
-                folder.mkdir(exist_ok=True)
-                os.replace(new, tools)
-                installed = True
+            for directory in _REGISTRIES.values():
+                target, new = workspace / directory, stage / directory
+                old = stage / ("old-" + target.name)
+                if target.exists():
+                    os.replace(target, old)
+                    moved.append((old, target))
+                if new.exists():
+                    folder.mkdir(exist_ok=True)
+                    os.replace(new, target)
+                    moved.append((target, new))
             for name in _DEPLOYED:
                 if files[name] != prior[name]:
                     _replace(workspace / name, files[name])
@@ -542,10 +655,8 @@ def _install(workspace: Path, files: dict[str, bytes | None], directories: list[
             if not keep_dir and folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
         except BaseException:
-            if installed:
-                os.replace(tools, new)
-            if old.exists():
-                os.replace(old, tools)
+            for source, destination in reversed(moved):
+                os.replace(source, destination)
             for name in reversed(replaced):
                 _replace(workspace / name, prior[name])
             if not existed and folder.is_dir() and not any(folder.iterdir()):
@@ -573,7 +684,7 @@ def deploy_openharness_bundle(bundle: Path | str, workspace: Path | str) -> Path
                 index["files"][name] = _digest(data) if data is not None else None
             (backup / "backup.json").write_bytes(_json(index))
             files[".openharness/manifest.json"] = files.pop(MANIFEST)
-            mounted = [WORKSPACE_TOOLS_DIR] if f"{WORKSPACE_TOOLS_DIR}/manifest.json" in files else []
+            mounted = [folder for folder in _REGISTRIES.values() if f"{folder}/manifest.json" in files]
             _install(root, files, mounted, keep_dir=True)
         except BaseException:
             shutil.rmtree(backup)
@@ -593,5 +704,21 @@ def rollback_openharness_bundle(workspace: Path | str, backup: Path | str) -> No
     checksums = {name: _digest(data) if data is not None else None for name, data in previous.items()}
     if checksums != index["files"] or directories != index.get("directories", []):
         raise ValueError("Corrupt deployment backup")
+    # Hot registrations can outlive the manifest they were created under. A managed
+    # hook-free parent must restore an empty registry, even if the backup contains them.
+    parent = previous[".openharness/manifest.json"]
+    if parent and WORKSPACE_HOOKS_DIR in directories:
+        try:
+            manifest = json.loads(parent)
+        except ValueError:
+            manifest = None  # Preserve preexisting files in an unmanaged workspace.
+        if (isinstance(manifest, dict) and manifest.keys() == _MANIFEST_FIELDS
+                and manifest["schema_version"] == BUNDLE_SCHEMA_VERSION
+                and isinstance(manifest.get("files"), list)
+                and manifest["bundle_sha256"] == _fingerprint(manifest["files"])
+                and all(isinstance(e, dict) and e.get("path") != HOOKS_MANIFEST for e in manifest["files"])):
+            previous = {k: v for k, v in previous.items() if not k.startswith(WORKSPACE_HOOKS_DIR + "/")}
+            directories = [d for d in directories if d != WORKSPACE_HOOKS_DIR
+                           and not d.startswith(WORKSPACE_HOOKS_DIR + "/")]
     with _workspace_lock(root):
         _install(root, previous, directories, keep_dir=index["keep_dir"])

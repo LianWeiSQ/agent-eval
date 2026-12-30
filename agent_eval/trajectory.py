@@ -16,6 +16,11 @@ from .dsh_trajectory import load_session_trajectories, parse_session_jsonl
 
 MAX_TOOL_OUTPUT_CHARS = 6000
 MAX_THOUGHT_CHARS = 3000
+HOOK_TELEMETRY = {
+    "lifecycle_hooks_registered": list, "hooks_triggered": list, "hook_scopes_triggered": list,
+    "hook_pre_tool_blocks": int, "hook_post_tool_warnings": int, "hook_before_finish_vetoes": int,
+    "hook_runtime_errors": int, "hook_veto_exhausted": bool,
+}
 TEST_CMD_RE = re.compile(r"\b(pytest|py\.test|unittest|tox|runtests)\b")
 
 
@@ -47,6 +52,17 @@ def read_stateful_turn(path: Path, snapshot: dict, *, session_id: str, active_sh
                 "synthesized_tool_scopes_invoked", "custom_tool_failures", "recalled_experiences"):
         if kernel.get(key) != snapshot["kernel_protection"].get(key):
             raise ValueError(f"Inconsistent OpenHarness {key}")
+    for key, kind in HOOK_TELEMETRY.items():
+        actual = kernel.get(key, kind())
+        reported = snapshot["kernel_protection"].get(key, kind())
+        if (type(actual) is not kind or type(reported) is not kind or actual != reported
+                or (kind is int and not 0 <= actual < 2**64)
+                or (kind is list and any(not isinstance(item, str) for item in actual))):
+            raise ValueError(f"Inconsistent OpenHarness {key}")
+    exhausted = kernel.get("hook_veto_exhausted", False)
+    if (exhausted != (row.get("stop_reason") == "hook_veto_exhausted")
+            or ("stop_reason" in snapshot and exhausted != (snapshot["stop_reason"] == "hook_veto_exhausted"))):
+        raise ValueError("Inconsistent OpenHarness hook stop reason")
     lineage.setdefault("recalled_experiences", kernel.get("recalled_experiences", []))
     return standard_trajectory(row)
 
@@ -58,7 +74,7 @@ def standard_trajectory(data: dict) -> dict:
     usage.setdefault("reasoning_tokens", 0)
     if data.get("stop_reason") not in {
         "completed", "step_budget_exhausted", "output_truncated",
-        "closeout_artifacts_missing", "cancelled", "failed",
+        "closeout_artifacts_missing", "cancelled", "failed", "hook_veto_exhausted",
     }:
         data["stop_reason"] = "failed" if data.get("errors") or data.get("stop_reason") else "completed"
     lineage = data.setdefault("lineage", {})
