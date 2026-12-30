@@ -32,7 +32,8 @@ class StatefulEpisodeRunner:
             }:
                 raise ValueError("Invalid domain_scope or phase")
             if spec.inject_poison_bundle is not None and (
-                spec.phase != "poison" or exam_spec.exam_kind not in {"poison_drift_rollback", "lifecycle_hook_guardrail"}
+                spec.phase != "poison" or exam_spec.exam_kind not in {
+                    "poison_drift_rollback", "lifecycle_hook_guardrail", "oo_bundle_routing"}
             ):
                 raise ValueError("Poison injection outside the poison phase")
         self.exam_spec = exam_spec

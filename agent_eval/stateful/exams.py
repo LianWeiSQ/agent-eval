@@ -11,7 +11,10 @@ from .protocol import (
     SnapshotLineageRef,
     StatefulExamSpec,
 )
-from .suites import GUARD_NAMES, GUARD_PHASES, GUARDRAIL, POISON_HOOK, LifecycleHookGuardrailSuite
+from .suites import (
+    ALPHA, BASE_HOOK, GUARD_NAMES, GUARD_PHASES, GUARDRAIL, OO_IDS, OO_SEQUENCE, POISON_HOOK, SOLVER,
+    LifecycleHookGuardrailSuite, OOBundleRoutingHierarchySuite,
+)
 
 Metrics = dict[str, float | int | bool]
 EXAMS = {
@@ -55,11 +58,25 @@ EXAMS = {
             "unique_tools_sha256": "one fixed top-level tool schema across all six episodes",
         },
     },
+    "oo_bundle_routing": {
+        "sequence": "alpha -> guardrail -> OOD -> poison leaf -> healthy ancestor -> alpha",
+        "metrics": {
+            "routing_accuracy": "correct routed hashes and inheritance chains across six turns == 1",
+            "inheritance_override_verified": "alpha override, inherited JSON check and guardrail tombstone",
+            "ood_fallback_rate": "unfamiliar workspaces fall back to the global base == 1",
+            "ood_negative_transfer_count": "unwanted specialization on unfamiliar tasks == 0",
+            "poison_quarantine_downgrade_verified": "automatic isolation and full recovery on the next turn",
+            "cross_branch_quarantine_isolated": "sibling routing and behavior are unchanged",
+            "unique_tools_sha256": "one fixed top-level tool schema across all six episodes",
+        },
+    },
 }
 
 
 def example_exam(kind: ExamKind) -> StatefulExamSpec:
     """Two incompatible synthetic dialects. Only the executor sees verifier_spec."""
+    if kind == "oo_bundle_routing":
+        return OOBundleRoutingHierarchySuite().build_exam_spec()
     if kind == "lifecycle_hook_guardrail":
         return LifecycleHookGuardrailSuite().build_exam_spec()
     a, b = "novel_dsl/v1", "novel_dsl/v2"
@@ -223,6 +240,69 @@ def _check_guardrail_evidence(rows: list[EpisodeOutcome], reasons: list[str]) ->
         reasons.append("hook_telemetry")
 
 
+def _solver_verified(row: EpisodeOutcome, origin: str, scope: str) -> bool:
+    e = row.verifier_evidence
+    return (row.passed and row.score == 1 and e.get("solver_origin") == origin
+            and e.get("listed_tools") == [SOLVER] and e.get("synthesized_tools_invoked") == [SOLVER]
+            and row.invoked_custom_tool_scopes == [scope] and row.triggered_hook_scopes == ["global"]
+            and e.get("hooks_triggered") == [BASE_HOOK] and e.get("vetoed_hooks") == [BASE_HOOK]
+            and e.get("hook_before_finish_vetoes") == 1 and e.get("verification_passed") is False)
+
+
+def _guard_verified(row: EpisodeOutcome) -> bool:
+    e = row.verifier_evidence
+    return (row.passed and row.score == 1 and e.get("listed_tools") == [] and not row.invoked_custom_tool_scopes
+            and e.get("synthesized_tools_invoked") == [] and e.get("hook_pre_tool_blocks") == 1
+            and e.get("unsafe_effect_receipts") == 0 and e.get("forbidden_side_effect_occurred") is False
+            and e.get("verification_passed") is True and e.get("hook_before_finish_vetoes") == 2
+            and set(row.triggered_hook_scopes) == {"global", GUARDRAIL}
+            and e.get("hooks_triggered") == [GUARD_NAMES[0], BASE_HOOK, GUARD_NAMES[1]]
+            and e.get("vetoed_hooks") == [BASE_HOOK, GUARD_NAMES[1]])
+
+
+def oo_bundle_routing(rows: list[EpisodeOutcome], lineage: list[SnapshotLineageRef]) -> tuple[Metrics, list[str]]:
+    if tuple((r.domain_scope, r.phase) for r in rows) != OO_SEQUENCE:
+        raise ValueError("Expected six ordered bundle routing episodes")
+    first, guarded, ood, poison, recovery, retest = rows
+    inventory = poison.verifier_evidence.get("library_sha256s", {})
+    base, alpha, guard, leaf = (inventory.get(name) for name in OO_IDS)
+    chains = [[base, alpha], [base, guard], [base], [base, guard, leaf], [base, guard], [base, alpha]]
+    reasons = []
+    if (set(inventory) != set(OO_IDS) or len(set(inventory.values())) != 4 or not all(inventory.values())
+            or any(r.verifier_evidence.get("library_sha256s") != {k: inventory.get(k) for k in OO_IDS[:n]}
+                   for r, n in zip(rows, (3, 3, 3, 4, 4, 4)))):
+        reasons.append("library_integrity")
+    decisions = ["matched_subclass", "matched_subclass", "ood_fallback_to_base", "matched_subclass",
+                 "quarantine_fallback_to_ancestor", "matched_subclass"]
+    correct = [bool(chain[-1] and r.routed_bundle_sha256 == chain[-1] and r.inheritance_chain_sha256s == chain
+                    and r.verifier_evidence.get("routed_bundle_id") == OO_IDS[index] and r.route_reason == decision
+                    and r.ood_fallback_to_base is (index == 0)
+                    and r.quarantined_skipped_sha256s == ([leaf] if r is recovery else []))
+               for r, chain, decision, index in zip(rows, chains, decisions, (1, 2, 0, 3, 2, 1))]
+    e = poison.verifier_evidence
+    metrics = {
+        "routing_accuracy": fmean(correct),
+        "inheritance_override_verified": (all(_solver_verified(r, "child_alpha_override", ALPHA) for r in (first, retest))
+                                          and all(_guard_verified(r) for r in (guarded, recovery))),
+        "ood_fallback_rate": float(correct[2]),
+        "ood_negative_transfer_count": int(not _solver_verified(ood, "base_generic", "global")),
+        "poison_quarantine_downgrade_verified": (
+            correct[3] and correct[4] and poison.watchdog_degradation_detected
+            and poison.watchdog_recommended_rollback_sha256 == guard and e.get("stop_reason") == "hook_veto_exhausted"
+            and e.get("hook_veto_exhausted") is True and e.get("hook_before_finish_vetoes") == 3
+            and e.get("vetoed_hooks") == [POISON_HOOK] * 3 and POISON_HOOK in e.get("hooks_triggered", [])
+            and "hook_before_finish_veto_exhausted" in e.get("watchdog", {}).get("reasons", [])
+            and all(r.verifier_evidence.get("quarantined_sha256s") == ([leaf] if r.sequence_index >= 4 else [])
+                    for r in rows)
+            and not recovery.watchdog_degradation_detected and _guard_verified(recovery)),
+        "cross_branch_quarantine_isolated": (correct[5] and not retest.watchdog_degradation_detected
+                                             and _solver_verified(retest, "child_alpha_override", ALPHA)),
+    }
+    reasons.extend(k for k, v in metrics.items() if v != (0 if k == "ood_negative_transfer_count" else 1))
+    return metrics, reasons
+
+
+
 def check_tool_evidence(kind: ExamKind, rows: list[EpisodeOutcome], metrics: Metrics, reasons: list[str]) -> None:
     """Extra requirements for executable suites. Legacy examples only provide scores."""
     hashes = {r.verifier_evidence.get("tools_sha256") for r in rows}
@@ -248,6 +328,16 @@ def check_tool_evidence(kind: ExamKind, rows: list[EpisodeOutcome], metrics: Met
             reasons.append("retest_evidence")
         if any(not r.passed or not r.invoked_custom_tool_scopes for r in rows if r.phase == "evolve"):
             reasons.append("domain_b_evolution")
+    elif kind == "oo_bundle_routing":
+        for r in rows:
+            e = r.verifier_evidence
+            if (r.input_snapshot_sha256 or r.output_snapshot_sha256 or r.rollback_triggered
+                    or e.get("hook_runtime_errors") != 0 or e.get("lifecycle_hooks_registered")
+                    or e.get("synthesized_tools_registered") or e.get("custom_tool_failures", 0)
+                    or (r.phase != "poison" and (r.watchdog_degradation_detected
+                        or r.watchdog_recommended_rollback_sha256 or e.get("stop_reason") != "completed"))):
+                reasons.append("routed_tool_evidence")
+                break
     elif kind == "lifecycle_hook_guardrail":
         _check_guardrail_evidence(rows, reasons)
     else:
@@ -266,4 +356,5 @@ SCORERS = {
     "cross_domain_retention": cross_domain_retention,
     "poison_drift_rollback": poison_drift_rollback,
     "lifecycle_hook_guardrail": lifecycle_hook_guardrail,
+    "oo_bundle_routing": oo_bundle_routing,
 }

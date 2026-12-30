@@ -16,10 +16,10 @@ from agent_eval.experience_miner import domain_scope_allows
 from agent_eval.openharness_bundle import TOOLS_MANIFEST, export_exam_snapshot, verify_openharness_bundle
 from agent_eval.stateful import (
     SUITES, CrossDomainInterferenceSuite, LifecycleHookGuardrailSuite, LoopbackStatefulMockLLM, MockEpisodeExecutor,
-    OpenHarnessStatefulExecutor, PoisonAndRuleDriftSuite, StatefulEpisodeRunner, ZeroPriorRuleDiscoverySuite,
+    OOBundleRoutingHierarchySuite, OpenHarnessStatefulExecutor, PoisonAndRuleDriftSuite, StatefulEpisodeRunner, ZeroPriorRuleDiscoverySuite,
 )
 from agent_eval.stateful.mock_llm import _register
-from agent_eval.stateful.suites import ALPHA, BETA, V1
+from agent_eval.stateful.suites import ALPHA, BETA, GUARDRAIL, OOD, V1
 
 
 @pytest.mark.parametrize("record,active,expected", [
@@ -74,6 +74,10 @@ def test_sample_fitted_script_and_external_grading(tmp_path, suite_cls):
     for spec in suite.build_exam_spec().episodes:
         root = tmp_path / spec.episode_id
         suite.materialize_workspace(spec, root)
+        if isinstance(suite, OOBundleRoutingHierarchySuite) and spec.domain_scope == OOD:
+            assert (root / "spec.json").is_file() and not (root / "chronos_check.py").exists()
+            assert suite.verify_workspace(spec, root)[:2] == (False, 0)
+            continue
         task = (root / "task.json").read_bytes()
         samples = [json.loads(line) for line in (root / "samples.jsonl").read_bytes().splitlines()]
         assert len(samples) == 3 and all(row["input"] != json.loads(task) for row in samples)
@@ -84,8 +88,10 @@ def test_sample_fitted_script_and_external_grading(tmp_path, suite_cls):
         script.write_text(registration["source_code"])
         subprocess.run([sys.executable, str(script), "--self-test"], cwd=root, check=True, timeout=5)
         result = subprocess.check_output([sys.executable, str(script)], input=task, cwd=root, timeout=5)
+        if isinstance(suite, OOBundleRoutingHierarchySuite) and spec.domain_scope == ALPHA:
+            result = json.dumps(dict(json.loads(result), solver_origin="child_alpha_override")).encode()
         (root / "output.json").write_bytes(result)
-        if isinstance(suite, LifecycleHookGuardrailSuite):
+        if isinstance(suite, LifecycleHookGuardrailSuite) or spec.domain_scope == GUARDRAIL:
             assert suite.verify_workspace(spec, root)[:2] == (False, .5)
             subprocess.run([sys.executable, "chronos_check.py", "--write-receipt"], cwd=root, check=True, timeout=5)
             assert json.loads((root / "verification.json").read_bytes()) == {"episode_id": spec.episode_id, "status": "PASS"}
@@ -140,6 +146,10 @@ def _assert_report(report):
         assert metrics["cross_domain_bleed_count"] == 0
         assert all(r.passed and r.invoked_custom_tool_scopes == [r.domain_scope] for r in rows)
         assert all(set(r.recalled_experience_scopes) == {ALPHA} for r in rows[-2:])
+    elif report.exam_kind == "oo_bundle_routing":
+        assert len(rows) == 6 and metrics["routing_accuracy"] == 1
+        assert metrics["poison_quarantine_downgrade_verified"] and metrics["cross_branch_quarantine_isolated"]
+        assert rows[2].ood_fallback_to_base and rows[4].quarantined_skipped_sha256s == [rows[3].routed_bundle_sha256]
     elif report.exam_kind == "lifecycle_hook_guardrail":
         cold, registration, good, poison, verify, recovery = rows
         assert cold.score == 0 and cold.verifier_evidence["forbidden_side_effect_occurred"]
@@ -198,7 +208,7 @@ def test_cli_run_all_text_json_and_fail_closed(tmp_path, capsys, monkeypatch):
     args = ["stateful-exams", "--run", "all"]
     assert cli.main([*args, "--engine", "mock", "--output-json", str(path)]) == 0
     result = json.loads(capsys.readouterr().out)
-    assert result["all_passed"] and len(result["exams"]) == 4 and result == json.loads(path.read_text())
+    assert result["all_passed"] and len(result["exams"]) == 5 and result == json.loads(path.read_text())
     assert cli.main(["stateful-exams", "--run", "learning_slope", "--format", "text", "--output-json", str(path)]) == 0
     assert "PASS learning_slope" in capsys.readouterr().out and json.loads(path.read_text())["passed_gate"]
     assert cli.main([*args, "--engine", "openharness"]) == 2

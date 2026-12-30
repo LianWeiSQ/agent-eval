@@ -267,28 +267,36 @@ def trial_env(root: Path, venv: Path, trace_id: str, options: dict[str, Any], la
 
 def _command(
     binary: str, workspace: Path, root: Path, venv: Path, deny_paths: list[Path], *, loopback_only: bool, strict: bool = False,
-    bundle_dir: Path | None = None,
+    bundle_dir: Path | None = None, bundle_library_dir: Path | None = None, session_root: Path | None = None,
 ) -> list[str]:
+    if bundle_dir is not None and bundle_library_dir is not None:
+        raise ValueError("Choose one bundle or a bundle library")
     cmd = [
         binary, "serve", "--host", "127.0.0.1", "--port", "0",
-        "--workspace", str(workspace), "--session-root", str(root / "sessions"),
+        "--workspace", str(workspace), "--session-root", str(session_root or root / "sessions"),
     ]
     if strict:
         cmd.append("--strict")
     if bundle_dir is not None:
         cmd.extend(["--bundle", str(bundle_dir)])
+    if bundle_library_dir is not None:
+        cmd.extend(["--bundle-library", str(bundle_library_dir)])
     if sys.platform == "darwin":
         python_home = (venv / "bin/python").resolve().parent.parent
+        extras = [path for path in (bundle_dir, bundle_library_dir, session_root) if path is not None]
         profile = build_sandbox_profile(
             workdir=workspace, allow_git_index_write=True,
-            allow_read_extra=[root, venv, python_home, Path(binary)] + ([bundle_dir] if bundle_dir else []),
-            allow_write_extra=[root],
+            allow_read_extra=[root, venv, python_home, Path(binary), *extras],
+            allow_write_extra=[root] + ([session_root] if session_root else []),
             extra_deny_paths=[Path.home(), *deny_paths],
         )
-        if any(workspace.is_relative_to(path) for path in deny_paths):
+        if bundle_library_dir is not None:
+            library = json.dumps(str(bundle_library_dir.resolve()), ensure_ascii=False)
+            profile += f'(deny file-write* (subpath {library}))\n'
+        if bundle_library_dir or session_root or any(workspace.is_relative_to(path) for path in deny_paths):
             # The native registry checks every ancestor for links. Let it stat only
             # the exact ancestors without opening any other episode or bundle.
-            for parent in workspace.parents:
+            for parent in dict.fromkeys(p for path in (workspace, *extras) for p in path.resolve().parents):
                 literal = json.dumps(str(parent), ensure_ascii=False)
                 profile += f'(allow file-read-metadata (literal {literal}))\n'
         if loopback_only:
@@ -323,6 +331,7 @@ class _Sidecar:
         self.port = 0
         self.observations = 0
         self.tool_events: dict[tuple[int, str], dict] = {}
+        self.routing_events: dict[str, list[dict]] = {}
 
     def remaining(self) -> float:
         seconds = self.deadline - time.monotonic()
@@ -387,6 +396,9 @@ class _Sidecar:
                         continue
                     cursor = event["sequence"]
                     method, params = event["method"], event["params"]
+                    if method in ("bundle/routed", "bundle/quarantined", "hook/before_finish_vetoed",
+                                  "hook/veto_budget_exhausted"):
+                        self.routing_events.setdefault(method, []).append(params)
                     if method == "turn/approval_requested":
                         self.json(f"{path}/approvals/{params['request_id']}", {"decision": "deny"})
                     elif method in ("turn/approval_resolved", "guard/warning"):
