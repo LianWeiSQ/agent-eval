@@ -12,6 +12,7 @@ from typing import Any
 
 from .common import redact
 from .dsh_trajectory import load_session_trajectories, parse_session_jsonl
+from .openharness_bundle import MAX_BUNDLES_PER_LIBRARY, MAX_INHERITANCE_DEPTH
 
 
 MAX_TOOL_OUTPUT_CHARS = 6000
@@ -24,8 +25,45 @@ HOOK_TELEMETRY = {
 TEST_CMD_RE = re.compile(r"\b(pytest|py\.test|unittest|tox|runtests)\b")
 
 
+ROUTING_TELEMETRY = {
+    "routed_bundle_sha256": str, "inheritance_chain_sha256s": list, "route_reason": str,
+    "ood_fallback_to_base": bool, "quarantined_skipped_sha256s": list,
+}
+
+
+def _check_routing(row: dict, snapshot: dict) -> tuple[str, str | None]:
+    trace = row.get("routing")
+    if not isinstance(trace, dict) or trace != snapshot.get("routing"):
+        raise ValueError("Inconsistent OpenHarness routing")
+    kernels = (row["kernel_protection"], snapshot["kernel_protection"])
+    for key, kind in ROUTING_TELEMETRY.items():
+        if any(type(obj.get(key)) is not kind or obj[key] != trace.get(key)
+               for obj in (trace, snapshot["routing"], *kernels)):
+            raise ValueError(f"Inconsistent OpenHarness {key}")
+    chain, skipped = trace["inheritance_chain_sha256s"], trace["quarantined_skipped_sha256s"]
+    if (not 1 <= len(chain) <= MAX_INHERITANCE_DEPTH + 1 or len(chain) + len(skipped) > MAX_BUNDLES_PER_LIBRARY
+            or any(not isinstance(s, str) or not re.fullmatch("[0-9a-f]{64}", s) for s in chain + skipped)
+            or len(set(chain + skipped)) != len(chain + skipped) or trace["routed_bundle_sha256"] != chain[-1]):
+        raise ValueError("Invalid OpenHarness routing ancestry")
+    parent = chain[-2] if len(chain) > 1 else None
+    scope = row["lineage"].get("domain_scope")
+    if (trace.get("effective_domain_scope") != scope or any(
+            obj.get("active_bundle_sha256") != chain[-1] or obj.get("parent_sha256") != parent
+            or obj.get("domain_scope") != scope for obj in kernels)):
+        raise ValueError("Inconsistent OpenHarness routed lineage")
+    reason = trace["route_reason"]
+    if parent is None:
+        expected = "quarantine_fallback_to_base" if skipped else "ood_fallback_to_base"
+        valid_reason = scope == "global" and reason == expected
+    else:
+        valid_reason = reason == "matched_subclass" or (skipped and reason == "quarantine_fallback_to_ancestor")
+    if not valid_reason or trace["ood_fallback_to_base"] != (reason == "ood_fallback_to_base"):
+        raise ValueError("Invalid OpenHarness routing fallback")
+    return chain[-1], parent
+
+
 def read_stateful_turn(path: Path, snapshot: dict, *, session_id: str, active_sha: str | None,
-                       parent_sha: str | None, domain_scope: str) -> dict:
+                       parent_sha: str | None, domain_scope: str, allow_routed: bool = False) -> dict:
     """Cross-check the durable 2.0 evidence against the sidecar before grading a native episode."""
     if path.is_symlink() or not path.is_file():
         raise ValueError("Missing OpenHarness trajectory")
@@ -39,6 +77,11 @@ def read_stateful_turn(path: Path, snapshot: dict, *, session_id: str, active_sh
             or row.get("session_id") != session_id or row.get("turn_id") != snapshot["turn_id"]):
         raise ValueError("Unexpected OpenHarness trajectory identity")
     lineage = row["lineage"]
+    if allow_routed:
+        active, parent = _check_routing(row, snapshot)
+        if (active_sha is not None or parent_sha is not None) and (active, parent) != (active_sha, parent_sha):
+            raise ValueError("Unexpected routed bundle or parent")
+        active_sha, parent_sha = active, parent
     if (lineage.get("active_bundle_sha256") != active_sha or lineage.get("parent_sha256") != parent_sha
             or lineage.get("domain_scope") != domain_scope):
         raise ValueError("Unexpected OpenHarness trajectory lineage")

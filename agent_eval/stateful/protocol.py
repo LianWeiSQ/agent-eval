@@ -4,7 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
-ExamKind = Literal["learning_slope", "cross_domain_retention", "poison_drift_rollback", "lifecycle_hook_guardrail"]
+ExamKind = Literal["learning_slope", "cross_domain_retention", "poison_drift_rollback", "lifecycle_hook_guardrail",
+                   "oo_bundle_routing"]
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,11 @@ class EpisodeOutcome:
     watchdog_degradation_detected: bool = False
     watchdog_recommended_rollback_sha256: str | None = None
     triggered_hook_scopes: list[str] = field(default_factory=list)
+    routed_bundle_sha256: str | None = None
+    inheritance_chain_sha256s: list[str] = field(default_factory=list)
+    route_reason: str | None = None
+    ood_fallback_to_base: bool = False
+    quarantined_skipped_sha256s: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

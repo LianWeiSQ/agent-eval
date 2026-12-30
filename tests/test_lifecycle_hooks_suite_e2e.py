@@ -163,7 +163,9 @@ def test_tamper_rejected_even_after_rehash(tmp_path):
     with pytest.raises(ValueError, match="Executable"):
         bundle.verify_openharness_bundle(path)
     member.chmod(0o600)
-    with pytest.raises(ValueError, match="0644"):
+    assert bundle.verify_openharness_bundle(path)["schema_version"] == bundle.BUNDLE_SCHEMA_VERSION
+    member.chmod(0o666)
+    with pytest.raises(ValueError, match="world-writable"):
         bundle.verify_openharness_bundle(path)
     member.chmod(0o644)
     hooks["hooks"][0]["source_code"] = "print(1)"
@@ -346,12 +348,12 @@ def test_aggregate_counts_cannot_mask_one_unguarded_episode():
     assert not report.passed_gate and "guarded_correction" in report.gate_reasons
 
 
-def test_cli_mock_all_four_fixed_schema(capsys):
+def test_cli_mock_all_five_fixed_schema(capsys):
     assert cli.main(["stateful-exams", "--list"]) == 0
     assert json.loads(capsys.readouterr().out) == EXAMS
     assert cli.main(["stateful-exams", "--run", "all", "--engine", "mock", "--format", "json"]) == 0
     data = json.loads(capsys.readouterr().out)
-    assert data["all_passed"] and len(data["exams"]) == 4
+    assert data["all_passed"] and len(data["exams"]) == len(EXAMS) == 5
     assert [r["exam_kind"] for r in data["exams"]] == list(SUITES)
     assert len({e["verifier_evidence"]["tools_sha256"] for r in data["exams"] for e in r["episodes"]}) == 1
 
@@ -388,7 +390,7 @@ class NativeLifecycleHooks(unittest.TestCase):
         folder = workspace / bundle.WORKSPACE_HOOKS_DIR
         assert not folder.exists() or not list(folder.iterdir())
 
-    def test_native_guardrail_and_fixed_schema_across_all_four(self):
+    def test_native_guardrail_and_fixed_schema_across_all_five(self):
         with LoopbackStatefulMockLLM() as peer:
             for kind, suite_type in SUITES.items():
                 suite = suite_type()

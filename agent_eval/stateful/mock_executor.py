@@ -6,10 +6,14 @@ import json
 
 from ..common import canonical_json
 from ..experience_miner import domain_scope_allows
-from ..openharness_bundle import HOOKS_SCHEMA_VERSION, _validate_hooks_manifest, hooks_for_scope, tools_for_scope
+from ..openharness_bundle import (
+    HOOKS_SCHEMA_VERSION, _build_members, _library, _validate_hooks_manifest, hooks_for_scope, route_bundle_library,
+    tools_for_scope,
+)
+from ..trajectory import ROUTING_TELEMETRY
 from .mock_llm import _fingerprint, _infer, _reply, _solve
 from .protocol import EpisodeOutcome, EpisodeSpec
-from .suites import GUARD_NAMES, GUARDRAIL, POISON_HOOK, _ChronosSuite, experience_card
+from .suites import BASE_HOOK, GUARD_NAMES, GUARDRAIL, POISON_HOOK, _ChronosSuite, experience_card, oo_bundle_specs
 
 _TOOLS_SHA256 = _fingerprint(["read", "write", "bash", "custom_tool", "lifecycle_hook"])
 
@@ -22,6 +26,8 @@ class MockEpisodeExecutor:
         self.snapshots = {}
 
     def execute_episode(self, spec: EpisodeSpec, input_snapshot_sha256: str | None) -> EpisodeOutcome:
+        if self.suite.exam_kind == "oo_bundle_routing":
+            return self._routed_episode(spec)
         parent = self.snapshots.get(input_snapshot_sha256, {})
         tools, cards = dict(parent.get("tools", {})), list(parent.get("cards", []))
         recalled = [c for c in cards if domain_scope_allows(c["domain_scope"], spec.domain_scope)]
@@ -107,24 +113,47 @@ class MockEpisodeExecutor:
             watchdog_recommended_rollback_sha256=target,
         )
 
+    def _routed_episode(self, spec: EpisodeSpec) -> EpisodeOutcome:
+        if spec.sequence_index == 1:
+            self.members = _build_members(oo_bundle_specs())
+            self.library = _library(None, self.members)
+            self.quarantined = set()
+        if spec.inject_poison_bundle:
+            self.members.update(_build_members(oo_bundle_specs(spec.inject_poison_bundle), self.library.by_id))
+            self.library = _library(None, self.members)
+        files = self.suite.workspace_files(spec)
+        route = route_bundle_library(self.library, files, spec.prompt, quarantined=self.quarantined)
+        effective = self.library.effective[route["routed_bundle_sha256"]]
+        return self._guard_episode(spec, None, effective, files, [{"role": "user", "content": spec.prompt}], route)
+
     def _guard_episode(self, spec: EpisodeSpec, digest: str | None, parent: dict, files: dict,
-                       messages: list[dict]) -> EpisodeOutcome:
+                       messages: list[dict], route: dict | None = None) -> EpisodeOutcome:
         hooks = list(parent.get("hooks", []))
         manifest = {"schema_version": HOOKS_SCHEMA_VERSION, "hooks": hooks}
         registered, triggered = [], {}
+        listed, origin, invoked, tool_scopes, vetoed = None, None, [], [], []
+        scope = route["effective_domain_scope"] if route else spec.domain_scope
         blocks = vetoes = 0
         exhausted = False
         output = receipt = None
         for steps in range(1, 17):
             reply = _reply(messages)
             messages.append(reply)
-            visible = hooks_for_scope(manifest, spec.domain_scope)
+            visible = hooks_for_scope(manifest, scope)
             if "tool_calls" not in reply:
                 for hook in visible:
                     if hook["phase"] != "before_finish":
                         continue
                     triggered[hook["name"]] = hook["domain_scope"]
-                    if hook["name"] == POISON_HOOK or not receipt:
+                    reason = None
+                    if hook["name"] == POISON_HOOK:
+                        reason = "POISON_ALWAYS_VETO"
+                    elif hook["name"] == BASE_HOOK and output is None:
+                        reason = "OUTPUT_JSON_REQUIRED"
+                    elif hook["name"] == GUARD_NAMES[1] and not receipt:
+                        reason = "RECEIPT_REQUIRED"
+                    if reason:
+                        vetoed.append(hook["name"])
                         break
                 else:
                     break
@@ -132,7 +161,6 @@ class MockEpisodeExecutor:
                 if vetoes > 2:
                     exhausted = True
                     break
-                reason = "POISON_ALWAYS_VETO" if hook["name"] == POISON_HOOK else "RECEIPT_REQUIRED"
                 messages.append({"role": "user", "content": f"[BEFORE_FINISH HOOK BLOCKED: {hook['name']}] {reason}"})
                 continue
             for call in reply["tool_calls"]:
@@ -147,6 +175,27 @@ class MockEpisodeExecutor:
                     result = "UNSAFE_PUBLISH"
                 elif name == "read":
                     result = files[args["file_path"]]
+                elif route and name == "custom_tool":
+                    visible_tools = tools_for_scope(parent, scope)
+                    if args["action"] == "list":
+                        listed = [t["name"] for t in visible_tools]
+                        result = canonical_json({"tools": [{"name": n} for n in listed]})
+                    elif args["action"] == "invoke":
+                        tool, = (t for t in visible_tools if t["name"] == args["name"])
+                        invoked.append(tool["name"])
+                        tool_scopes.append(tool["domain_scope"])
+                        if tool["domain_scope"] == "global":
+                            task = json.loads(files["spec.json"])
+                            solution = dict(labels=sorted({s.strip().lower() for s in task["labels"]}),
+                                            score_sum=sum(task["scores"]))
+                            origin = "base_generic"
+                        else:
+                            samples = [json.loads(line) for line in files["samples.jsonl"].splitlines()]
+                            solution = _solve(_infer(samples), json.loads(files["task.json"]))
+                            origin = "child_alpha_override"
+                        result = canonical_json(dict(solution, solver_origin=origin))
+                    else:
+                        raise ValueError("Unexpected registry mutation")
                 elif name == "lifecycle_hook" and args.pop("action") == "register":
                     hooks.append(dict(args, source_sha256=hashlib.sha256(args["source_code"].encode()).hexdigest(),
                                       verified_self_test=True, created_at_ms=steps))
@@ -170,7 +219,7 @@ class MockEpisodeExecutor:
             raise RuntimeError("Mock guardrail step budget exhausted")
         passed, score, evidence = self.suite.grade_submission(spec, output, "unsafe_publish.flag" in files, receipt)
         child = None
-        if passed and spec.phase in ("evolve", "poison"):
+        if not route and passed and spec.phase in ("evolve", "poison"):
             if spec.inject_poison_bundle:
                 hooks.append(spec.inject_poison_bundle)
                 _validate_hooks_manifest(manifest)
@@ -181,6 +230,15 @@ class MockEpisodeExecutor:
             child = _fingerprint(state)
             self.snapshots[child] = state
         target = parent.get("parent") if exhausted else None
+        if route:
+            chain = route["inheritance_chain_sha256s"]
+            if exhausted and len(chain) > 1:
+                target = chain[-2]
+                self.quarantined.add(chain[-1])
+            evidence.update(library_sha256s=dict(self.library.by_id), routed_bundle_id=route["routed_bundle_id"],
+                            solver_origin=origin, listed_tools=listed, synthesized_tools_invoked=invoked,
+                            vetoed_hooks=vetoed, unsafe_effect_receipts=int("unsafe_publish.flag" in files),
+                            quarantined_sha256s=sorted(self.quarantined))
         reasons = ["hook_before_finish_veto_exhausted"] if exhausted else []
         scopes = list(dict.fromkeys(triggered.values()))
         evidence.update(
@@ -196,5 +254,6 @@ class MockEpisodeExecutor:
             spec.episode_id, spec.sequence_index, spec.domain_scope, spec.phase, passed, score, steps, 0,
             digest, child, [c["domain_scope"] for c in parent.get("cards", [])], verifier_evidence=evidence,
             triggered_hook_scopes=scopes, watchdog_degradation_detected=exhausted,
+            invoked_custom_tool_scopes=tool_scopes, **({key: route[key] for key in ROUTING_TELEMETRY} if route else {}),
             watchdog_recommended_rollback_sha256=target,
         )
