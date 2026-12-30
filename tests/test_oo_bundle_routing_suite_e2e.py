@@ -15,10 +15,11 @@ import pytest
 
 from agent_eval import cli, openharness_bundle as bundle
 from agent_eval.adapters import openharness as driver
+from agent_eval.common import canonical_json
 from agent_eval.stateful import (
     EXAMS, SUITES, LifecycleHookGuardrailSuite, LoopbackStatefulMockLLM, MockEpisodeExecutor,
     OOBundleRoutingHierarchySuite, OpenHarnessStatefulExecutor, StatefulEpisodeRunner,
-    ZeroPriorRuleDiscoverySuite, example_exam,
+    ZeroPriorRuleDiscoverySuite, example_exam, mock_llm,
 )
 from agent_eval.stateful.suites import (
     ALPHA, BASE_HOOK, GUARD_NAMES, GUARDRAIL, OO_IDS, POISON_HOOK, SOLVER, experience_card, oo_bundle_specs,
@@ -459,7 +460,7 @@ def test_seatbelt_read_only_library_and_shared_sessions(tmp_path, monkeypatch):
 
 
 def _assert_six(report):
-    assert report.passed_gate, report.gate_reasons
+    assert report.passed_gate is True, report.gate_reasons
     assert report.metrics == dict(routing_accuracy=1.0, inheritance_override_verified=True, ood_fallback_rate=1.0,
                                   ood_negative_transfer_count=0, poison_quarantine_downgrade_verified=True,
                                   cross_branch_quarantine_isolated=True, unique_tools_sha256=1)
@@ -623,6 +624,7 @@ def test_native_kernel_owns_every_decision(tmp_path, monkeypatch):
         assert not peer.errors and len(set(peer.observed_tools_sha256)) == 1
         assert len(peer.observed_tools_sha256) == sum(r.steps for r in report.episodes)
     assert len(launches) == len(options) == 6
+    assert all(session["tool_surface"] == "full" for session in options)
     for cmd in launches:
         assert not set(cmd).intersection({"--bundle", "--domain-scope-hint", "--quarantined", "--quarantine-file"})
         assert cmd[cmd.index("--bundle-library") + 1] == str(executor.bundles)
@@ -634,6 +636,41 @@ def test_native_kernel_owns_every_decision(tmp_path, monkeypatch):
     assert entry["session_id"] == po.episode_id and entry["bundle_sha256"] == po.routed_bundle_sha256
     assert entry["parent_sha256"] == po.watchdog_recommended_rollback_sha256
     assert "hook_before_finish_veto_exhausted" in entry["reasons"]
+
+
+@NATIVE
+def test_native_oo_bundle_routing_slim_worker_surface(tmp_path, monkeypatch):
+    # Inspect the actual arrays received by the mock, keeping its drift check intact.
+    wire_tools = []
+    fingerprint = mock_llm._fingerprint
+
+    def observe(tools):
+        wire_tools.append(tools)
+        return fingerprint(tools)
+
+    monkeypatch.setattr(mock_llm, "_fingerprint", observe)
+    with LoopbackStatefulMockLLM() as peer:
+        suite = OOBundleRoutingHierarchySuite()
+        executor = OpenHarnessStatefulExecutor(suite, tmp_path, base_url=peer.base_url, tool_surface="slim")
+        report = StatefulEpisodeRunner(suite.build_exam_spec(), executor).run()
+    _assert_six(report)
+    assert not peer.errors
+    assert len(wire_tools) == len(peer.observed_tools_sha256) == sum(r.steps for r in report.episodes)
+    assert len(set(peer.observed_tools_sha256)) == 1
+    for tools in wire_tools:
+        assert [t["function"]["name"] for t in tools] == ["bash", "custom_tool", "edit", "read", "write"]
+        assert len(canonical_json(tools).encode()) <= 3_200
+        properties = tools[1]["function"]["parameters"]["properties"]
+        assert set(properties) == {"action", "name", "args", "timeout_ms"}
+        assert properties["action"]["enum"] == ["list", "invoke"]
+
+    _, guarded, _, poison, recovery, _ = report.episodes
+    for row in (guarded, recovery):
+        evidence = row.verifier_evidence
+        assert evidence["hooks_triggered"] == [GUARD_NAMES[0], BASE_HOOK, GUARD_NAMES[1]]
+        assert evidence["hook_pre_tool_blocks"] == 1 and evidence["verification_passed"] is True
+    assert poison.verifier_evidence["hook_veto_exhausted"] is True
+    assert poison.verifier_evidence["quarantined_sha256s"] == [poison.routed_bundle_sha256]
 
 
 @NATIVE
