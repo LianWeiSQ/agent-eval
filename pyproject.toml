@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-evaluation"
-version = "2.0.0"
-description = "Agent-Eval 2.0: Coding / CLI Agent multi-model x multi-engine evaluation, admission gate and Pi self-evolution platform"
+version = "3.0.0.dev0"
+description = "Harness change gate for coding agents with isolated evaluation and holdout checks"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
@@ -21,7 +21,12 @@ agent-eval = "agent_eval.cli:main"
 include = ["agent_eval*"]
 
 [tool.setuptools.package-data]
-agent_eval = ["static/*.html", "static/*.js", "static/*.css", "dsh_process_guard.js", "aci_assets/*.py"]
+agent_eval = [
+    "dsh_process_guard.js",
+    "aci_assets/*.py",
+    "hard_holdout_manifest.json",
+    "rubrics/*.json",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

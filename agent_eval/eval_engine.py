@@ -1,4 +1,4 @@
-"""Agent-Eval 2.0 横评调度与平台服务门面。
+"""Agent-Eval 横评调度与平台服务门面。
 
 负责：
 - 初始化 `.data/` 存储并自动执行幂等真数据迁入；
@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .benchmarks_ingestor import (
     import_custom_git_task,
     import_swebench_from_parquet,
@@ -23,16 +24,10 @@ from .benchmarks_ingestor import (
 )
 from .common import FAILURE_CLASS_META, EvalError, content_hash, new_id, utc_now
 from .engine_adapters import ENGINE_ADAPTERS, get_engine_adapter, probe_all_engines
-from .openharness_driver import resolve_profile, snapshot_config
-from .evolver import (
-    M2_ATTRIBUTION_META,
-    EvolutionCoordinator,
-    ExtensionValidator,
-    diff_extension_records,
-    sync_builtin_extensions,
-)
-from .exporter import HarnessProfileBundleExporter, PiLocalSyncManager
+from .evolver import M2_ATTRIBUTION_META
+from .exporter import HarnessProfileBundleExporter
 from .models_catalog import scan_available_models
+from .openharness_driver import resolve_profile, snapshot_config
 from .seed_migration import ensure_builtin_targets_and_templates, run_idempotent_seed_migration
 from .storage import EvalStorage
 from .verifier import classify_failure, verify_local_git_task
@@ -53,12 +48,9 @@ class AgentEvalPlatform:
         self._seed_dir = seed_dir
         self._tb2_dir = tb2_dir
         self._parquet_path = parquet_path
-        self._pi_agent_dir = None
         self._lock = threading.Lock()
         self._threads: dict[str, threading.Thread] = {}
         self._cancel_events: dict[str, threading.Event] = {}
-        self.evolver = EvolutionCoordinator(self)
-        self.pi_sync = PiLocalSyncManager(self.storage)
         self.bundle_exporter = HarnessProfileBundleExporter(self.storage)
 
         if auto_seed:
@@ -72,10 +64,8 @@ class AgentEvalPlatform:
             tb2_dir=self._tb2_dir,
             parquet_path=self._parquet_path,
         )
-        exts = sync_builtin_extensions(self.storage, run_cli_probe=False)
         hh_imported = self._ingest_frozen_hard_holdout_manifest()
         rebind_res = rebind_self_contained_repo_paths(self.storage)
-        res["builtin_extensions_synced"] = len(exts)
         res["hard_holdout_tasks"] = hh_imported
         res["self_contained_repos"] = rebind_res
         return res
@@ -136,23 +126,7 @@ class AgentEvalPlatform:
                     },
                 )
 
-        for exp in self.storage.list_evolution_experiments():
-            if exp["status"] == "running":
-                with self.evolver._lock:
-                    if exp["id"] in self.evolver._threads and self.evolver._threads[exp["id"]].is_alive():
-                        continue
-                self.storage.update(
-                    "evolution_experiments",
-                    exp["id"],
-                    {
-                        "status": "canceled",
-                        "progress_message": "服务重启，未完成的后台自循环实验已安全中止",
-                        "updated_at": utc_now(),
-                    },
-                )
-
     def close(self, timeout: float = 10.0) -> None:
-        self.evolver.close(timeout=min(5.0, timeout))
         with self._lock:
             events = list(self._cancel_events.values())
             threads = list(self._threads.values())
@@ -175,11 +149,9 @@ class AgentEvalPlatform:
         models = scan_available_models()
         active_runs = [r for r in runs if r["status"] in {"queued", "running"}]
         exps = self.storage.list_evolution_experiments()
-        active_evos = [e for e in exps if e["status"] in {"running", "awaiting_review"}]
-        ext_records = self.storage.list_extension_records()
         total_trials = self.storage.one("SELECT COUNT(*) AS cnt FROM trial_results") or {"cnt": 0}
         return {
-            "version": "2.0.0",
+            "version": __version__,
             "suites": suites,
             "engines": engines,
             "docker": docker,
@@ -194,9 +166,7 @@ class AgentEvalPlatform:
                 "eval_runs": len(runs),
                 "active_runs": len(active_runs),
                 "trial_results": int(total_trials["cnt"]),
-                "extensions": len(ext_records),
                 "evolution_experiments": len(exps),
-                "active_evolutions": len(active_evos),
             },
             "active_runs": active_runs,
         }
@@ -689,50 +659,3 @@ class AgentEvalPlatform:
 
     def import_custom_git_bug(self, payload: dict[str, Any]) -> dict[str, Any]:
         return import_custom_git_task(self.storage, payload)
-
-    # ---------- Pi 原生 .ts 插件库与三重门禁 ----------
-    def list_extensions(self) -> list[dict[str, Any]]:
-        sync_builtin_extensions(self.storage, run_cli_probe=False)
-        return self.storage.list_extension_records()
-
-    def validate_extension(self, payload: dict[str, Any]) -> dict[str, Any]:
-        source_code = str(payload.get("source_code") or "")
-        filename = str(payload.get("filename") or "candidate.ts").strip() or "candidate.ts"
-        run_cli_probe = bool(payload.get("run_cli_probe", False))
-        report = ExtensionValidator.validate(
-            source_code,
-            filename=filename,
-            run_cli_probe=run_cli_probe,
-        )
-        if payload.get("record_audit"):
-            ext_id = str(payload.get("id") or new_id("ext-audit"))
-            name = str(payload.get("name") or Path(filename).stem)
-            rec = self.storage.upsert_extension_record(
-                {
-                    "id": ext_id,
-                    "name": name,
-                    "file_path": str(payload.get("file_path") or f"extensions/generated/{filename}"),
-                    "level": str(payload.get("level") or "level2_audit"),
-                    "title": str(payload.get("title") or f"候选插件校验记录 ({name})"),
-                    "target_failure": str(payload.get("target_failure") or ""),
-                    "description": str(payload.get("description") or ""),
-                    "source_code": source_code,
-                    "default_params": payload.get("default_params") or {},
-                    "syntax_ok": report["syntax_ok"],
-                    "security_ok": report["security_ok"],
-                    "smoke_ok": report["smoke_ok"],
-                    "registered_tools": report["registered_tools"],
-                    "registered_handlers": report["registered_handlers"],
-                    "validation_errors": report["errors"],
-                    "validation_report": report["gates"],
-                    "status": report["status"],
-                    "created_by": str(payload.get("created_by") or "security_validator"),
-                }
-            )
-            report["record"] = rec
-        return report
-
-    def diff_extensions(self, left_id: str, right_id: str) -> dict[str, Any]:
-        left = self.storage.get_extension_record(left_id)
-        right = self.storage.get_extension_record(right_id)
-        return diff_extension_records(left, right)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""脱离 TTY 静默后台启动/重启/检查 Agent-Eval 2.0 Web 服务（固定端口 127.0.0.1:8780）。"""
+"""脱离 TTY 静默后台启动/重启/检查 Agent-Eval REST API 服务（固定端口 127.0.0.1:8780）。"""
 from __future__ import annotations
 
 import argparse
@@ -84,7 +84,7 @@ def main() -> int:
         try:
             with urllib.request.urlopen(url, timeout=2) as resp:
                 if resp.status == 200:
-                    print(f"RUNNING pid={proc.pid} url=http://{args.host}:{args.port}")
+                    print(f"RUNNING pid={proc.pid} url={url}")
                     return 0
         except Exception:
             continue
