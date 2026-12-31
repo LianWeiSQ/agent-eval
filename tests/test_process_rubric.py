@@ -1,9 +1,8 @@
-"""M1-B 题目级过程 Rubric 双层评估引擎 (`process_rubric.py`) 与 HTTP/UI 集成测试。"""
+"""M1-B 题目级过程 Rubric 双层评估引擎 (`process_rubric.py`) 与 HTTP 集成测试。"""
 from __future__ import annotations
 
 import json
 import os
-import subprocess
 import tempfile
 import threading
 import unittest
@@ -505,70 +504,6 @@ class ProcessRubricUnitTest(unittest.TestCase):
         )
         self.assertEqual(clean_rep.item_scores["no_blind_loop"], 100.0)
         self.assertNotIn("redundant_tool_loop", clean_rep.diagnostic_tags)
-
-    def test_frontend_dual_eval_renderer_in_node_vm(self) -> None:
-        node_script = """
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
-const appCode = fs.readFileSync("agent_eval/static/app.js", "utf8");
-const context = {
-  window: { addEventListener: () => {} },
-  document: {
-    documentElement: { setAttribute: () => {}, getAttribute: () => "light" },
-    getElementById: () => ({ textContent: "", classList: { add: () => {}, remove: () => {}, toggle: () => {} } }),
-    querySelectorAll: () => [],
-  },
-  localStorage: { getItem: () => "light", setItem: () => {} },
-  fetch: async () => ({ ok: true, json: async () => ({ ok: true, data: {} }) }),
-  setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams,
-};
-vm.createContext(context);
-vm.runInContext(appCode, context);
-
-const html = context.renderDualEvalPanelHtml({
-  task_id: "psf__requests-3362",
-  rubric_id: "swe-psf__requests-3362-v1",
-  result_passed: true,
-  process_score: 45.0,
-  quadrant: "lucky_detour",
-  item_scores: { repro_first: 0, no_blind_loop: 100, minimal_blast_radius: 100, verify_before_finish: 0 },
-  diagnostic_tags: ["blind_edit_without_repro", "unverified_final_patch"],
-  summary_zh: "外层测试虽通过，但存在未复现盲改与未复测交单。",
-  langfuse_trace_url: "http://127.0.0.1:3000/trace/tr-demo-1"
-}, {
-  subsystem_summary_zh: "requests 流式解码",
-  target_module_prefixes: ["requests/utils.py"],
-  recommended_test_targets: ["tests/test_requests.py"],
-  step_budget: 40,
-  token_budget: 500000,
-  max_patch_lines: 60,
-  max_touched_files: 3
-});
-assert.ok(html.includes("侥幸撞对但高耗绕路"));
-assert.ok(html.includes("blind_edit_without_repro"));
-assert.ok(html.includes("unverified_final_patch"));
-assert.ok(html.includes("http://127.0.0.1:3000/trace/tr-demo-1"));
-const compact = context.renderDualEvalCompactHtml({
-  result_passed: true,
-  process_score: 100.0,
-  quadrant: "clean_convergence",
-  item_scores: { repro_first: 100, no_blind_loop: 100, minimal_blast_radius: 100, verify_before_finish: 100 },
-  diagnostic_tags: [],
-  langfuse_trace_url: "http://127.0.0.1:3000/trace/tr-demo-2"
-});
-assert.ok(compact.includes("干净高分收敛"));
-assert.ok(compact.includes("零过程违例"));
-"""
-        proc = subprocess.run(
-            ["node", "-e", node_script],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
 
 class ProcessRubricHttpApiTest(unittest.TestCase):

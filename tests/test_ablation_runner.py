@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import tempfile
 import threading
 import unittest
@@ -24,8 +23,6 @@ from agent_eval.ablation_runner import (
 from agent_eval.api import ApiV2Handler, EvaluationHTTPServer
 from agent_eval.eval_engine import AgentEvalPlatform
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 CLEAN_PATCH = """\
 diff --git a/requests/utils.py b/requests/utils.py
@@ -496,57 +493,6 @@ class AblationRunnerUnitTest(unittest.TestCase):
         self.assertIn("`G2_rsi_recommended`", md)
         self.assertIn("`PROMOTED`", md)
         self.assertIn("exp-dev-01", md)
-
-    def test_frontend_rsi_flywheel_renderers_in_node_vm(self) -> None:
-        node_script = """
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
-const appCode = fs.readFileSync("agent_eval/static/app.js", "utf8");
-const context = {
-  window: { addEventListener: () => {} },
-  document: {
-    documentElement: { setAttribute: () => {}, getAttribute: () => "light" },
-    getElementById: () => ({ textContent: "", classList: { add: () => {}, remove: () => {}, toggle: () => {} } }),
-    querySelectorAll: () => [],
-  },
-  localStorage: { getItem: () => "light", setItem: () => {} },
-  fetch: async () => ({ ok: true, json: async () => ({ ok: true, data: {} }) }),
-  setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams,
-};
-vm.createContext(context);
-vm.runInContext(appCode, context);
-
-const emptyBanner = context.renderRsiGateVerdictHtml({
-  has_archived_runs: false,
-  empty_state_message_zh: "待导入/待运行实测批次，零虚假模拟数据",
-  langfuse: { online: true, version: "3.182.0" },
-  openharness_engine: { ready: false }
-});
-assert.ok(emptyBanner.includes("零虚假模拟数据"));
-assert.ok(emptyBanner.includes("3.182.0"));
-
-const cardsHtml = context.renderRsiExperienceCardsHtml([{
-  id: "exp-dev-01",
-  trigger: "参数边界异常",
-  strategy: "先复现再最小改码并复测。",
-  char_count: 13,
-  within_200_chars: true,
-  diagnostic_tags: ["blind_edit_without_repro"],
-  source_trace_ids: ["tr-dev-101"]
-}], "http://127.0.0.1:3000");
-assert.ok(cardsHtml.includes("http://127.0.0.1:3000/trace/tr-dev-101"));
-assert.ok(cardsHtml.includes("exp-dev-01"));
-"""
-        proc = subprocess.run(
-            ["node", "-e", node_script],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
 
 
 class AblationRunnerHttpApiTest(unittest.TestCase):

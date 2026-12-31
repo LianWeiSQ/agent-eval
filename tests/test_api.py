@@ -1,4 +1,4 @@
-"""Agent-Eval 2.0 HTTP REST API 与四页静态控制台完整集成测试。"""
+"""Agent-Eval REST API 集成测试。"""
 from __future__ import annotations
 
 import json
@@ -10,11 +10,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from agent_eval import __version__
 from agent_eval.api import ApiV2Handler, EvaluationHTTPServer
 from offline_seed import seeded_platform
-
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class AgentEvalV2ApiTest(unittest.TestCase):
@@ -60,28 +58,38 @@ class AgentEvalV2ApiTest(unittest.TestCase):
         self.assertTrue(body["ok"])
         return body["data"]
 
-    def test_health_and_four_page_console_assets(self) -> None:
+    def test_health(self) -> None:
         health = self._get("/health")
         self.assertEqual(health["status"], "ok")
         self.assertEqual(health["service"], "agent-eval")
-        self.assertEqual(health["version"], "2.0.0")
+        self.assertEqual(health["version"], __version__)
 
-        for asset_path, expected_marker in (
-            ("/", "横评矩阵台"),
-            ("/styles.css", "--bg-elevated"),
-            ("/app.js", "loadAbComparison"),
+    def test_archived_routes_return_json_not_found(self) -> None:
+        for method, path in (
+            ("GET", "/"),
+            ("GET", "/index.html"),
+            ("GET", "/styles.css"),
+            ("GET", "/app.js"),
+            ("GET", "/api/v2/extensions"),
+            ("POST", "/api/v2/extensions/validate"),
+            ("GET", "/api/v2/pi-sync/preview"),
+            ("POST", "/api/v2/pi-sync/apply"),
+            ("POST", "/api/v2/evolution"),
+            ("POST", "/api/v2/evolution/start"),
+            ("POST", "/api/v2/evolution/example/decide"),
         ):
-            with urllib.request.urlopen(self.base_url + asset_path, timeout=10) as resp:
-                self.assertEqual(resp.status, 200)
-                text = resp.read().decode("utf-8")
-                self.assertIn(expected_marker, text)
-                if asset_path == "/":
-                    for label in ("Agent-Eval 2.0", "Claude Code", "openharness"):
-                        self.assertIn(label, text)
-                self.assertNotIn("mmlu", text.lower())
+            with self.subTest(method=method, path=path):
+                req = urllib.request.Request(self.base_url + path, method=method)
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req, timeout=10)
+                with ctx.exception as resp:
+                    self.assertEqual(resp.status, 404)
+                    self.assertEqual(resp.headers.get_content_type(), "application/json")
+                    self.assertEqual(json.load(resp)["error"]["code"], "not_found")
 
     def test_overview_and_models_expose_zero_secrets(self) -> None:
         overview = self._get("/api/v2/overview")
+        self.assertEqual(overview["version"], __version__)
         models = self._get("/api/v2/models")
         raw_overview = json.dumps(overview, ensure_ascii=False)
         raw_models = json.dumps(models, ensure_ascii=False)

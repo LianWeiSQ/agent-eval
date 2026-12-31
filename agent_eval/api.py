@@ -1,8 +1,7 @@
-"""Agent-Eval 2.0 HTTP REST API 与静态控制台服务（默认端口 http://127.0.0.1:8780）。"""
+"""Agent-Eval REST API（默认端口 http://127.0.0.1:8780）。"""
 from __future__ import annotations
 
 import json
-import mimetypes
 import re
 import socket
 from http import HTTPStatus
@@ -11,6 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from . import __version__
 from .ablation_runner import (
     build_ablation_matrix,
     evaluate_promotion_gates,
@@ -31,9 +31,6 @@ from .process_rubric import (
 )
 
 
-STATIC_ROOT = Path(__file__).resolve().parent / "static"
-
-
 def _first(query: dict[str, list[str]], key: str, default: str | None = None) -> str | None:
     vals = query.get(key)
     return vals[0] if vals else default
@@ -51,11 +48,11 @@ def _bool_param(val: str | None) -> bool | None:
 
 
 class ApiV2Handler(BaseHTTPRequestHandler):
-    server_version = "AgentEval/2.0"
+    server_version = f"AgentEval/{__version__}"
     platform: AgentEvalPlatform
 
     def log_message(self, format: str, *args: Any) -> None:
-        print(f"[agent-eval-2.0] {self.address_string()} {format % args}")
+        print(f"[agent-eval-{__version__}] {self.address_string()} {format % args}")
 
     def do_OPTIONS(self) -> None:  # noqa: N802
         self.send_response(HTTPStatus.NO_CONTENT)
@@ -94,11 +91,9 @@ class ApiV2Handler(BaseHTTPRequestHandler):
             if path == "/health":
                 return self._json(
                     200,
-                    {"status": "ok", "service": "agent-eval", "version": "2.0.0"},
+                    {"status": "ok", "service": "agent-eval", "version": __version__},
                     request_id,
                 )
-            if not path.startswith("/api/"):
-                return self._static(path)
             if method == "GET":
                 zip_match = re.fullmatch(r"/api/v2/exports/harness-profile/([^/]+)\.zip", path)
                 if zip_match or path == "/api/v2/exports/harness-profile/download":
@@ -156,58 +151,13 @@ class ApiV2Handler(BaseHTTPRequestHandler):
         if match and method == "POST":
             return pf.cancel_eval_run(match.group(1)), 200
 
-        if path == "/api/v2/extensions":
-            if method == "GET":
-                items = pf.list_extensions()
-                return {"items": items, "total": len(items)}, 200
-
-        if method == "POST" and path == "/api/v2/extensions/validate":
-            return pf.validate_extension(body), 200
-
-        if method == "GET" and path == "/api/v2/extensions/diff":
-            left_id = _first(query, "left") or ""
-            right_id = _first(query, "right") or ""
-            if not left_id or not right_id:
-                raise EvalError("missing_params", "请同时传入 left 与 right 两个插件 ID")
-            return pf.diff_extensions(left_id, right_id), 200
-
-        match = re.fullmatch(r"/api/v2/extensions/([^/]+)", path)
-        if match and method == "GET" and match.group(1) != "diff":
-            return st.get_extension_record(match.group(1)), 200
-
-        if path == "/api/v2/evolution":
-            if method == "GET":
-                return {"experiments": st.list_evolution_experiments()}, 200
-            if method == "POST":
-                return pf.evolver.start_experiment(body), 201
-
-        if method == "POST" and path == "/api/v2/evolution/start":
-            return pf.evolver.start_experiment(body), 201
+        # 历史实验仅供查询。
+        if method == "GET" and path == "/api/v2/evolution":
+            return {"experiments": st.list_evolution_experiments()}, 200
 
         match = re.fullmatch(r"/api/v2/evolution/([^/]+)", path)
         if match and method == "GET" and match.group(1) != "start":
             return st.get_evolution_experiment(match.group(1)), 200
-
-        match = re.fullmatch(r"/api/v2/evolution/([^/]+)/cancel", path)
-        if match and method == "POST":
-            return pf.evolver.cancel_experiment(match.group(1)), 200
-
-        match = re.fullmatch(r"/api/v2/evolution/([^/]+)/decide", path)
-        if match and method == "POST":
-            gen_id = str(body.get("generation_id") or "").strip()
-            action = str(body.get("action") or "").strip()
-            if not gen_id or not action:
-                raise EvalError("missing_params", "请提供 generation_id 与 action (approve / reject)")
-            return (
-                pf.evolver.decide_human_review(
-                    exp_id=match.group(1),
-                    generation_id=gen_id,
-                    action=action,
-                    reason=str(body.get("reason") or ""),
-                    run_holdout=bool(body.get("run_holdout", True)),
-                ),
-                200,
-            )
 
         if method == "GET" and path == "/api/v2/trials":
             limit = int(_first(query, "limit", "300") or "300")
@@ -365,33 +315,6 @@ class ApiV2Handler(BaseHTTPRequestHandler):
                     split=str(body.get("split") or "regression"),
                 ),
                 201,
-            )
-
-        # ---------- M3：本机 ~/.pi/agent 同步/备份/回滚 与 Harness Profile Bundle (.zip) 导出 ----------
-        if method == "GET" and path == "/api/v2/pi-sync/preview":
-            return pf.pi_sync.preview_sync(_first(query, "snapshot_id")), 200
-
-        if method == "GET" and path == "/api/v2/pi-sync/backups":
-            return {
-                "backups": pf.pi_sync.list_backups(),
-                "audits": st.list_pi_sync_audits(limit=30),
-            }, 200
-
-        if method == "POST" and path == "/api/v2/pi-sync/apply":
-            return (
-                pf.pi_sync.apply_sync(
-                    snapshot_id=str(body.get("snapshot_id") or "").strip() or None,
-                    run_live_cli_probe=bool(body.get("run_live_cli_probe", True)),
-                ),
-                200,
-            )
-
-        if method == "POST" and path == "/api/v2/pi-sync/rollback":
-            return (
-                pf.pi_sync.rollback_sync(
-                    backup_id=str(body.get("backup_id") or "").strip() or None,
-                ),
-                200,
             )
 
         if method == "GET" and path == "/api/v2/exports/harness-profile/preview":
@@ -631,28 +554,6 @@ class ApiV2Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def _static(self, path: str) -> None:
-        relative = "index.html" if path in {"/", "/index.html"} else path.lstrip("/")
-        target = (STATIC_ROOT / relative).resolve()
-        if STATIC_ROOT not in target.parents or not target.is_file():
-            target = STATIC_ROOT / "index.html"
-        content = target.read_bytes()
-        media_type, _ = mimetypes.guess_type(str(target))
-        if target.suffix == ".js":
-            media = "application/javascript; charset=utf-8"
-        elif target.suffix == ".css":
-            media = "text/css; charset=utf-8"
-        elif target.suffix == ".html":
-            media = "text/html; charset=utf-8"
-        else:
-            media = media_type or "application/octet-stream"
-        self.send_response(200)
-        self.send_header("Content-Type", media)
-        self.send_header("Content-Length", str(len(content)))
-        self.send_header("Cache-Control", "no-cache")
-        self.end_headers()
-        self.wfile.write(content)
-
     def _json(
         self,
         status: int,
@@ -698,7 +599,7 @@ class EvaluationHTTPServer(ThreadingHTTPServer):
 def serve(platform: AgentEvalPlatform, *, host: str = "127.0.0.1", port: int = 8780) -> None:
     handler_cls = type("BoundApiV2Handler", (ApiV2Handler,), {"platform": platform})
     server = EvaluationHTTPServer((host, port), handler_cls)
-    print(f"Agent-Eval 2.0 Web 控制台已启动: http://{host}:{port}", flush=True)
+    print(f"Agent-Eval {__version__} REST API 已启动 http://{host}:{port}/health", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

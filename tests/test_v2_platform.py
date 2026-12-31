@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from agent_eval.common import compute_admission_tier
 from agent_eval.engine_adapters import CodexAdapter, DeepSeekHarnessAdapter, PiAdapter
@@ -31,12 +32,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 class AgentEvalV2CoreTest(unittest.TestCase):
     def test_zero_mmlu_residue_in_source_and_scripts(self) -> None:
-        """确保主流程、源码、脚本、静态前端与文档彻底清除旧 MMLU 包袱。"""
+        """确保主流程、源码、脚本与文档彻底清除旧 MMLU 包袱。"""
         scan_targets = [
             PROJECT_ROOT / "README.md",
             PROJECT_ROOT / "pyproject.toml",
             *sorted((PROJECT_ROOT / "agent_eval").rglob("*.py")),
-            *sorted((PROJECT_ROOT / "agent_eval" / "static").rglob("*")),
             *sorted((PROJECT_ROOT / "scripts").rglob("*.py")),
         ]
         for path in scan_targets:
@@ -50,10 +50,9 @@ class AgentEvalV2CoreTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)
             auth_file = tdir / "auth.json"
-            auth_file.write_text('{"openai-compatible":{"apiKey":"sk-AUTH-SECRET-NEVER-READ-12345"}}', encoding="utf-8")
-
-            with self.assertRaises(PermissionError):
-                scan_available_models(auth_file)
+            with patch.object(Path, "is_file", side_effect=AssertionError("禁止探测凭据路径")):
+                with self.assertRaises(PermissionError):
+                    scan_available_models(auth_file)
 
             models_file = tdir / "models.json"
             models_file.write_text(
@@ -309,20 +308,14 @@ class AgentEvalV2CoreTest(unittest.TestCase):
             cnt = st.one("SELECT COUNT(*) AS cnt FROM trial_results")
             self.assertEqual(cnt["cnt"], first["trials_imported"])
 
-    def test_frontend_js_syntax_and_unit_assertions(self) -> None:
-        import shutil
-
-        node_bin = shutil.which("node")
-        if not node_bin:
-            self.skipTest("node not installed")
-        res = subprocess.run(
-            [node_bin, str(PROJECT_ROOT / "tests" / "test_frontend_v2.js")],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
+    def test_cli_help_keeps_api_server_and_drops_archived_commands(self) -> None:
+        help_text = subprocess.check_output(
+            [sys.executable, "-m", "agent_eval", "--help"], cwd=PROJECT_ROOT, text=True, timeout=10
         )
-        self.assertEqual(res.returncode, 0, f"前端 JS 语法或断言失败：{res.stderr}\n{res.stdout}")
+        self.assertIn("serve", help_text)
+        self.assertIn("REST API", help_text)
+        self.assertNotIn("stateful-exams", help_text)
+        self.assertNotIn("Web 控制台", help_text)
 
 
 if __name__ == "__main__":
