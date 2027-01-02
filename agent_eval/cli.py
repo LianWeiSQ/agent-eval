@@ -20,12 +20,18 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA_DIR = Path(os.environ.get("AGENT_EVAL_DATA_DIR", PROJECT_ROOT / ".data"))
 
 
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str):
+        super().error(redact(message))
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agent-eval", description="Agent-Eval Harness 变更门禁")
+    parser = _ArgumentParser(prog="agent-eval", description="Agent-Eval Harness 变更门禁")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     gate = subparsers.add_parser("run", help="对比基线与候选并生成离线门禁报告", allow_abbrev=False)
-    gate.add_argument("--agent", required=True, choices=("mock", *ENGINE_ADAPTERS))
+    gate.add_argument("--agent", required=True,
+                      help=f"mock、{', '.join(ENGINE_ADAPTERS)} 或 script:<path>（例如 script:./runner.py）")
     gate.add_argument("--baseline", required=True, help="基线配置路径，mock 可用 mock:pass 或 mock:fail")
     gate.add_argument("--candidate", required=True, help="候选配置路径，mock 可用 mock:pass 或 mock:fail")
     gate.add_argument("--suite", required=True, help="swe-lite-32、已注册的题集 ID 或任务 JSON 路径")
@@ -34,6 +40,12 @@ def _parser() -> argparse.ArgumentParser:
     gate.add_argument("--report", type=Path, required=True, help="输出 verdict.json 和 report.html 的目录")
     gate.add_argument("--yes", action="store_true", help="仍打印预算，跳过确认")
     gate.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+
+    importer = subparsers.add_parser("import-trajectories", help="导入 OTel GenAI 或通用 JSONL 轨迹",
+                                    allow_abbrev=False)
+    importer.add_argument("--input", type=Path, required=True, help="待导入的本地轨迹文件")
+    importer.add_argument("--output", type=Path, required=True, help="StandardTrajectory 2.1 JSONL 文件")
+    importer.add_argument("--format", choices=("auto", "otel", "jsonl"), default="auto")
 
     serve_p = subparsers.add_parser("serve", help="启动 Agent-Eval REST API")
     serve_p.add_argument("--host", default="127.0.0.1")
@@ -101,6 +113,22 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "import-trajectories":
+        from .trajectory_importer import import_trajectories
+
+        try:
+            print(import_trajectories(args.input, args.output, args.format))
+            return 0
+        except (OSError, UnicodeError):
+            print("import-trajectories: Cannot read UTF-8 input or write output", file=sys.stderr)
+            return 2
+        except ValueError as exc:
+            print(f"import-trajectories: {redact(str(exc))}", file=sys.stderr)
+            return 2
+        except (TypeError, OverflowError, RuntimeError, AttributeError):
+            print("import-trajectories: Invalid trajectory structure or field type", file=sys.stderr)
+            return 2
+
     if args.command == "run":
         try:
             return run_gate(args)

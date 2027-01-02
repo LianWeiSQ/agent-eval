@@ -54,6 +54,18 @@ agent-eval run --agent openharness --baseline ./a.bundle --candidate ./b.bundle 
   --suite swe-lite-32 --runs 3 --aa-runs 2 --report ./out
 ```
 
+## 自带脚本和历史轨迹
+
+本地可执行程序或 Python 脚本可直接接收任务 JSON。示例脚本从两份配置中读取固定补丁，由外层判分器执行真实测试。
+
+```sh
+agent-eval run --agent script:examples/fixed_patch_runner.py --baseline base.json \
+  --candidate new.json --suite suite.json --runs 1 --report reports/script
+agent-eval import-trajectories --input events.jsonl --output trajectories.jsonl
+```
+
+参见[完整的离线示例、脚本协议与 OTel/JSONL 字段映射](script-runner-and-import.md)。
+
 ## 产物
 
 - `<报告目录>/verdict.json` 顶层保留 [AE-2](replay-verdicts.md) 的完整判定，另含运行参数、原始试验数值、逐题汇总、消耗、失败分布和配置差异。环境失败与不可判分按题排除。归因优先读取已有标签，缺失时调用可用的 AE-3 归因模块，未安装时以低置信度降级。

@@ -8,6 +8,7 @@ from threading import Event
 from zipfile import is_zipfile
 
 from .adapters.openharness import resolve_profile, session_options, snapshot_config
+from .adapters.script_runner import run_script, script_budget, script_command, script_snapshot
 from .common import redact
 from .engine_adapters import get_engine_adapter
 from .openharness_bundle import MANIFEST, verify_openharness_bundle
@@ -51,6 +52,10 @@ def load_tasks(suite: str, agent: str, data_dir: Path) -> list[dict]:
         seen.add(task_id)
         if t.get("split") not in ("dev", "holdout", "hard_holdout"):
             raise ValueError(f"Invalid split for {task_id}")
+        if agent.startswith("script:"):
+            t["problem_statement"] = t.get("problem_statement") or t.get("prompt")
+            if not isinstance(t["problem_statement"], str):
+                raise ValueError(f"Expected a text description for {task_id}")
         if agent != "mock" and (
             not t.get("base_commit") or not t.get("problem_statement")
             or (t.get("verifier_config") or {}).get("mode") == "docker_harbor"
@@ -60,6 +65,8 @@ def load_tasks(suite: str, agent: str, data_dir: Path) -> list[dict]:
 
 
 def load_snapshot(ref: str, agent: str) -> dict:
+    if agent.startswith("script:"):
+        return {"command": script_command(agent), **script_snapshot(ref)}
     if agent == "mock" and ref in ("mock:pass", "mock:fail"):
         return {"solved": ref == "mock:pass"}
     path = Path(ref)
@@ -114,6 +121,8 @@ def token_estimate(agent: str, snapshot: dict, tasks: list[dict], runs: int) -> 
     if agent == "mock":
         return sum(checked(_mock_values(snapshot, t["id"], i).get("tokens", 1000))
                    for t in tasks for i in range(runs))
+    if agent.startswith("script:"):
+        return runs * sum(checked(script_budget(snapshot, t)["estimated_tokens"]) for t in tasks)
     per_trial = snapshot.get("budget", {}).get("estimated_tokens", CONTEXT_TOKEN_LIMIT)
     return runs * len(tasks) * checked(per_trial)
 
@@ -138,13 +147,16 @@ def _mock_trial(snapshot: dict, task: dict, index: int) -> tuple[dict, dict, dic
     return counts, values, values.get("trajectory", {})
 
 
-def _git_trial(agent: str, snapshot: dict, task: dict, data_dir: Path) -> tuple[dict, dict, dict]:
-    adapter = get_engine_adapter(agent)
-    # Grading evidence is private to the outer verifier.
-    public = {k: v for k, v in task.items() if k not in ("gold_patch", "test_patch", "fail_to_pass", "pass_to_pass")}
-    output = adapter.execute_git_task(
-        snapshot=snapshot, task=public, data_dir=data_dir, cancel_event=Event(),
-    )
+def _git_trial(agent: str, snapshot: dict, task: dict, arm: str, data_dir: Path) -> tuple[dict, dict, dict]:
+    if agent.startswith("script:"):
+        output = run_script(snapshot, task, arm, data_dir)
+    else:
+        adapter = get_engine_adapter(agent)
+        # Grading evidence is private to the outer verifier.
+        public = {k: v for k, v in task.items() if k not in ("gold_patch", "test_patch", "fail_to_pass", "pass_to_pass")}
+        output = adapter.execute_git_task(
+            snapshot=snapshot, task=public, data_dir=data_dir, cancel_event=Event(),
+        )
     trajectory = output["trajectory"]
     timeout = output.get("timed_out", False)
     if output.get("canceled") or (not timeout and trajectory.get("stop_reason") in ("failed", "cancelled")):
@@ -158,7 +170,8 @@ def _git_trial(agent: str, snapshot: dict, task: dict, data_dir: Path) -> tuple[
            or any(graded.get(name) in ("missing", "skipped") for name in grade.get("f2p_failed", [])))
     usage = trajectory["usage"]
     counts = dict(
-        solved=grade["resolved"], f2p_passed=grade["f2p_pass"], f2p_total=grade["f2p_total"],
+        solved=grade["resolved"] and output.get("runner_status", "completed") == "completed",
+        f2p_passed=grade["f2p_pass"], f2p_total=grade["f2p_total"],
         p2p_passed=grade["p2p_pass"], p2p_failed=len(failures), p2p_failed_tests=failures,
         p2p_ungradable=grade["p2p_total"] - grade["p2p_pass"] - len(failures),
         tokens=usage["total_tokens"], duration=output["duration_s"],
@@ -196,14 +209,25 @@ def execute_trial(
     if agent == "mock":
         counts, output, trajectory = _mock_trial(snapshot, task, index)
     else:
-        counts, output, trajectory = _git_trial(agent, snapshot, task, data_dir)
+        counts, output, trajectory = _git_trial(agent, snapshot, task, arm, data_dir)
     if type(output.get("env_failure", False)) is not bool:
         raise ValueError("env_failure must be boolean")
-    category, confidence = _attribution(counts, output, trajectory)
+    labels = {}
+    if agent.startswith("script:"):
+        from .attribution import attribute_trial
+
+        cause = attribute_trial({**output, **counts}, trajectory)
+        category = "environment" if output["env_failure"] else cause.category
+        confidence = cause.confidence
+        labels = {key: output[key] for key in ("runner_status", "runner_exit_code", "runner_error")}
+        labels["error_class_counts"] = cause.error_class_counts
+    else:
+        category, confidence = _attribution(counts, output, trajectory)
     record = TrialRecord(
         task_id=task["id"], split="dev" if task["split"] == "dev" else "holdout",
         arm=arm, run_index=index, env_failure=category == "environment", **counts,
     )
     kernel = trajectory.get("kernel_protection") or trajectory.get("metadata", {}).get("openharness_kernel") or {}
     summary = kernel.get("harness_config_summary")
-    return record, {"failure_category": category, "attribution_confidence": confidence}, redact(summary)
+    labels.update(failure_category=category, attribution_confidence=confidence)
+    return record, labels, redact(summary)
