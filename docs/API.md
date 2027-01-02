@@ -1,5 +1,7 @@
 # Evaluation Service REST API
 
+> 本文记录早期服务的 v1 接口。v3 变更门禁通过 [CLI](run.md) 或 [Python 函数](../agent_eval/verdict.py) 使用。
+
 服务默认监听 `http://127.0.0.1:8765`，API 前缀为 `/api/v1`。所有 JSON 响应使用统一格式：
 
 ```json
