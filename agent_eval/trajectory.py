@@ -1,4 +1,4 @@
-"""多引擎统一轨迹协议 (StandardTrajectory 2.0)。
+"""多引擎统一轨迹协议 (StandardTrajectory 2.0 / 2.1)。
 
 将 Pi (`--mode json`)、DeepSeek Harness (`session.jsonl`) 与 Codex (`codex exec --json`)
 的事件流统一归一化为清爽、紧凑、可并排对比的 `StandardTrajectory` 结构。
@@ -64,7 +64,7 @@ def _check_routing(row: dict, snapshot: dict) -> tuple[str, str | None]:
 
 def read_stateful_turn(path: Path, snapshot: dict, *, session_id: str, active_sha: str | None,
                        parent_sha: str | None, domain_scope: str, allow_routed: bool = False) -> dict:
-    """Cross-check the durable 2.0 evidence against the sidecar before grading a native episode."""
+    """Cross-check durable 2.0 or 2.1 evidence against the sidecar before grading a native episode."""
     if path.is_symlink() or not path.is_file():
         raise ValueError("Missing OpenHarness trajectory")
     last = ""
@@ -73,7 +73,7 @@ def read_stateful_turn(path: Path, snapshot: dict, *, session_id: str, active_sh
             if line.strip():
                 last = line
     row = json.loads(last)
-    if (row.get("schema_version") != "2.0" or row.get("engine_type") != "openharness"
+    if (row.get("schema_version") not in ("2.0", "2.1") or row.get("engine_type") != "openharness"
             or row.get("session_id") != session_id or row.get("turn_id") != snapshot["turn_id"]):
         raise ValueError("Unexpected OpenHarness trajectory identity")
     lineage = row["lineage"]
@@ -111,7 +111,7 @@ def read_stateful_turn(path: Path, snapshot: dict, *, session_id: str, active_sh
 
 
 def standard_trajectory(data: dict) -> dict:
-    """Normalize required 2.0 fields and redact the whole event, including free text."""
+    """Normalize required 2.0 fields, preserve 2.1 extensions and redact the whole event."""
     usage = data["usage"]
     usage.setdefault("cached_input_tokens", usage.get("cache_read_tokens", 0))
     usage.setdefault("reasoning_tokens", 0)
