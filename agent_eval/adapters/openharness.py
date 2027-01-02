@@ -181,7 +181,7 @@ def session_options(profile: str, config: dict[str, Any], snapshot: dict[str, An
 
 
 def _mount_pack(workspace: Path, source: Path) -> None:
-    if (source.is_file() and source.suffix in (".openharness", ".zip")) or (source / MANIFEST).is_file():
+    if (source.is_file() and source.suffix in (".bundle", ".openharness", ".zip")) or (source / MANIFEST).is_file():
         files = verified_files(source)
         for name, data in files.items():
             dest = workspace / (".openharness/manifest.json" if name == MANIFEST else name)

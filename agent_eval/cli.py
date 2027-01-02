@@ -4,12 +4,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Sequence
 
 from .api import serve
+from .common import redact
 from .engine_adapters import ENGINE_ADAPTERS
 from .eval_engine import AgentEvalPlatform
+from .gate_runner import run_gate
 from .openharness_bundle import EXPERIENCE_DEFAULTS
 
 
@@ -20,6 +23,17 @@ DEFAULT_DATA_DIR = Path(os.environ.get("AGENT_EVAL_DATA_DIR", PROJECT_ROOT / ".d
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agent-eval", description="Agent-Eval Harness 变更门禁")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    gate = subparsers.add_parser("run", help="对比基线与候选并生成离线门禁报告", allow_abbrev=False)
+    gate.add_argument("--agent", required=True, choices=("mock", *ENGINE_ADAPTERS))
+    gate.add_argument("--baseline", required=True, help="基线配置路径，mock 可用 mock:pass 或 mock:fail")
+    gate.add_argument("--candidate", required=True, help="候选配置路径，mock 可用 mock:pass 或 mock:fail")
+    gate.add_argument("--suite", required=True, help="swe-lite-32、已注册的题集 ID 或任务 JSON 路径")
+    gate.add_argument("--runs", type=int, default=1, help="每题配对轮数（默认 1）")
+    gate.add_argument("--aa-runs", type=int, default=0, help="每题额外基线轮数（默认 0）")
+    gate.add_argument("--report", type=Path, required=True, help="输出 verdict.json 和 report.html 的目录")
+    gate.add_argument("--yes", action="store_true", help="仍打印预算，跳过确认")
+    gate.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
 
     serve_p = subparsers.add_parser("serve", help="启动 Agent-Eval REST API")
     serve_p.add_argument("--host", default="127.0.0.1")
@@ -87,6 +101,13 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "run":
+        try:
+            return run_gate(args)
+        except (Exception, KeyboardInterrupt) as exc:
+            print(f"agent-eval run: {redact(str(exc)) or type(exc).__name__}", file=sys.stderr)
+            return 2
+
     if args.command == "init":
         platform = AgentEvalPlatform(args.data_dir, auto_seed=False)
         print(json.dumps(platform.bootstrap(), ensure_ascii=False, indent=2))
