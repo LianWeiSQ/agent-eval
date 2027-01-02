@@ -12,7 +12,7 @@ from typing import Any
 
 from .common import redact
 from .dsh_trajectory import load_session_trajectories, parse_session_jsonl
-from .openharness_bundle import MAX_BUNDLES_PER_LIBRARY, MAX_INHERITANCE_DEPTH
+from .openharness_bundle import MAX_BUNDLES_PER_LIBRARY, MAX_INHERITANCE_DEPTH, _sensitive
 
 
 MAX_TOOL_OUTPUT_CHARS = 6000
@@ -29,6 +29,21 @@ ROUTING_TELEMETRY = {
     "routed_bundle_sha256": str, "inheritance_chain_sha256s": list, "route_reason": str,
     "ood_fallback_to_base": bool, "quarantined_skipped_sha256s": list,
 }
+
+
+def checked_external_path(path: Path) -> Path:
+    """Reject credential paths before opening external inputs, including symlink targets."""
+    def check(candidate: Path) -> None:
+        parts = {part.lower() for part in candidate.parts}
+        if (_sensitive(candidate.as_posix()) or parts & {".pi", ".ssh", ".aws", ".gnupg", "credentials.json"}
+                or any(p.startswith(".credentials") or (p.startswith("auth.") and p.endswith(".json"))
+                       for p in parts)):
+            raise ValueError("Refusing a sensitive file path")
+
+    check(path)
+    resolved = path.expanduser().resolve()
+    check(resolved)
+    return resolved
 
 
 def _check_routing(row: dict, snapshot: dict) -> tuple[str, str | None]:

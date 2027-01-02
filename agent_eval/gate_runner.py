@@ -10,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .common import canonical_json, redact
+from .engine_adapters import ENGINE_ADAPTERS
 from .gate_trials import CATEGORIES, execute_trial, load_snapshot, load_tasks, token_estimate
 from .html_report import render_report
 from .verdict import TrialRecord, evaluate_verdict
@@ -92,6 +93,8 @@ def _publish(out: Path, report: dict) -> None:
 def run_gate(args: Namespace) -> int:
     if args.runs < 1 or args.aa_runs < 0:
         raise ValueError("--runs must be positive and --aa-runs must be nonnegative")
+    if not args.agent.startswith("script:") and args.agent not in ("mock", *ENGINE_ADAPTERS):
+        raise ValueError("Expected mock, a registered agent, or script:<path>")
     snapshots = {a: load_snapshot(getattr(args, a), args.agent) for a in ARMS}
     tasks = load_tasks(args.suite, args.agent, args.data_dir)
     schedule = {"baseline": args.runs + args.aa_runs, "candidate": args.runs}
