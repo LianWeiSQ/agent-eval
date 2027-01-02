@@ -1,0 +1,113 @@
+name: Agent Eval gate
+description: Compare two harness configurations, publish evidence and enforce the verdict.
+
+inputs:
+  baseline:
+    description: Baseline configuration, bundle or mock reference
+    required: true
+  candidate:
+    description: Candidate configuration, bundle or mock reference
+    required: true
+  suite:
+    description: Suite name or task JSON path
+    required: false
+    default: "swe-lite-32"
+  runs:
+    description: Paired trials per task
+    required: false
+    default: "3"
+  aa-runs:
+    description: Additional baseline trials per task
+    required: false
+    default: "2"
+  agent:
+    description: Evaluation engine passed to agent-eval run
+    required: false
+    default: "openharness"
+  report-dir:
+    description: Output subdirectory in the caller's workspace
+    required: false
+    default: "agent-eval-report"
+  artifact-name:
+    description: Workflow artifact name
+    required: false
+    default: "agent-eval-report"
+  comment-on-pr:
+    description: Write a pull request comment (auto, true or false)
+    required: false
+    default: "auto"
+  github-token:
+    description: GitHub token for pull request comments
+    required: false
+    default: ${{ github.token }}
+  fail-on-inconclusive:
+    description: Require SHIP to pass the gate
+    required: false
+    default: "false"
+  python-version:
+    description: Python version to set up, or an empty string to use Python on PATH
+    required: false
+    default: "3.12"
+
+outputs:
+  decision:
+    description: SHIP, REJECT, INCONCLUSIVE or ERROR
+    value: ${{ steps.gate.outputs.decision }}
+  exit-code:
+    description: Gate exit code before applying CI policy
+    value: ${{ steps.gate.outputs.exit-code }}
+  report-dir:
+    description: Absolute report directory
+    value: ${{ steps.gate.outputs.report-dir }}
+  report-html:
+    description: Absolute path to the standalone report
+    value: ${{ steps.gate.outputs.report-html }}
+  verdict-json:
+    description: Absolute path to the machine-readable verdict
+    value: ${{ steps.gate.outputs.verdict-json }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      if: inputs.python-version != ''
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install agent-eval from the action checkout
+      shell: bash
+      env:
+        AE_ACTION_PATH: ${{ github.action_path }}
+      run: python -I -m pip install "$AE_ACTION_PATH"
+    - name: Evaluate, summarize and record the raw verdict
+      id: gate
+      shell: bash
+      env:
+        AE_BASELINE: ${{ inputs.baseline }}
+        AE_CANDIDATE: ${{ inputs.candidate }}
+        AE_SUITE: ${{ inputs.suite }}
+        AE_RUNS: ${{ inputs.runs }}
+        AE_AA_RUNS: ${{ inputs.aa-runs }}
+        AE_AGENT: ${{ inputs.agent }}
+        AE_REPORT_DIR: ${{ inputs.report-dir }}
+        AE_COMMENT_ON_PR: ${{ inputs.comment-on-pr }}
+        AE_GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        python -I "$GITHUB_ACTION_PATH/scripts/github_action_gate.py" run
+        test -s "$GITHUB_STEP_SUMMARY"
+    - name: Upload the HTML report and verdict or the error summary
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: |
+          ${{ steps.gate.outputs.report-html }}
+          ${{ steps.gate.outputs.verdict-json }}
+          ${{ steps.gate.outputs.error-summary }}
+        if-no-files-found: error
+    - name: Enforce the gate
+      if: always()
+      shell: bash
+      env:
+        AE_EXIT_CODE: ${{ steps.gate.outputs.exit-code }}
+        AE_FAIL_ON_INCONCLUSIVE: ${{ inputs.fail-on-inconclusive }}
+      run: python -I "$GITHUB_ACTION_PATH/scripts/github_action_gate.py" enforce

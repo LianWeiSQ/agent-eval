@@ -2,10 +2,24 @@
 import asyncio
 import tempfile
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from agent_eval.harbor_dsh import DshAgent
+
+if find_spec("harbor") is None:
+    # Harbor 0.22 requires Python 3.12. Keep exercising the real DshAgent.run
+    # cancellation path on both interpreters, with only Harbor's imports stubbed.
+    with patch.dict("sys.modules", {
+        "harbor.agents.installed.base": SimpleNamespace(
+            BaseInstalledAgent=SimpleNamespace, with_prompt_template=lambda fn: fn,
+        ),
+        "harbor.environments.base": SimpleNamespace(BaseEnvironment=object),
+        "harbor.models.agent.context": SimpleNamespace(AgentContext=object),
+    }):
+        from agent_eval.harbor_dsh import DshAgent
+else:
+    from agent_eval.harbor_dsh import DshAgent
 
 class FakeAgent(DshAgent):
     stop_verified = True

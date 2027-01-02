@@ -2,19 +2,22 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
 import time
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent_eval.common import content_hash
 from agent_eval.service import Actor, EvaluationService
-from agent_eval.terminal_bench import INTEGRATION_FILES, task_digest
+from agent_eval.terminal_bench import INTEGRATION_FILES, runtime_digest, task_digest
 
 COMMIT = "7131e4375048a0e408a8fb404b5f499d726b695b"
 TASKS = ["openssl-selfsigned-cert", "log-summary-date-ranges", "fix-git", "db-wal-recovery", "cancel-async-tasks"]
@@ -60,8 +63,7 @@ def main() -> None:
     archive = ROOT / ".terminal-bench/runtime-cache/dsh-runtime.tgz"
     if not archive.is_file():
         raise RuntimeError("Prepare dsh-runtime.tgz with scripts/prepare_dsh_runtime.sh first")
-    with archive.open("rb") as stream:
-        runtime_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+    runtime_hash = runtime_digest(archive)
     package_dir = ROOT / "benchmarks/terminal-bench-2.1-dev"
     package_dir.mkdir(parents=True, exist_ok=True)
     (package_dir / "package.json").write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

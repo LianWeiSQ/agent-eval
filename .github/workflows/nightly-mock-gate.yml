@@ -1,0 +1,26 @@
+name: Nightly mock gate
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mock-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Compare deterministic mock configurations
+        uses: ./
+        with:
+          agent: mock
+          baseline: "mock:fail"
+          candidate: "mock:pass"
+          comment-on-pr: "false"
+          fail-on-inconclusive: "true"
+          artifact-name: nightly-mock-gate
