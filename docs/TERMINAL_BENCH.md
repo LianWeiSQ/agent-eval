@@ -1,5 +1,7 @@
 # Terminal-Bench 接入与准备
 
+> 本文记录早期 Harbor 流程。Portal 已归档，v3 的 [`agent-eval run`](run.md) 只接受本地 Git 任务或模拟观测，不能直接运行这里的容器任务。
+
 ## 固定组件
 
 | 项目 | 配置 |
