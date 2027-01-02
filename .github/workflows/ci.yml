@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test dependencies and cache wheels for the isolated Git verifier
+        run: |
+          python -m pip install '.[test]'
+          python -m pip download --only-binary=:all: --dest "$RUNNER_TEMP/wheels" 'pytest>=8'
+      - name: Run all tests
+        env:
+          UV_OFFLINE: "1"
+          UV_NO_INDEX: "1"
+          UV_FIND_LINKS: ${{ runner.temp }}/wheels
+        run: pytest -q
+
+  action-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run the local action with synthetic observations
+        id: gate
+        uses: ./
+        with:
+          agent: mock
+          baseline: "mock:fail"
+          candidate: "mock:pass"
+          comment-on-pr: "false"
+      - name: Verify the decision and report files
+        env:
+          DECISION: ${{ steps.gate.outputs.decision }}
+          EXIT_CODE: ${{ steps.gate.outputs.exit-code }}
+          HTML: ${{ steps.gate.outputs.report-html }}
+          VERDICT: ${{ steps.gate.outputs.verdict-json }}
+        run: |
+          test "$DECISION" = SHIP
+          test "$EXIT_CODE" = 0
+          test -s "$HTML"
+          test -s "$VERDICT"

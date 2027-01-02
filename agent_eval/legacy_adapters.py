@@ -657,7 +657,7 @@ class TerminalBenchHarborAdapter(AgentAdapter):
                 "note": "此检查不调用模型；模型凭据和具体任务镜像仍由运行阶段验证。"}
 
     def run(self, *, snapshot: dict[str, Any], task: dict[str, Any], fixture: dict[str, Any], cancel_event: threading.Event) -> dict[str, Any]:
-        from .terminal_bench import INTEGRATION_FILES, normalise_result, task_digest
+        from .terminal_bench import INTEGRATION_FILES, normalise_result, runtime_digest, task_digest
         config = snapshot.get("config") or {}
         source = task.get("terminal_bench") or {}
         dataset = Path(config["dataset_root"]).resolve()
@@ -680,12 +680,10 @@ class TerminalBenchHarborAdapter(AgentAdapter):
         request_path = output / "request.json"
         request_path.write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
         root = Path(__file__).resolve().parents[1]
-        import hashlib
         runtime_archive = root / ".terminal-bench/runtime-cache/dsh-runtime.tgz"
         if not runtime_archive.is_file():
             raise AdapterFailure("runtime_missing", "Prepare the pinned DSH runtime archive first", stage="environment_preparing")
-        with runtime_archive.open("rb") as stream:
-            runtime_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+        runtime_hash = runtime_digest(runtime_archive)
         if runtime_hash != config.get("runtime_archive_sha256"):
             raise AdapterFailure("runtime_changed", "DSH runtime archive does not match the immutable snapshot", stage="environment_preparing")
         source_dir = output / "runtime-source"

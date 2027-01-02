@@ -11,10 +11,14 @@ import os
 import re
 import shutil
 import subprocess
-import tomllib
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 from .common import EvalError, utc_now
 from .storage import EvalStorage

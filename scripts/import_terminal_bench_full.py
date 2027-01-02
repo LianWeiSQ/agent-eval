@@ -8,15 +8,19 @@ import math
 import subprocess
 import sys
 import tarfile
-import tomllib
 import urllib.request
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent_eval.benchmark import validate_package
 from agent_eval.common import content_hash
-from agent_eval.terminal_bench import INTEGRATION_FILES, task_digest
+from agent_eval.terminal_bench import INTEGRATION_FILES, runtime_digest, task_digest
 
 COMMIT = "7131e4375048a0e408a8fb404b5f499d726b695b"
 TASK_COUNT = 89
@@ -118,8 +122,7 @@ def snapshot_config(tasks_root: Path, data_dir: Path, package: dict) -> dict:
     python = ROOT / (".terminal-bench-venv/Scripts/python.exe" if sys.platform == "win32" else ".terminal-bench-venv/bin/python")
     if not runtime.is_file() or not python.is_file():
         raise RuntimeError("Pinned Harbor Python or DSH runtime is missing")
-    with runtime.open("rb") as stream:
-        runtime_hash = hashlib.file_digest(stream, "sha256").hexdigest()
+    runtime_hash = runtime_digest(runtime)
     return {"python": str(python), "dataset_root": str(tasks_root.resolve()),
         "benchmark_id": package["manifest"]["id"],
         "output_root": str(data_dir.resolve() / "terminal-bench"),

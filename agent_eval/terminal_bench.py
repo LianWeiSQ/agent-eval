@@ -17,6 +17,15 @@ INTEGRATION_FILES = ('agent_eval/harbor_dsh.py', 'agent_eval/dsh_process_guard.j
 AGENT_EXCEPTIONS = {'AgentTimeoutError', 'NonZeroAgentExitCodeError'}
 
 
+def runtime_digest(archive: Path) -> str:
+    """Stream large runtime archives on Python 3.10 as well as newer runners."""
+    digest = hashlib.sha256()
+    with archive.open("rb") as stream:
+        while block := stream.read(1024 * 1024):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def task_digest(task_dir: Path) -> str:
     entries = []
     for path in sorted(p for p in task_dir.rglob("*") if p.is_file()):

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import os
 import re
 import urllib.error
@@ -501,13 +502,13 @@ def _aggregate_normalized_subset(items: list[dict[str, Any]]) -> dict[str, Any]:
     cache_hit_rate = _compute_cache_hit_rate(cached_input_tokens_total, input_tokens_total)
 
     avg_process_score = (
-        round(sum(x["process_score"] for x in items) / float(total_trials), 1)
+        round(math.fsum(x["process_score"] for x in items) / float(total_trials), 1)
         if total_trials > 0
         else 0.0
     )
     avg_item_scores = {
         k: (
-            round(sum(float(x["item_scores"].get(k, 0.0)) for x in items) / float(total_trials), 1)
+            round(math.fsum(float(x["item_scores"].get(k, 0.0)) for x in items) / float(total_trials), 1)
             if total_trials > 0
             else 0.0
         )
@@ -520,7 +521,7 @@ def _aggregate_normalized_subset(items: list[dict[str, Any]]) -> dict[str, Any]:
 
     avg_steps_all = round(sum(x["steps"] for x in items) / float(total_trials), 2) if total_trials > 0 else 0.0
     avg_tokens_all = round(tokens_total / float(total_trials), 1) if total_trials > 0 else 0.0
-    avg_duration_s = round(sum(x["duration_s"] for x in items) / float(total_trials), 2) if total_trials > 0 else 0.0
+    avg_duration_s = round(math.fsum(x["duration_s"] for x in items) / float(total_trials), 2) if total_trials > 0 else 0.0
 
     avg_steps_per_solved = (
         round(sum(x["steps"] for x in solved_items) / float(resolved_count), 2)
